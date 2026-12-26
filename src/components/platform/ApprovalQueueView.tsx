@@ -3,8 +3,10 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Download,
   Lock,
   QrCode,
+  Search,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
@@ -29,7 +31,9 @@ export function ApprovalQueueView() {
   const canApprove = ROLE_CONFIG[roleMode].canApproveSubmissions;
   const [tab, setTab] = useState<QueueTab>('readings');
   const [filter, setFilter] = useState<StatusFilter>(canApprove ? 'pending' : 'all');
+  const [queryText, setQueryText] = useState('');
   const [notesById, setNotesById] = useState<Record<string, string>>({});
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const pendingReadingsCount = useMemo(
     () => fieldReadings.filter((r) => r.approvalStatus === 'pending').length,
@@ -40,24 +44,79 @@ export function ApprovalQueueView() {
     [changeRecords]
   );
 
+  const q = queryText.trim().toLowerCase();
+
   const visibleReadings = useMemo(
     () =>
       fieldReadings.filter((r) => {
-        if (filter === 'all') return true;
-        return r.approvalStatus === filter;
+        if (filter !== 'all' && r.approvalStatus !== filter) return false;
+        if (!q) return true;
+        return `${r.buildingCode} ${r.resource} ${r.submittedByName} ${r.month} ${r.notes || ''}`
+          .toLowerCase()
+          .includes(q);
       }),
-    [fieldReadings, filter]
+    [fieldReadings, filter, q]
   );
 
   const visibleChanges = useMemo(
     () =>
       changeRecords.filter((c) => {
         const st = c.approvalStatus ?? 'approved';
-        if (filter === 'all') return true;
-        return st === filter;
+        if (filter !== 'all' && st !== filter) return false;
+        if (!q) return true;
+        return `${c.title} ${c.buildingId} ${c.resource} ${c.submittedByName || c.ownerName} ${c.actionSummary}`
+          .toLowerCase()
+          .includes(q);
       }),
-    [changeRecords, filter]
+    [changeRecords, filter, q]
   );
+
+  const handleBulkApprove = async () => {
+    if (!canApprove || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      if (tab === 'readings') {
+        const pending = fieldReadings.filter((r) => r.approvalStatus === 'pending');
+        for (const r of pending) {
+          await reviewFieldReading(r.id, 'approved');
+        }
+      } else {
+        const pending = changeRecords.filter((c) => (c.approvalStatus ?? 'approved') === 'pending');
+        for (const c of pending) {
+          await reviewChangeRecord(c.id, 'approved', notesById[c.id] || 'Bulk approved by Admin');
+        }
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const csvEscape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows =
+      tab === 'readings'
+        ? [
+            ['ID', 'Building', 'Resource', 'Month', 'Value', 'Unit', 'Source', 'Submitted By', 'Status', 'Notes'],
+            ...visibleReadings.map((r) => [
+              r.id, r.buildingCode, r.resource, r.month, r.value, r.unit, r.source, r.submittedByName, r.approvalStatus, r.notes || '',
+            ]),
+          ]
+        : [
+            ['ID', 'Title', 'Building', 'Resource', 'Before', 'After', 'Unit', 'Submitted By', 'Status', 'Review Note'],
+            ...visibleChanges.map((c) => [
+              c.id, c.title, c.buildingId.toUpperCase(), c.resource, c.beforeValue, c.afterValue, c.unit, c.submittedByName || c.ownerName, c.approvalStatus ?? 'approved', c.reviewedNote || '',
+            ]),
+          ];
+    const blob = new Blob([rows.map((r) => r.map(csvEscape).join(',')).join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `earthlytics-${tab}-queue.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const statusTone = (status: 'pending' | 'approved' | 'rejected') => {
     if (status === 'approved') return 'text-[#15803d]';
@@ -81,6 +140,30 @@ export function ApprovalQueueView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canApprove &&
+            ((tab === 'readings' ? pendingReadingsCount : pendingChangesCount) > 0) && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void handleBulkApprove()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#1b4d3a] text-[#facc15] hover:bg-[#143b2c] disabled:opacity-60 cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {bulkBusy
+                  ? 'Approving...'
+                  : `Approve All (${tab === 'readings' ? pendingReadingsCount : pendingChangesCount})`}
+              </button>
+            )}
+          {canApprove && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-white border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export CSV
+            </button>
+          )}
           {roleMode === 'explore' && (
             <button
               type="button"
@@ -157,19 +240,31 @@ export function ApprovalQueueView() {
           </button>
         </div>
 
-        <div className="inline-flex p-0.5 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc]">
-          {(['pending', 'approved', 'rejected', 'all'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setFilter(st)}
-              className={`px-2.5 py-1 text-xs font-semibold capitalize rounded-md cursor-pointer ${
-                filter === st ? 'bg-[#1b4d3a] text-[#facc15]' : 'text-[#52635b] hover:text-[#10201a]'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-[240px]">
+          <div className="relative flex-1 max-w-xs min-w-[170px]">
+            <Search className="w-3.5 h-3.5 text-[#9db0a5] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={queryText}
+              onChange={(e) => setQueryText(e.target.value)}
+              placeholder="Search block, resource, name..."
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg"
+            />
+          </div>
+          <div className="inline-flex p-0.5 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc]">
+            {(['pending', 'approved', 'rejected', 'all'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setFilter(st)}
+                className={`px-2.5 py-1 text-xs font-semibold capitalize rounded-md cursor-pointer ${
+                  filter === st ? 'bg-[#1b4d3a] text-[#facc15]' : 'text-[#52635b] hover:text-[#10201a]'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

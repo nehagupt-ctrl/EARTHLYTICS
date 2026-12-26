@@ -11,24 +11,47 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '1mb' }));
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+const defaultJsonParser = express.json({ limit: '1mb' });
+app.use((req, res, next) => {
+  if (req.path === '/api/scan-bill') {
+    next();
+    return;
+  }
+  defaultJsonParser(req, res, next);
+});
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
-// Lightweight per-IP rate limiter for /api/ecomind
-const requestHits = new Map<string, { count: number; resetAt: number }>();
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const entry = requestHits.get(ip);
-  if (!entry || now > entry.resetAt) {
-    requestHits.set(ip, { count: 1, resetAt: now + 60_000 });
+// Bounded per-IP rate limiter helper
+function createRateLimiter(maxPerMinute: number) {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  return (ip: string): boolean => {
+    const now = Date.now();
+    if (hits.size > 500) {
+      for (const [k, v] of hits.entries()) {
+        if (now > v.resetAt) hits.delete(k);
+      }
+    }
+    const entry = hits.get(ip);
+    if (!entry || now > entry.resetAt) {
+      hits.set(ip, { count: 1, resetAt: now + 60_000 });
+      return true;
+    }
+    if (entry.count >= maxPerMinute) return false;
+    entry.count += 1;
     return true;
-  }
-  if (entry.count >= 25) return false;
-  entry.count += 1;
-  return true;
+  };
 }
+
+const checkEcoMindRateLimit = createRateLimiter(25);
+const checkBillRateLimit = createRateLimiter(15);
 
 const MessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -130,6 +153,32 @@ const EcoMindRequestSchema = z.object({
   campusSnapshot: CampusSnapshotSchema,
 });
 
+const ALLOWED_BILL_MIMES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'application/pdf',
+] as const;
+
+const BillScanRequestSchema = z.object({
+  fileBase64: z.string().min(32).max(6_000_000),
+  mimeType: z.enum(ALLOWED_BILL_MIMES),
+  fileName: z.string().max(160).optional().default('utility-bill'),
+});
+
+const BillScanOutputSchema = z.object({
+  utilityProvider: z.string().max(80).default('Unknown'),
+  resource: z.enum(['electricity', 'water', 'waste']).default('electricity'),
+  billingMonth: z.string().regex(/^\d{4}-\d{2}$/).catch('2026-12'),
+  consumptionValue: z.number().min(0).max(10_000_000),
+  consumptionUnit: z.enum(['kWh', 'MWh', 'kL', 'L', 'kg', 'tonnes']).default('kWh'),
+  totalAmountInr: z.number().min(0).max(50_000_000).optional().default(0),
+  tariffSlab: z.string().max(80).optional().default('Standard'),
+  accountOrMeterId: z.string().max(80).optional().default(''),
+  confidence: z.enum(['high', 'medium', 'low']).default('medium'),
+  notes: z.string().max(300).optional().default(''),
+});
+
 function getAiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
@@ -141,16 +190,35 @@ function getAiClient(): GoogleGenAI | null {
   });
 }
 
+function mapGeminiError(err: unknown, fallbackMessage: string): { status: number; error: string } {
+  const message = err instanceof Error ? err.message : 'Upstream AI service error.';
+  if (message.includes('429') || message.toLowerCase().includes('quota')) {
+    return { status: 429, error: 'AI service reached a temporary quota limit. Please try again shortly.' };
+  }
+  if (message.includes('401') || message.includes('403') || message.includes('API_KEY')) {
+    return {
+      status: 502,
+      error: 'Could not authenticate with Gemini. Please verify GEMINI_API_KEY in Settings > Secrets.',
+    };
+  }
+  return { status: 500, error: fallbackMessage };
+}
+
 app.get('/api/health', (_req: Request, res: Response) => {
   const aiReady = Boolean(
     process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
   );
-  res.json({ status: 'ok', service: 'earthlytics-api', aiConfigured: aiReady });
+  res.json({
+    status: 'ok',
+    service: 'earthlytics-api',
+    aiConfigured: aiReady,
+    endpoints: ['/api/health', '/api/ecomind', '/api/scan-bill'],
+  });
 });
 
 app.post('/api/ecomind', async (req: Request, res: Response) => {
   const clientIp = req.ip || 'local';
-  if (!checkRateLimit(clientIp)) {
+  if (!checkEcoMindRateLimit(clientIp)) {
     res.status(429).json({
       error: 'Too many EcoMind AI requests. Please wait a moment and try again.',
     });
@@ -169,8 +237,7 @@ app.post('/api/ecomind', async (req: Request, res: Response) => {
   const ai = getAiClient();
   if (!ai) {
     res.status(503).json({
-      error:
-        'EcoMind AI is waiting for GEMINI_API_KEY to be configured in Settings > Secrets.',
+      error: 'EcoMind AI is waiting for GEMINI_API_KEY to be configured in Settings > Secrets.',
     });
     return;
   }
@@ -276,7 +343,11 @@ app.post('/api/ecomind', async (req: Request, res: Response) => {
     ];
 
     try {
-      const parsedOut = JSON.parse(rawText) as {
+      const cleaned = rawText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      const parsedOut = JSON.parse(cleaned) as {
         answer?: string;
         auditPeriod?: string;
         citedRecords?: typeof citedRecords;
@@ -314,23 +385,145 @@ app.post('/api/ecomind', async (req: Request, res: Response) => {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Upstream AI service error.';
-    const status =
-      message.includes('429') || message.toLowerCase().includes('quota')
-        ? 429
-        : message.includes('401') || message.includes('403') || message.includes('API_KEY')
-          ? 502
-          : 500;
-    res.status(status).json({
-      error:
-        status === 429
-          ? 'EcoMind AI reached a temporary quota limit. Please try again shortly.'
-          : status === 502
-            ? 'EcoMind AI could not authenticate with Gemini. Please verify GEMINI_API_KEY in Settings > Secrets.'
-            : 'EcoMind AI encountered an error analyzing the campus audit snapshot.',
-    });
+    const mapped = mapGeminiError(
+      err,
+      'EcoMind AI encountered an error analyzing the campus audit snapshot.'
+    );
+    res.status(mapped.status).json({ error: mapped.error });
   }
 });
+
+app.post(
+  '/api/scan-bill',
+  express.json({ limit: '6mb' }),
+  async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'local';
+    if (!checkBillRateLimit(clientIp)) {
+      res.status(429).json({
+        error: 'Too many bill scan requests. Please wait a minute and try again.',
+      });
+      return;
+    }
+
+    const parsed = BillScanRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Upload a valid PNG, JPEG, WebP, or PDF bill (max ~4 MB).',
+        details: parsed.error.issues.map((i) => i.message),
+      });
+      return;
+    }
+
+    const { fileBase64, mimeType, fileName } = parsed.data;
+    const strippedBase64 = fileBase64.replace(/^data:[^;]+;base64,/, '').trim();
+    const decodedBytes = Math.floor((strippedBase64.length * 3) / 4);
+    if (decodedBytes === 0 || decodedBytes > 4 * 1024 * 1024) {
+      res.status(400).json({ error: 'Bill file must be between 1 byte and 4 MB.' });
+      return;
+    }
+
+    const ai = getAiClient();
+    if (!ai) {
+      res.status(503).json({
+        error:
+          'Bill Scanner needs GEMINI_API_KEY configured in Settings > Secrets. You can still enter bill values manually below.',
+      });
+      return;
+    }
+
+    const isPdf = mimeType === 'application/pdf';
+    const mediaBlock = isPdf
+      ? { type: 'document' as const, mime_type: mimeType, data: strippedBase64 }
+      : { type: 'image' as const, mime_type: mimeType, data: strippedBase64 };
+
+    const extractionPrompt = [
+      'Extract structured utility bill fields from this Indian utility bill (commonly BESCOM electricity, BWSSB water, or waste haul invoice).',
+      'Return consumptionValue as a positive number in its billed unit (kWh, MWh, kL, L, kg, or tonnes).',
+      'Normalize billingMonth to YYYY-MM using the bill period end month.',
+      'If a field is unreadable or absent, use reasonable empty defaults and set confidence to "low" or "medium".',
+      'Never invent meter numbers not present in the document.',
+      `Uploaded filename hint: ${fileName.replace(/[\r\n]/g, ' ').slice(0, 100)}`,
+    ].join(' ');
+
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: [mediaBlock, { type: 'text', text: extractionPrompt }],
+        system_instruction:
+          'You are an accurate utility bill OCR parser for ABBS Bengaluru campus sustainability audits. Return only verified JSON matching the requested schema.',
+        generation_config: { thinking_level: 'low' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              utilityProvider: { type: 'string' },
+              resource: { type: 'string', enum: ['electricity', 'water', 'waste'] },
+              billingMonth: { type: 'string' },
+              consumptionValue: { type: 'number' },
+              consumptionUnit: {
+                type: 'string',
+                enum: ['kWh', 'MWh', 'kL', 'L', 'kg', 'tonnes'],
+              },
+              totalAmountInr: { type: 'number' },
+              tariffSlab: { type: 'string' },
+              accountOrMeterId: { type: 'string' },
+              confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+              notes: { type: 'string' },
+            },
+            required: [
+              'utilityProvider',
+              'resource',
+              'billingMonth',
+              'consumptionValue',
+              'consumptionUnit',
+              'confidence',
+            ],
+          },
+        },
+        store: false,
+      });
+
+      const rawJson = interaction.output_text?.trim();
+      if (!rawJson) {
+        res.status(502).json({ error: 'Bill Scanner could not read text from this file.' });
+        return;
+      }
+
+      const cleanedJson = rawJson
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+
+      let candidate: unknown;
+      try {
+        candidate = JSON.parse(cleanedJson);
+      } catch {
+        res.status(502).json({
+          error: 'Bill Scanner received unreadable formatting. Please retry or enter values manually.',
+        });
+        return;
+      }
+
+      const validated = BillScanOutputSchema.safeParse(candidate);
+      if (!validated.success) {
+        res.status(502).json({
+          error: 'Extracted bill fields were incomplete. Please double-check or enter values manually.',
+        });
+        return;
+      }
+
+      res.json({ extracted: validated.data, model: 'gemini-helium' });
+    } catch (err: unknown) {
+      const mapped = mapGeminiError(
+        err,
+        'Bill Scanner failed to parse this file. Try a clearer photo or enter readings manually.'
+      );
+      res.status(mapped.status).json({ error: mapped.error });
+    }
+  }
+);
 
 async function startServer() {
   if (!isProd) {

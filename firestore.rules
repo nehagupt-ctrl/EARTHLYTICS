@@ -56,6 +56,10 @@ service cloud.firestore {
         data.floorAreaSqm is number && data.floorAreaSqm >= 0 && data.floorAreaSqm <= 100000 &&
         data.occupancy is number && data.occupancy >= 0 && data.occupancy <= 20000 &&
         (!('floors' in data) || (data.floors is number && data.floors >= 1 && data.floors <= 30)) &&
+        (!('baselineElectricityKwh' in data) || (data.baselineElectricityKwh is number && data.baselineElectricityKwh >= 0 && data.baselineElectricityKwh <= 10000000)) &&
+        (!('baselineWaterKl' in data) || (data.baselineWaterKl is number && data.baselineWaterKl >= 0 && data.baselineWaterKl <= 1000000)) &&
+        (!('baselineWasteKg' in data) || (data.baselineWasteKg is number && data.baselineWasteKg >= 0 && data.baselineWasteKg <= 10000000)) &&
+        (!('isConcept' in data) || data.isConcept is bool) &&
         (!('description' in data) || (data.description is string && data.description.size() <= 600)) &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
@@ -86,17 +90,19 @@ service cloud.firestore {
         data.status in ['planned', 'in_progress', 'completed'] &&
         (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 100)) &&
         (!('estimatedSavings' in data) || (data.estimatedSavings is string && data.estimatedSavings.size() <= 120)) &&
-        (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 20));
+        (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 20)) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidIntervention(data) {
       return data.keys().hasAll(['id', 'title', 'buildingId', 'category', 'status']) &&
-        data.keys().hasOnly(['id', 'title', 'buildingId', 'category', 'status', 'beforeMetric', 'afterMetric', 'annualSavingInr', 'co2SavedKg']) &&
+        data.keys().hasOnly(['id', 'title', 'buildingId', 'category', 'status', 'beforeMetric', 'afterMetric', 'annualSavingInr', 'co2SavedKg', 'verificationStatus']) &&
         data.id is string && data.id.size() <= 64 &&
         data.title is string && data.title.size() <= 160 &&
         data.buildingId is string && data.buildingId.size() <= 32 &&
         data.category in ['energy', 'water', 'waste', 'mobility'] &&
-        data.status in ['proposed', 'active', 'verified'];
+        data.status in ['proposed', 'active', 'verified'] &&
+        (!('verificationStatus' in data) || data.verificationStatus in ['unverified', 'pending_review', 'verified']);
     }
 
     function isValidAnomaly(data) {
@@ -108,6 +114,89 @@ service cloud.firestore {
         data.severity in ['low', 'medium', 'high'] &&
         data.summary is string && data.summary.size() <= 300 &&
         data.status in ['open', 'investigating', 'resolved'];
+    }
+
+    function isValidAuditAssumptions(data) {
+      return data.keys().hasAll(['electricityTariffInr', 'waterTariffInr', 'gridEmissionFactorKgPerKwh']) &&
+        data.keys().hasOnly([
+          'electricityTariffInr', 'waterTariffInr', 'gridEmissionFactorKgPerKwh',
+          'compostDiversionTargetPct', 'wetWasteSharePct', 'landfillHaulEnergyKwhPerKg',
+          'fertilizerEnergySavedKwhPerKg', 'irrigationPumpEnergyKwhPerKg',
+          'biogasSharePct', 'biogasKwhPerKg', 'weatherNote', 'occupancyBasisNote',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        data.electricityTariffInr is number && data.electricityTariffInr >= 0 && data.electricityTariffInr <= 100 &&
+        data.waterTariffInr is number && data.waterTariffInr >= 0 && data.waterTariffInr <= 1000 &&
+        data.gridEmissionFactorKgPerKwh is number && data.gridEmissionFactorKgPerKwh >= 0 && data.gridEmissionFactorKgPerKwh <= 5 &&
+        (!('compostDiversionTargetPct' in data) || (data.compostDiversionTargetPct is number && data.compostDiversionTargetPct >= 0 && data.compostDiversionTargetPct <= 100)) &&
+        (!('wetWasteSharePct' in data) || (data.wetWasteSharePct is number && data.wetWasteSharePct >= 0 && data.wetWasteSharePct <= 100)) &&
+        (!('landfillHaulEnergyKwhPerKg' in data) || (data.landfillHaulEnergyKwhPerKg is number && data.landfillHaulEnergyKwhPerKg >= 0 && data.landfillHaulEnergyKwhPerKg <= 50)) &&
+        (!('fertilizerEnergySavedKwhPerKg' in data) || (data.fertilizerEnergySavedKwhPerKg is number && data.fertilizerEnergySavedKwhPerKg >= 0 && data.fertilizerEnergySavedKwhPerKg <= 50)) &&
+        (!('irrigationPumpEnergyKwhPerKg' in data) || (data.irrigationPumpEnergyKwhPerKg is number && data.irrigationPumpEnergyKwhPerKg >= 0 && data.irrigationPumpEnergyKwhPerKg <= 50)) &&
+        (!('biogasSharePct' in data) || (data.biogasSharePct is number && data.biogasSharePct >= 0 && data.biogasSharePct <= 100)) &&
+        (!('biogasKwhPerKg' in data) || (data.biogasKwhPerKg is number && data.biogasKwhPerKg >= 0 && data.biogasKwhPerKg <= 50)) &&
+        (!('weatherNote' in data) || (data.weatherNote is string && data.weatherNote.size() <= 400)) &&
+        (!('occupancyBasisNote' in data) || (data.occupancyBasisNote is string && data.occupancyBasisNote.size() <= 400)) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidChangeRecord(data) {
+      return data.keys().hasAll(['id', 'title', 'buildingId', 'resource', 'beforeValue', 'afterValue', 'unit', 'approvalStatus', 'submittedByUid']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'buildingId', 'resource', 'baselinePeriod', 'afterPeriod',
+          'beforeValue', 'afterValue', 'unit', 'occupancyAtBaseline', 'occupancyAtAfter',
+          'floorAreaSqm', 'actionSummary', 'ownerName', 'departmentCode', 'status',
+          'assumptionsNote', 'approvalStatus', 'submittedByUid', 'submittedByName',
+          'reviewedBy', 'reviewedNote', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 160 &&
+        data.buildingId is string && data.buildingId.size() <= 32 && data.buildingId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.resource in ['electricity', 'water', 'waste'] &&
+        data.beforeValue is number && data.beforeValue >= 0 && data.beforeValue <= 10000000 &&
+        data.afterValue is number && data.afterValue >= 0 && data.afterValue <= 10000000 &&
+        data.unit in ['kWh', 'kL', 'kg'] &&
+        data.approvalStatus in ['pending', 'approved', 'rejected'] &&
+        data.submittedByUid is string && data.submittedByUid.size() <= 128 &&
+        (!('baselinePeriod' in data) || (data.baselinePeriod is string && data.baselinePeriod.size() <= 60)) &&
+        (!('afterPeriod' in data) || (data.afterPeriod is string && data.afterPeriod.size() <= 60)) &&
+        (!('occupancyAtBaseline' in data) || (data.occupancyAtBaseline is number && data.occupancyAtBaseline >= 0 && data.occupancyAtBaseline <= 50000)) &&
+        (!('occupancyAtAfter' in data) || (data.occupancyAtAfter is number && data.occupancyAtAfter >= 0 && data.occupancyAtAfter <= 50000)) &&
+        (!('floorAreaSqm' in data) || (data.floorAreaSqm is number && data.floorAreaSqm >= 0 && data.floorAreaSqm <= 200000)) &&
+        (!('actionSummary' in data) || (data.actionSummary is string && data.actionSummary.size() <= 500)) &&
+        (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 100)) &&
+        (!('departmentCode' in data) || data.departmentCode in ['CSE', 'ENV', 'SCI', 'MEC', 'ADM', 'FAC']) &&
+        (!('status' in data) || data.status in ['planned', 'in_progress', 'verified']) &&
+        (!('assumptionsNote' in data) || (data.assumptionsNote is string && data.assumptionsNote.size() <= 500)) &&
+        (!('submittedByName' in data) || (data.submittedByName is string && data.submittedByName.size() <= 120)) &&
+        (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 120)) &&
+        (!('reviewedNote' in data) || (data.reviewedNote is string && data.reviewedNote.size() <= 300)) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidFieldReading(data) {
+      return data.keys().hasAll(['id', 'buildingId', 'buildingCode', 'resource', 'month', 'value', 'unit', 'source', 'approvalStatus', 'submittedByUid']) &&
+        data.keys().hasOnly([
+          'id', 'buildingId', 'buildingCode', 'resource', 'month', 'value', 'unit',
+          'notes', 'hasPhotoProof', 'photoFileName', 'source', 'approvalStatus',
+          'submittedByUid', 'submittedByName', 'createdAt'
+        ]) &&
+        data.id is string && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.buildingId is string && data.buildingId.size() <= 32 && data.buildingId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.buildingCode is string && data.buildingCode.size() <= 10 &&
+        data.resource in ['electricity', 'water', 'waste'] &&
+        data.month is string && data.month.size() == 7 && data.month.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.value is number && data.value >= 0 && data.value <= 10000000 &&
+        data.unit in ['kWh', 'kL', 'kg'] &&
+        data.source in ['qr_scan', 'bill_scan', 'manual'] &&
+        data.approvalStatus in ['pending', 'approved', 'rejected'] &&
+        data.submittedByUid is string && data.submittedByUid.size() <= 128 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        (!('hasPhotoProof' in data) || data.hasPhotoProof is bool) &&
+        (!('photoFileName' in data) || (data.photoFileName is string && data.photoFileName.size() <= 120)) &&
+        (!('submittedByName' in data) || (data.submittedByName is string && data.submittedByName.size() <= 120)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp);
     }
 
     // Connection health check doc
@@ -179,7 +268,7 @@ service cloud.firestore {
       allow list: if resource.data.category is string;
       allow create: if isValidId(interventionId) && isAdmin() && isValidIntervention(incoming());
       allow update: if isValidId(interventionId) && isAdmin() && isValidIntervention(incoming()) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'status', 'beforeMetric', 'afterMetric', 'annualSavingInr', 'co2SavedKg']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'status', 'beforeMetric', 'afterMetric', 'annualSavingInr', 'co2SavedKg', 'verificationStatus']);
       allow delete: if isValidId(interventionId) && isAdmin();
     }
 
@@ -219,6 +308,74 @@ service cloud.firestore {
       allow get: if isValidId(settingId);
       allow list: if resource.data.academicYear is string;
       allow create, update, delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Shared Audit Workflow Assumptions (public read, admin write)
+    match /auditAssumptions/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if resource.data.electricityTariffInr is number;
+      allow create: if isValidId(docId) && isAdmin() && isValidAuditAssumptions(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && isAdmin() && isValidAuditAssumptions(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'electricityTariffInr', 'waterTariffInr', 'gridEmissionFactorKgPerKwh',
+          'compostDiversionTargetPct', 'wetWasteSharePct', 'landfillHaulEnergyKwhPerKg',
+          'fertilizerEnergySavedKwhPerKg', 'irrigationPumpEnergyKwhPerKg',
+          'biogasSharePct', 'biogasKwhPerKg', 'weatherNote', 'occupancyBasisNote',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // Before-and-After Change Records with faculty approval workflow
+    match /changeRecords/{recordId} {
+      allow get: if isValidId(recordId) && (
+        existing().approvalStatus == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().submittedByUid == request.auth.uid)
+      );
+      allow list: if resource.data.approvalStatus == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && resource.data.submittedByUid == request.auth.uid);
+      allow create: if isValidId(recordId) && isVerified() && isValidChangeRecord(incoming()) &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().approvalStatus == 'pending');
+      allow update: if isValidId(recordId) && isVerified() && isValidChangeRecord(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().submittedByUid == existing().submittedByUid &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'baselinePeriod', 'afterPeriod', 'beforeValue', 'afterValue',
+            'actionSummary', 'status', 'assumptionsNote', 'approvalStatus',
+            'reviewedBy', 'reviewedNote', 'updatedAt'
+          ])) ||
+          (existing().submittedByUid == request.auth.uid &&
+            existing().approvalStatus == 'pending' &&
+            incoming().approvalStatus == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'beforeValue', 'afterValue', 'actionSummary', 'assumptionsNote', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    // Field Meter Readings (QR & Bill Scan submissions)
+    match /fieldReadings/{readingId} {
+      allow get: if isValidId(readingId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().submittedByUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.submittedByUid == request.auth.uid);
+      allow create: if isValidId(readingId) && isVerified() && isValidFieldReading(incoming()) &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || incoming().approvalStatus == 'pending');
+      allow update: if isValidId(readingId) && isAdmin() && isValidFieldReading(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().submittedByUid == existing().submittedByUid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'notes']);
+      allow delete: if isValidId(readingId) && isAdmin();
     }
   }
 }
