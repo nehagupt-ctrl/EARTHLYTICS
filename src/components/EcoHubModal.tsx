@@ -5,6 +5,7 @@ import { useEarthlytics } from '../context/EarthlyticsContext';
 import { computeLevel } from '../lib/ecoState';
 import { soundEngine } from '../lib/sound';
 import { PixelAvatarSVG } from './PixelArt';
+import { EarthPopupFrame } from './EarthPopupFrame';
 import type { AvatarConfig } from '../types/earthlytics';
 
 const TABS = [
@@ -201,36 +202,18 @@ export function EcoHubModal() {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Eco Hub"
+    <EarthPopupFrame
+      kicker={`LEVEL ${levelInfo.level} · ${ecoProgress.xp} XP`}
+      title="Eco Hub"
+      subtitle={`${ecoProgress.orbsFound.length}/5 Eco Orbs · ${ecoProgress.streakDays} day streak`}
+      icon={<Award className="w-5 h-5" />}
+      onClose={closeEcoHub}
+      closeLabel="Close Eco Hub"
+      maxWidthClass="max-w-4xl"
+      bodyClassName="p-0 flex flex-col overflow-hidden"
     >
-      <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-[#f6f8f5] pixel-popup-light overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[#10201a] text-white border-b-4 border-[#facc15]">
-          <div className="flex items-center gap-3 min-w-0">
-            <Award className="w-5 h-5 text-[#facc15] shrink-0" />
-            <h2 className="font-pixel-title text-xs sm:text-sm text-[#facc15] truncate">
-              ECO HUB · LV.{levelInfo.level}
-            </h2>
-            <span className="hidden sm:inline text-xs font-mono-tabular text-[#d9e2dc] whitespace-nowrap">
-              {ecoProgress.xp} XP · {ecoProgress.orbsFound.length}/5 Orbs
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={closeEcoHub}
-            className="p-1.5 bg-[#162922] border-2 border-[#facc15] text-[#facc15] hover:bg-[#facc15] hover:text-[#10201a] cursor-pointer"
-            aria-label="Close Eco Hub"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Tab strip */}
-        <div className="flex items-center gap-1 px-4 py-2 bg-[#e8efe9] border-b border-[#d9e2dc] overflow-x-auto">
+      {/* Tab strip */}
+      <div className="flex items-center gap-1.5 px-4 py-2.5 bg-[#dfe9de] border-b border-[#b4cbb9] overflow-x-auto shrink-0">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -711,7 +694,6 @@ export function EcoHubModal() {
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </EarthPopupFrame>
   );
 }

@@ -23,6 +23,7 @@ import { CAMPUS_ASSETS } from '../data/assets';
 import { useEarthlytics } from '../context/EarthlyticsContext';
 import { exportAuditExcel, exportAuditPdf } from '../lib/exports';
 import { BuildingPortrait } from './PixelArt';
+import { EarthPopupFrame } from './EarthPopupFrame';
 import type { CampusBuilding } from '../types/earthlytics';
 
 export function BuildingTerminal() {
@@ -92,43 +93,29 @@ export function BuildingTerminal() {
   const chartColor = resourceView === 'electricity' ? '#d99b26' : resourceView === 'water' ? '#145b68' : '#1b4d3a';
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${building.name} Terminal`}
+    <EarthPopupFrame
+      kicker={`${building.code} · BUILDING TERMINAL`}
+      title={building.name}
+      subtitle={`${building.floors} floor${building.floors === 1 ? '' : 's'} · ${building.floorAreaSqm.toLocaleString()} sq m · Occupancy ${building.occupancy}`}
+      icon={<Building2 className="w-5 h-5" />}
+      onClose={() => {
+        setSelectedBuildingId(null);
+        setTab('overview');
+      }}
+      closeLabel="Close Building Terminal"
+      maxWidthClass="max-w-4xl"
+      bodyClassName="p-0 flex flex-col overflow-hidden"
+      headerActions={
+        <a
+          href={CAMPUS_ASSETS.turiya360Url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] font-semibold px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white border border-[#facc15] hover:brightness-110 whitespace-nowrap"
+        >
+          360° Tour <ExternalLink className="w-3.5 h-3.5" />
+        </a>
+      }
     >
-      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-[#f6f8f5] pixel-popup-light overflow-hidden">
-        {/* Top banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-[#10201a] text-white border-b-4 border-[#facc15]">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="font-pixel-ui text-[11px] px-2 py-0.5 bg-[#facc15] text-[#10201a] border-2 border-[#0b1612] shrink-0">
-              {building.code}
-            </span>
-            <h2 className="font-pixel-title text-[11px] text-[#f7f4e8] truncate">{building.name}</h2>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <a
-              href={CAMPUS_ASSETS.turiya360Url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] font-semibold px-3 py-1.5 bg-[#1e3a8a] text-white border-2 border-[#facc15] hover:brightness-110 whitespace-nowrap"
-            >
-              360° Tour <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedBuildingId(null);
-                setTab('overview');
-              }}
-              className="p-1.5 bg-[#162922] border-2 border-[#facc15] text-[#facc15] hover:bg-[#facc15] hover:text-[#10201a] cursor-pointer"
-              aria-label="Close Building Terminal"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
 
         {/* Dynamic Role Banner */}
         <div
@@ -592,7 +579,6 @@ export function BuildingTerminal() {
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </EarthPopupFrame>
   );
 }

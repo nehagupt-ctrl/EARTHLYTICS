@@ -20,6 +20,7 @@ import { useEarthlytics } from '../context/EarthlyticsContext';
 import { computeLevel } from '../lib/ecoState';
 import { soundEngine } from '../lib/sound';
 import { EcoMascotSVG } from './PixelArt';
+import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from './EarthPopupFrame';
 import type { CampusBuilding, GuideNPC } from '../types/earthlytics';
 
 const WORLD_W = 1600;
@@ -650,49 +651,45 @@ export function CampusExplorer() {
       {/* Welcome Back / Campus Entry Banner */}
       {welcomeOpen && (
         <div className="fixed top-20 inset-x-0 z-30 flex justify-center px-4 pointer-events-none">
-          <div
-            role="status"
-            aria-live="polite"
-            className="pointer-events-auto w-full max-w-md bg-[#162922] p-4 text-[#f7f4e8] pixel-popup"
-          >
-          <div className="flex items-start gap-3">
-            <div className="p-1.5 bg-[#234135] border-2 border-[#e6ad3a] shrink-0">
-              <EcoMascotSVG size={40} className="pixelated" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-pixel-title text-[10px] text-[#f7e08a] leading-relaxed">
-                  {visitInfo.isReturning ? 'WELCOME BACK' : 'WELCOME TO ABBS'}
-                  {user?.displayName ? `, ${user.displayName.split(' ')[0].toUpperCase()}!` : ', EXPLORER!'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setWelcomeOpen(false)}
-                  className="p-0.5 bg-[#10201a] border border-[#e6ad3a] text-[#f7e08a] hover:bg-[#e6ad3a] hover:text-[#10201a] cursor-pointer"
-                  aria-label="Dismiss welcome message"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <p className="font-pixel-ui text-[10px] text-[#dbe3dc] mt-1.5 leading-relaxed">
-                {visitInfo.isReturning
-                  ? `Great to see you again (Visit #${visitInfo.count}). The guides are out strolling — press E near any building or NPC!`
-                  : 'Use WASD, arrow keys, or click anywhere to walk. Press E near buildings or strolling guides to chat!'}
-              </p>
-              <div className="mt-3 pt-2 border-t-2 border-dashed border-[#e6ad3a]/40 flex flex-wrap items-center justify-between gap-2">
-                <div className="font-mono-tabular text-[11px] text-[#86efac]">
-                  LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 blocks · {ecoProgress.orbsFound.length}/5 orbs · {roleMode.toUpperCase()}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setWelcomeOpen(false)}
-                  className="font-pixel-ui text-[10px] px-3 py-1 bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] border-2 border-[#0b1612] shadow-[2px_2px_0_#0b1612] font-bold cursor-pointer"
-                >
-                  Let&apos;s Explore!
-                </button>
-              </div>
-            </div>
-          </div>
+          <div className="pointer-events-auto w-full max-w-[520px]">
+            <EarthPopupFrame
+              inline
+              kicker={visitInfo.isReturning ? `VISIT #${visitInfo.count}` : 'FIRST VISIT'}
+              title={
+                visitInfo.isReturning
+                  ? `Welcome back${user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ', Explorer'}!`
+                  : `Welcome to ABBS${user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}!`
+              }
+              subtitle={`Active Mode: ${roleMode.toUpperCase()} · Acharya Bangalore B-School`}
+              icon={<EcoMascotSVG size={28} className="pixelated" />}
+              onClose={() => setWelcomeOpen(false)}
+              closeLabel="Dismiss welcome message"
+              maxWidthClass="max-w-[520px]"
+              bodyClassName="p-4 sm:p-5 space-y-3"
+              footer={
+                <>
+                  <span className="font-mono-tabular text-[11px] font-semibold text-[#1b4d3a]">
+                    LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 blocks · {ecoProgress.orbsFound.length}/5 orbs
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setWelcomeOpen(false)}
+                    className="font-pixel-ui text-[10px] px-3.5 py-1.5 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
+                  >
+                    Let&apos;s Explore!
+                  </button>
+                </>
+              }
+            >
+              <EarthPopupCheckGrid
+                items={[
+                  'WASD / Arrow keys or click to walk',
+                  'Press E near buildings or guides',
+                  'Visit Atlas to fast-travel anywhere',
+                  'Chat with strolling campus guides',
+                ]}
+              />
+            </EarthPopupFrame>
           </div>
         </div>
       )}
@@ -783,136 +780,123 @@ export function CampusExplorer() {
       {/* NPC Pixel Speech Bubble Dialogue */}
       {activeNpc && (
         <div className="fixed bottom-6 inset-x-0 z-30 flex justify-center px-4 pointer-events-none">
-          <div className="pointer-events-auto w-full max-w-lg bg-[#fefce8] pixel-popup-light p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="font-pixel-title text-[10px] text-[#1b4d3a] leading-relaxed">
-                {activeNpc.name.toUpperCase()} · {activeNpc.title}
-              </div>
-              <p className="font-pixel-ui text-[11px] text-[#10201a] mt-2 leading-relaxed">{activeNpc.greeting}</p>
-              <p className="font-pixel-ui text-[10px] text-[#52635b] mt-2">Tip: {activeNpc.tips[0]}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveNpc(null)}
-              className="p-1 bg-[#10201a] text-[#facc15] border border-[#10201a] cursor-pointer"
-              aria-label="Close dialogue"
+          <div className="pointer-events-auto w-full max-w-lg">
+            <EarthPopupFrame
+              inline
+              kicker="CAMPUS GUIDE"
+              title={activeNpc.name}
+              subtitle={activeNpc.title}
+              icon={<Compass className="w-5 h-5" />}
+              onClose={() => setActiveNpc(null)}
+              closeLabel="Close dialogue"
+              maxWidthClass="max-w-lg"
+              bodyClassName="p-5 space-y-3"
+              footer={
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = activeNpc.buildingId;
+                      setActiveNpc(null);
+                      setSelectedBuildingId(target);
+                    }}
+                    className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#1b4d3a] text-[#facc15] border border-[#10201a] cursor-pointer"
+                  >
+                    Inspect Nearby Station
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveNpc(null);
+                      showToast(`Thanks for chatting with ${activeNpc.name}!`);
+                    }}
+                    className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#f4faf3] text-[#1e2f26] border border-[#9db4a4] hover:border-[#1b4d3a] cursor-pointer"
+                  >
+                    Got it
+                  </button>
+                </>
+              }
             >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="mt-3 pt-2.5 border-t-2 border-dashed border-[#10201a]/25 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const target = activeNpc.buildingId;
-                setActiveNpc(null);
-                setSelectedBuildingId(target);
-              }}
-              className="font-pixel-ui text-[10px] px-3 py-1.5 bg-[#1b4d3a] text-[#facc15] border-2 border-[#10201a] shadow-[2px_2px_0_#10201a] cursor-pointer"
-            >
-              Inspect Nearby Station
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveNpc(null);
-                showToast(`Thanks for chatting with ${activeNpc.name}!`);
-              }}
-              className="font-pixel-ui text-[10px] px-3 py-1.5 bg-white text-[#10201a] border-2 border-[#10201a] shadow-[2px_2px_0_#10201a] cursor-pointer"
-            >
-              Got it
-            </button>
-          </div>
+              <p className="text-[14px] text-[#1e2f26] leading-relaxed">{activeNpc.greeting}</p>
+              <EarthPopupFocusBox label="Quick Eco Tip">{activeNpc.tips[0]}</EarthPopupFocusBox>
+            </EarthPopupFrame>
           </div>
         </div>
       )}
 
       {/* Fast-Travel Campus Atlas Overlay */}
       {atlasOpen && (
-        <div
-          className="fixed inset-0 z-40 flex items-center justify-center pixel-modal-backdrop p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Campus Fast-Travel Atlas"
+        <EarthPopupFrame
+          kicker="FAST-TRAVEL MAP"
+          title="ABBS Fast-Travel Atlas"
+          subtitle="Click any campus pin or guide dot to teleport instantly"
+          icon={<Compass className="w-5 h-5" />}
+          onClose={() => setAtlasOpen(false)}
+          closeLabel="Close Atlas"
+          maxWidthClass="max-w-5xl"
+          bodyClassName="p-4 sm:p-5 space-y-3"
+          headerActions={
+            <a
+              href={CAMPUS_ASSETS.turiya360Url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white border border-[#facc15] whitespace-nowrap"
+            >
+              Real 360° Tour <ExternalLink className="w-3 h-3" />
+            </a>
+          }
+          footer={
+            <>
+              <div className="flex flex-wrap items-center gap-4 text-xs text-[#273830]">
+                <span><strong className="text-[#8f6a1e]">Yellow Pin:</strong> Campus Block</span>
+                <span><strong className="text-[#1b6b46]">Green Pin:</strong> Concept Kiosk</span>
+                <span><strong className="text-[#0c4a6e]">Blue Dot:</strong> Guide NPC</span>
+                <span><strong className="text-rose-700">Red Dot:</strong> Player</span>
+              </div>
+              <span className="text-xs text-[#4b5f54]">Click any pin to fast-travel</span>
+            </>
+          }
         >
-          <div className="w-full max-w-5xl bg-[#10201a] pixel-popup p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-white">
-              <div className="flex items-center gap-2">
-                <Compass className="w-5 h-5 text-[#facc15]" />
-                <h2 className="font-pixel-title text-xs text-[#facc15]">ABBS FAST-TRAVEL ATLAS</h2>
-              </div>
-              <div className="flex items-center gap-2">
-                <a
-                  href={CAMPUS_ASSETS.turiya360Url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-pixel-ui text-[10px] px-3 py-1.5 bg-[#1e3a8a] text-white border border-[#facc15]"
-                >
-                  Real 360° Tour <ExternalLink className="w-3 h-3" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setAtlasOpen(false)}
-                  className="p-1.5 text-white hover:text-[#facc15] cursor-pointer"
-                  aria-label="Close Atlas"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="relative w-full aspect-video border-2 border-white/25 overflow-hidden bg-[#1b3826]">
-              <img
-                src={CAMPUS_ASSETS.campusMap}
-                alt="ABBS Bengaluru Campus Atlas Map"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover pixelated"
+          <div className="relative w-full aspect-video rounded-lg border-2 border-[#1b4d3a] overflow-hidden bg-[#1b3826] shadow-inner">
+            <img
+              src={CAMPUS_ASSETS.campusMap}
+              alt="ABBS Bengaluru Campus Atlas Map"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover pixelated"
+            />
+            {/* Building Pins */}
+            {buildings.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => handleTeleport(b.mapX, b.mapY + b.mapHeight / 2 + 12)}
+                style={{ left: `${(b.mapX / WORLD_W) * 100}%`, top: `${(b.mapY / WORLD_H) * 100}%` }}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 font-pixel-ui text-[9px] px-1.5 py-0.5 border border-[#10201a] cursor-pointer hover:scale-110 transition-transform ${
+                  b.isConcept ? 'bg-[#86efac] text-[#10201a]' : 'bg-[#facc15] text-[#10201a]'
+                }`}
+              >
+                {b.code}
+              </button>
+            ))}
+            {/* NPC Pins */}
+            {guides.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => handleTeleport(g.x, g.y + 18)}
+                style={{ left: `${(g.x / WORLD_W) * 100}%`, top: `${(g.y / WORLD_H) * 100}%` }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-[#38bdf8] border-2 border-[#10201a] cursor-pointer"
+                title={`Teleport to guide ${g.name}`}
               />
-              {/* Building Pins */}
-              {buildings.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => handleTeleport(b.mapX, b.mapY + b.mapHeight / 2 + 12)}
-                  style={{ left: `${(b.mapX / WORLD_W) * 100}%`, top: `${(b.mapY / WORLD_H) * 100}%` }}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 font-pixel-ui text-[9px] px-1.5 py-0.5 border border-[#10201a] cursor-pointer hover:scale-110 transition-transform ${
-                    b.isConcept ? 'bg-[#86efac] text-[#10201a]' : 'bg-[#facc15] text-[#10201a]'
-                  }`}
-                >
-                  {b.code}
-                </button>
-              ))}
-              {/* NPC Pins */}
-              {guides.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => handleTeleport(g.x, g.y + 18)}
-                  style={{ left: `${(g.x / WORLD_W) * 100}%`, top: `${(g.y / WORLD_H) * 100}%` }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-[#38bdf8] border-2 border-[#10201a] cursor-pointer"
-                  title={`Teleport to guide ${g.name}`}
-                />
-              ))}
-              {/* Live Player Dot */}
-              <div
-                style={{ left: `${(playerCoords.x / WORLD_W) * 100}%`, top: `${(playerCoords.y / WORLD_H) * 100}%` }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-rose-500 border-2 border-white shadow-[0_0_8px_#fff] pointer-events-none"
-                title="Your current location"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#d9e2dc]">
-              <div className="flex flex-wrap items-center gap-4">
-                <span><strong className="text-[#facc15]">Yellow Pin:</strong> Campus Block</span>
-                <span><strong className="text-[#86efac]">Green Pin:</strong> Concept Kiosk</span>
-                <span><strong className="text-[#38bdf8]">Blue Dot:</strong> Guide NPC</span>
-                <span><strong className="text-rose-400">Red Dot:</strong> Player</span>
-              </div>
-              <span>Click any pin to fast-travel</span>
-            </div>
+            ))}
+            {/* Live Player Dot */}
+            <div
+              style={{ left: `${(playerCoords.x / WORLD_W) * 100}%`, top: `${(playerCoords.y / WORLD_H) * 100}%` }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-rose-500 border-2 border-white shadow-[0_0_8px_#fff] pointer-events-none"
+              title="Your current location"
+            />
           </div>
-        </div>
+        </EarthPopupFrame>
       )}
     </div>
   );

@@ -24,7 +24,8 @@ import {
 import { CAMPUS_ASSETS } from '../data/assets';
 import { useEarthlytics } from '../context/EarthlyticsContext';
 import { soundEngine } from '../lib/sound';
-import { BuildingPortrait, EarthlyticsLogoBadge, EcoMascotSVG, GuidePixelSprite } from './PixelArt';
+import { EarthlyticsLogoBadge, GuidePixelSprite } from './PixelArt';
+import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from './EarthPopupFrame';
 import type { CampusBuilding, GuideNPC } from '../types/earthlytics';
 
 type SkyMood = 'day' | 'sunset' | 'night';
@@ -1305,164 +1306,172 @@ export function HomeScreen() {
 
       {/* GUIDE DIALOGUE POPUP */}
       {activeGuide && (
-        <div className="fixed bottom-24 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
-          <div className="pointer-events-auto w-full max-w-md bg-[#162922] text-[#f7f4e8] p-4 pixel-popup">
-          <div className="flex items-start gap-3">
-            <div className="p-2 bg-[#234135] border-2 border-[#e6ad3a] shrink-0">
-              <GuidePixelSprite guideId={activeGuide.id} size={32} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-pixel-title text-[10px] text-[#f7e08a] leading-relaxed">
-                {activeGuide.name.toUpperCase()} · {activeGuide.title}
-              </div>
-              <p className="font-pixel-ui text-[10px] text-[#e4eae5] mt-2 leading-relaxed">{activeGuide.greeting}</p>
-              <p className="font-pixel-ui text-[9px] text-[#9db0a5] mt-2">{activeGuide.tips[0]}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveGuide(null)}
-              className="p-1 bg-[#10201a] border border-[#e6ad3a] text-[#f7e08a] hover:bg-[#e6ad3a] hover:text-[#10201a] cursor-pointer"
-              aria-label="Close guide card"
+        <div className="fixed bottom-20 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
+          <div className="pointer-events-auto w-full max-w-lg">
+            <EarthPopupFrame
+              inline
+              kicker="CAMPUS GUIDE"
+              title={activeGuide.name}
+              subtitle={activeGuide.title}
+              icon={<GuidePixelSprite guideId={activeGuide.id} size={26} headOnly />}
+              onClose={() => setActiveGuide(null)}
+              closeLabel="Close guide card"
+              maxWidthClass="max-w-lg"
+              bodyClassName="p-5 space-y-3.5"
+              footer={
+                <>
+                  <span className="text-xs text-[#4b5f54]">Meet {activeGuide.name} inside the campus map</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveGuide(null);
+                      setActivePage('explore');
+                    }}
+                    className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
+                  >
+                    Meet in Explore Campus
+                  </button>
+                </>
+              }
             >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="mt-3 pt-2.5 border-t-2 border-dashed border-[#e6ad3a]/40 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveGuide(null);
-                setActivePage('explore');
-              }}
-              className="font-pixel-ui text-[10px] px-3 py-1.5 bg-[#e6ad3a] text-[#10201a] border-2 border-[#0b1612] font-bold shadow-[2px_2px_0_#0b1612] cursor-pointer hover:brightness-110"
-            >
-              Meet in Explore Campus
-            </button>
-          </div>
+              <p className="text-[14px] text-[#1e2f26] leading-relaxed">{activeGuide.greeting}</p>
+              <EarthPopupFocusBox label="Sustainability Tip">
+                {activeGuide.tips[0]}
+              </EarthPopupFocusBox>
+            </EarthPopupFrame>
           </div>
         </div>
       )}
 
-      {/* INFO-ONLY Building Overview Card (no raw audit data or edit controls on Home!) */}
+      {/* INFO-ONLY Building Overview Card (exact reference popup aesthetic!) */}
       {infoBuilding && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md bg-[#162922] text-white overflow-hidden pixel-popup">
-            <div className="relative h-44 bg-[#10201a] border-b-4 border-[#e6ad3a]">
-              <BuildingPortrait building={infoBuilding} className="w-full h-full pixelated" />
+        <EarthPopupFrame
+          kicker={infoBuilding.category === 'garden' ? 'OPEN AIR ZONE' : infoBuilding.isConcept ? 'PROPOSED CONCEPT STATION' : `${infoBuilding.code} · CAMPUS BLOCK`}
+          title={infoBuilding.name}
+          subtitle={infoBuilding.interiorRooms.slice(0, 2).join(' & ')}
+          icon={<Building2 className="w-5 h-5" />}
+          onClose={() => {
+            setInfoBuilding(null);
+            setTourIndex(null);
+          }}
+          closeLabel="Close building overview"
+          maxWidthClass="max-w-[580px]"
+          bodyClassName="p-5 sm:p-6 space-y-4"
+          footer={
+            <>
+              {tourIndex !== null ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTourIndex((tourIndex - 1 + TOUR_STOPS.length) % TOUR_STOPS.length)}
+                    className="font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#f4faf3] border border-[#9db4a4] text-[#1e2f26] hover:border-[#1b4d3a] cursor-pointer"
+                  >
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTourIndex((tourIndex + 1) % TOUR_STOPS.length)}
+                    className="font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#e6ad3a] text-[#10201a] border border-[#7d5a12] font-bold cursor-pointer"
+                  >
+                    Next Stop
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs text-[#4b5f54]">Open Explore Campus for full live metrics</span>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   setInfoBuilding(null);
                   setTourIndex(null);
+                  setActivePage('explore');
                 }}
-                className="absolute top-3 right-3 p-1.5 bg-[#10201a] border-2 border-[#e6ad3a] text-[#f7e08a] hover:bg-[#e6ad3a] hover:text-[#10201a] cursor-pointer"
-                aria-label="Close building overview"
+                className="font-pixel-ui text-[10px] px-4 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                Enter Campus
               </button>
-              <div className="absolute bottom-2 left-3 font-pixel-ui text-[10px] px-2.5 py-1 bg-[#162922] text-[#f7e08a] border-2 border-[#e6ad3a]">
-                {infoBuilding.code} · Campus Overview
-              </div>
-            </div>
-            <div className="p-5">
-              <div className="flex items-start gap-3">
-                <EcoMascotSVG size={40} className="shrink-0 mt-0.5 pixelated" />
-                <div>
-                  <h2 className="font-pixel-title text-[11px] text-[#f7e08a] leading-relaxed">{infoBuilding.name}</h2>
-                  <p className="font-pixel-ui text-[10px] text-[#cbd5ce] mt-1.5 leading-relaxed">{infoBuilding.description}</p>
-                </div>
-              </div>
-              <div className="mt-4 pt-3 border-t-2 border-dashed border-[#e6ad3a]/35">
-                <div className="font-pixel-ui text-[10px] text-[#f7e08a] mb-1.5">Key Spaces</div>
-                <div className="font-pixel-ui text-[9px] text-[#cbd5ce] leading-relaxed">
-                  {infoBuilding.interiorRooms.slice(0, 4).join(' · ')}
-                </div>
-              </div>
-              <div className="mt-5 flex items-center justify-between gap-2">
-                {tourIndex !== null ? (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setTourIndex((tourIndex - 1 + TOUR_STOPS.length) % TOUR_STOPS.length)}
-                      className="font-pixel-ui text-[10px] px-3 py-2 bg-[#234135] text-white border-2 border-[#0b1612] shadow-[2px_2px_0_#0b1612] cursor-pointer"
-                    >
-                      Prev
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTourIndex((tourIndex + 1) % TOUR_STOPS.length)}
-                      className="font-pixel-ui text-[10px] px-3 py-2 bg-[#e6ad3a] text-[#10201a] border-2 border-[#0b1612] font-bold shadow-[2px_2px_0_#0b1612] cursor-pointer"
-                    >
-                      Next Stop
-                    </button>
-                  </div>
-                ) : (
-                  <span className="font-pixel-ui text-[9px] text-[#9db0a5]">Open Explore for full data</span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInfoBuilding(null);
-                    setTourIndex(null);
-                    setActivePage('explore');
-                  }}
-                  className="font-pixel-ui text-[10px] px-3.5 py-2 bg-[#2a6249] text-[#f7e08a] border-2 border-[#86efac] shadow-[2px_2px_0_#0b1612] cursor-pointer hover:brightness-110"
-                >
-                  Enter Campus
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        >
+          <p className="text-[14px] text-[#1e2f26] leading-relaxed">{infoBuilding.description}</p>
+          <EarthPopupCheckGrid
+            items={
+              infoBuilding.interiorRooms.length >= 4
+                ? infoBuilding.interiorRooms.slice(0, 4)
+                : [
+                    ...infoBuilding.interiorRooms,
+                    'Natural daylight & ventilation',
+                    'Waste segregation access',
+                    'Campus eco signage zone',
+                  ].slice(0, 4)
+            }
+          />
+          <EarthPopupFocusBox label="Sustainability Focus">
+            {infoBuilding.isConcept
+              ? 'Proposed concept kiosk designed to model future solar, rainwater harvesting, and waste-sorting workflows on the ABBS green lawns.'
+              : infoBuilding.category === 'garden'
+                ? 'Healthy green cover supports local biodiversity, naturally cools surrounding pathways, and encourages outdoor community gatherings.'
+                : `Resource auditing tracks electricity, water, and waste efficiency across ${infoBuilding.name} (${infoBuilding.floors} floor${infoBuilding.floors === 1 ? '' : 's'}, ${infoBuilding.floorAreaSqm.toLocaleString()} sq m) to guide campus conservation targets.`}
+          </EarthPopupFocusBox>
+        </EarthPopupFrame>
       )}
 
       {/* Wooden Eco Notice Board Popup */}
       {noticeOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md bg-[#162922] text-[#f7f4e8] p-5 pixel-popup">
-            <div className="flex items-center justify-between border-b-2 border-dashed border-[#e6ad3a]/45 pb-2.5 mb-3">
-              <h2 className="font-pixel-title text-[10px] text-[#f7e08a]">ABBS ECO NOTICE BOARD</h2>
-              <button
-                type="button"
-                onClick={() => setNoticeOpen(false)}
-                className="p-1 bg-[#10201a] border border-[#e6ad3a] text-[#f7e08a] hover:bg-[#e6ad3a] hover:text-[#10201a] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <ul className="space-y-2.5 font-pixel-ui text-[10px] text-[#dbe3dc] leading-relaxed">
-              <li>■ Collect all 5 glowing square Eco Orbs ({ecoProgress.orbsFound.length}/5 found) hidden around the diorama.</li>
-              <li>■ Click any guide sprite — Eco, Wattson, Aqua, or Recy — to read sustainability tips.</li>
-              <li>■ Toggle Monsoon → Sunny in the toolbar to trigger a post-monsoon rainbow arc.</li>
-              <li>■ Click the bottom-left resource pills anytime to inspect live audit dashboards.</li>
-            </ul>
-          </div>
-        </div>
+        <EarthPopupFrame
+          kicker="CAMPUS BULLETIN"
+          title="ABBS Eco Notice Board"
+          subtitle="Interactive Diorama Hints & Activities"
+          icon={<Leaf className="w-5 h-5" />}
+          onClose={() => setNoticeOpen(false)}
+          closeLabel="Close notice board"
+          maxWidthClass="max-w-[540px]"
+          bodyClassName="p-5 sm:p-6 space-y-4"
+        >
+          <p className="text-[14px] text-[#1e2f26] leading-relaxed">
+            Explore the sunlit ABBS courtyard, discover interactive secrets, and track your sustainability progress right from the Home diorama.
+          </p>
+          <EarthPopupCheckGrid
+            items={[
+              `Collect 5 hidden Eco Orbs (${ecoProgress.orbsFound.length}/5 found)`,
+              'Click strolling guides to read eco tips',
+              'Switch Monsoon to Sunny for a rainbow',
+              'Click bottom resource pills for dashboards',
+            ]}
+          />
+          <EarthPopupFocusBox label="Daily Mission">
+            Click the drifting paper plane in the sky or open the Eco Hub to complete today&apos;s sustainability mission and build your streak.
+          </EarthPopupFocusBox>
+        </EarthPopupFrame>
       )}
 
       {/* Legend & Compass Popup */}
       {legendOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-sm bg-[#162922] text-[#f7f4e8] p-5 pixel-popup">
-            <div className="flex items-center justify-between border-b-2 border-dashed border-[#e6ad3a]/45 pb-2.5 mb-3">
-              <h2 className="font-pixel-title text-[10px] text-[#f7e08a]">CAMPUS LEGEND</h2>
-              <button
-                type="button"
-                onClick={() => setLegendOpen(false)}
-                className="p-1 bg-[#10201a] border border-[#e6ad3a] text-[#f7e08a] hover:bg-[#e6ad3a] hover:text-[#10201a] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-2.5 font-pixel-ui text-[10px] text-[#dbe3dc] leading-relaxed">
-              <div><strong className="text-[#f7e08a]">Building Plaques:</strong> Info-only ABBS building previews</div>
-              <div><strong className="text-[#f7e08a]">Sky Tip Pills:</strong> Quick conservation actions (opens Eco Hub)</div>
-              <div><strong className="text-[#f7e08a]">Guide Sprites:</strong> Eco, Wattson, Aqua &amp; Recy dialogues</div>
-              <div><strong className="text-[#f7e08a]">Glowing Squares:</strong> 5 hidden scavenger Eco Orbs</div>
-              <div><strong className="text-[#f7e08a]">Bottom Strip:</strong> Live demo metrics &amp; quick dashboard links</div>
-            </div>
-          </div>
-        </div>
+        <EarthPopupFrame
+          kicker="ORIENTATION GUIDE"
+          title="Campus Legend & Compass"
+          subtitle="Quick Map Key for Earthlytics Diorama"
+          icon={<Compass className="w-5 h-5" />}
+          onClose={() => setLegendOpen(false)}
+          closeLabel="Close legend"
+          maxWidthClass="max-w-[520px]"
+          bodyClassName="p-5 sm:p-6 space-y-4"
+        >
+          <p className="text-[14px] text-[#1e2f26] leading-relaxed">
+            Every marker on the ABBS campus diorama is interactive. Click items below to learn, explore, or inspect sustainability records.
+          </p>
+          <EarthPopupCheckGrid
+            items={[
+              'Building Plaques: info-only overviews',
+              'Sky Tip Pills: quick Eco Hub shortcuts',
+              'Guide Sprites: Eco, Wattson, Aqua & Recy',
+              'Glowing Squares: hidden scavenger orbs',
+            ]}
+          />
+          <EarthPopupFocusBox label="Live Resource Strip">
+            The bottom-left metric pills summarize current campus demo figures and link straight into Electricity, Water, Waste, and Overview dashboards.
+          </EarthPopupFocusBox>
+        </EarthPopupFrame>
       )}
     </div>
   );

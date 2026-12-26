@@ -1,5 +1,6 @@
 import { Eye, Compass, ShieldCheck, LogOut, X } from 'lucide-react';
 import { useEarthlytics } from '../context/EarthlyticsContext';
+import { EarthPopupFrame } from './EarthPopupFrame';
 import type { RoleMode } from '../types/earthlytics';
 
 export function AccessPortalModal() {
@@ -51,29 +52,16 @@ export function AccessPortalModal() {
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Access Portal"
+    <EarthPopupFrame
+      kicker="ROLE & ACCOUNT"
+      title="Earthlytics Access Portal"
+      subtitle="Acharya Bangalore B-School (ABBS), Bengaluru"
+      icon={<ShieldCheck className="w-5 h-5" />}
+      onClose={() => setAccessModalOpen(false)}
+      closeLabel="Close Access Portal"
+      maxWidthClass="max-w-xl"
+      bodyClassName="p-5 sm:p-6 space-y-5"
     >
-      <div className="w-full max-w-xl bg-white pixel-popup-light overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 bg-[#10201a] text-white border-b-4 border-[#facc15]">
-          <div>
-            <h2 className="font-pixel-title text-xs text-[#facc15] leading-relaxed">EARTHLYTICS ACCESS PORTAL</h2>
-            <p className="font-pixel-ui text-[10px] text-[#d9e2dc] mt-1">Acharya Bangalore B-School (ABBS), Bengaluru</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setAccessModalOpen(false)}
-            className="p-1.5 bg-[#162922] border-2 border-[#facc15] text-[#facc15] hover:bg-[#facc15] hover:text-[#10201a] cursor-pointer"
-            aria-label="Close Access Portal"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-5">
           {/* Firebase Auth Status */}
           <div className="bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg p-4">
             {user ? (
@@ -181,8 +169,6 @@ export function AccessPortalModal() {
               Done
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+    </EarthPopupFrame>
   );
 }
