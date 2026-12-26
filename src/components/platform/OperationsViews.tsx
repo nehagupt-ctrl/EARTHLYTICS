@@ -198,7 +198,7 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
                 <div>
                   <div className="h-36 relative bg-[#10201a]">
                     <BuildingPortrait building={b} className="w-full h-full" />
-                    <span className="absolute bottom-2 left-2 font-pixel-ui text-[9px] px-2 py-0.5 bg-[#10201a]/90 text-[#facc15] border border-[#facc15]">
+                    <span className="absolute bottom-2.5 left-2.5 font-mono-tabular text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#10201a]/82 backdrop-blur-sm text-[#f0c869] border border-white/15">
                       {b.code}
                     </span>
                   </div>

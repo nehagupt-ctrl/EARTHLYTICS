@@ -802,14 +802,14 @@ export function GeneralCampusView() {
                 <button
                   type="button"
                   onClick={() => exportCustomCampusExcel(activeCampus, metrics)}
-                  className="font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#f4faf3] border border-[#9db4a4] text-[#1e2f26] cursor-pointer"
+                  className="text-xs font-semibold px-3.5 py-2 rounded-lg bg-white border border-[#d5dfd8] text-[#1e2f26] hover:border-[#1b4d3a] cursor-pointer"
                 >
                   Excel
                 </button>
                 <button
                   type="button"
                   onClick={() => exportCustomCampusPdf(activeCampus, metrics)}
-                  className="font-pixel-ui text-[10px] px-3.5 py-1.5 rounded-lg bg-[#1b4d3a] text-[#facc15] border border-[#10201a] cursor-pointer"
+                  className="text-xs font-semibold px-4 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-white cursor-pointer"
                 >
                   Download PDF
                 </button>

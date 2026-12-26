@@ -110,7 +110,7 @@ export function BuildingTerminal() {
           href={CAMPUS_ASSETS.turiya360Url}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] font-semibold px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white border border-[#facc15] hover:brightness-110 whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/18 text-white border border-white/15 transition-colors whitespace-nowrap"
         >
           360° Tour <ExternalLink className="w-3.5 h-3.5" />
         </a>
@@ -215,7 +215,7 @@ export function BuildingTerminal() {
 
           {/* Portrait + Summary Header */}
           <div className="grid md:grid-cols-[260px_1fr] gap-5 items-stretch">
-            <div className="rounded-lg overflow-hidden border-2 border-[#10201a] h-48 md:h-auto bg-[#10201a]">
+            <div className="rounded-xl overflow-hidden border border-[#d5dfd8] h-48 md:h-auto bg-[#10201a]">
               <BuildingPortrait building={building} className="w-full h-full" />
             </div>
             <div className="flex flex-col justify-between gap-4">

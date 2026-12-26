@@ -175,8 +175,8 @@ export function PlatformShell() {
           onClick={() => setActivePage('home')}
           className="text-left cursor-pointer"
         >
-          <div className="font-pixel-title text-xs text-[#facc15]">EARTHLYTICS</div>
-          <div className="text-[11px] text-[#d9e2dc] mt-1">ABBS Bengaluru</div>
+          <div className="text-[15px] font-bold tracking-tight text-white">Earthlytics</div>
+          <div className="text-[11px] text-[#a9bdb2] mt-0.5">ABBS Bengaluru</div>
         </button>
         <button
           type="button"
@@ -336,9 +336,9 @@ export function PlatformShell() {
                   <button
                     type="button"
                     onClick={() => setActivePage('explore')}
-                    className="px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer"
+                    className="px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] transition-colors cursor-pointer"
                   >
-                    Launch Pixel Campus
+                    Explore Campus Map
                   </button>
                 </div>
               </div>
@@ -416,16 +416,24 @@ export function PlatformShell() {
 
               {/* Trend Chart + Priority Alerts */}
               <div className="grid lg:grid-cols-3 gap-5">
-                <div className="lg:col-span-2 bg-white border border-[#d9e2dc] rounded-xl p-5">
+                <div className="lg:col-span-2 bg-white border border-[#e2e8e4] rounded-2xl p-5">
                   <h2 className="text-sm font-bold text-[#10201a] mb-4">Monthly Campus Electricity Trend (kWh)</h2>
                   <div className="h-64 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={trendData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#52635b' }} />
-                        <YAxis tick={{ fontSize: 11, fill: '#52635b' }} />
-                        <Tooltip formatter={(val: unknown) => [`${Number(val).toLocaleString()} kWh`, 'Electricity']} />
-                        <Area type="monotone" dataKey="kwh" stroke="#1b4d3a" fill="#1b4d3a" fillOpacity={0.14} strokeWidth={2.5} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#edf2ee" vertical={false} />
+                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#52635b' }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 11, fill: '#52635b' }} axisLine={false} tickLine={false} />
+                        <Tooltip
+                          contentStyle={{
+                            borderRadius: 10,
+                            border: '1px solid #d9e2dc',
+                            boxShadow: '0 8px 24px rgba(16,32,26,0.08)',
+                            fontSize: 12,
+                          }}
+                          formatter={(val: unknown) => [`${Number(val).toLocaleString()} kWh`, 'Electricity']}
+                        />
+                        <Area type="monotone" dataKey="kwh" stroke="#1b4d3a" fill="#1b4d3a" fillOpacity={0.1} strokeWidth={2} />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>

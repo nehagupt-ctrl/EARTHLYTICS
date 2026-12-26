@@ -150,14 +150,14 @@ export function AccessPortalModal() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-[#b4cbb9]">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-[#dde5df]">
             <button
               type="button"
               onClick={() => {
                 setAccessModalOpen(false);
                 navigateToModule('general_campus');
               }}
-              className="px-3.5 py-2 text-xs font-semibold text-[#1b4d3a] bg-[#e8efe9] border border-[#1b4d3a] rounded-lg hover:bg-[#d8e6da] cursor-pointer"
+              className="px-3.5 py-2 text-xs font-semibold text-[#1b4d3a] bg-[#eff5f0] border border-[#c8dbd0] rounded-lg hover:bg-[#e2ece5] cursor-pointer"
             >
               Audit Any College
             </button>
@@ -167,7 +167,7 @@ export function AccessPortalModal() {
                 setAccessModalOpen(false);
                 navigateToModule('overview');
               }}
-              className="px-4 py-2 text-xs font-semibold text-[#10201a] bg-[#f4faf3] border border-[#9db4a4] rounded-lg hover:border-[#1b4d3a] cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-[#10201a] bg-white border border-[#d5dfd8] rounded-lg hover:border-[#1b4d3a] cursor-pointer"
             >
               Open Analytics Dashboard
             </button>

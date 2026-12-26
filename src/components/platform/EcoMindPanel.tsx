@@ -11,15 +11,6 @@ const QUICK_PROMPTS = [
   'Which conservation interventions have verified evidence vs unverified proposals?',
 ];
 
-const CITATION_BADGE_STYLE: Record<EcoMindCitationRecord['recordType'], string> = {
-  verified: 'bg-[#dcfce7] text-[#166534] border-[#86efac]',
-  near_campus_ref: 'bg-[#e0f2fe] text-[#075985] border-[#7dd3fc]',
-  concept_estimate: 'bg-[#fef3c7] text-[#92400e] border-[#fcd34d]',
-  anomaly: 'bg-[#fee2e2] text-[#991b1b] border-[#fca5a5]',
-  task: 'bg-[#f1f5f9] text-[#334155] border-[#cbd5e1]',
-  intervention: 'bg-[#ecfdf5] text-[#065f46] border-[#6ee7b7]',
-};
-
 const CITATION_TYPE_LABEL: Record<EcoMindCitationRecord['recordType'], string> = {
   verified: 'Verified',
   near_campus_ref: 'Near-Campus Ref',
@@ -193,19 +184,26 @@ export function EcoMindPanel() {
                 </div>
 
                 {m.citations.citedRecords.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="space-y-1.5">
                     {m.citations.citedRecords.map((rec, rIdx) => (
                       <div
                         key={`${rec.recordId}-${rIdx}`}
-                        className="inline-flex flex-wrap items-center gap-1.5 px-2 py-1 rounded-md bg-white border border-[#d9e2dc]"
+                        className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2.5 py-1.5 rounded-lg bg-white border border-[#e3eae5]"
                       >
                         <span
-                          className={`px-1.5 py-0.5 rounded border text-[9px] font-bold uppercase ${
-                            CITATION_BADGE_STYLE[rec.recordType] || CITATION_BADGE_STYLE.task
+                          className={`text-[10px] font-semibold uppercase tracking-wide ${
+                            rec.recordType === 'anomaly'
+                              ? 'text-[#a63d32]'
+                              : rec.recordType === 'concept_estimate'
+                                ? 'text-[#92400e]'
+                                : rec.recordType === 'near_campus_ref'
+                                  ? 'text-[#145b68]'
+                                  : 'text-[#1b4d3a]'
                           }`}
                         >
                           {CITATION_TYPE_LABEL[rec.recordType] || rec.recordType}
                         </span>
+                        <span className="text-[#b8c4bc]">·</span>
                         <span className="font-mono-tabular font-semibold text-[#10201a]">{rec.recordId}</span>
                         <span className="text-[#52635b]">· {rec.label}</span>
                         <span className="font-mono-tabular text-[#145b68]">({rec.period}: {rec.valueSummary})</span>
