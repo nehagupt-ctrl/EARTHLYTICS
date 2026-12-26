@@ -263,6 +263,7 @@ export interface CustomCampus {
 export type PlatformModule =
   | 'overview'
   | 'impact_studio'
+  | 'campus_3d'
   | 'audit_workflow'
   | 'buildings'
   | 'general_campus'

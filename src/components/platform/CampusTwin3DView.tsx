@@ -1,0 +1,806 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  AlertTriangle,
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  Droplets,
+  ExternalLink,
+  Maximize2,
+  Minimize2,
+  Moon,
+  Recycle,
+  RotateCcw,
+  SlidersHorizontal,
+  Sun,
+  Sunset,
+  Waves,
+  X,
+  Zap,
+} from 'lucide-react';
+import { useEarthlytics } from '../../context/EarthlyticsContext';
+import {
+  buildCampusBuildings,
+  buildCampusTrees,
+  buildResourceFlows,
+  createCourtTexture,
+  createGroundTexture,
+  createSolarTexture,
+  detectSoftwareWebGL,
+  type BuildingLiveMetrics,
+  type BuildingMeshHandle,
+  type FlowHandle,
+  type TwinLighting,
+  type TwinLens,
+} from './campus3dBuilder';
+
+type CameraPresetId = 'overview' | 'academic' | 'courtyard' | 'top';
+
+const CAMERA_PRESETS: Record<CameraPresetId, { label: string; pos: [number, number, number]; target: [number, number, number] }> = {
+  overview: { label: 'Overview', pos: [0, 44, 68], target: [0, 3, -2] },
+  academic: { label: 'Academic', pos: [-26, 22, 26], target: [-10, 4, 0] },
+  courtyard: { label: 'Courtyard', pos: [14, 15, 24], target: [0, 2, -2] },
+  top: { label: 'Top Down', pos: [0, 86, 12], target: [0, 0, -2] },
+};
+
+// Reusable scratch vectors (zero GC in render loop)
+const _tmpVec = new THREE.Vector3();
+const _tmpColor = new THREE.Color();
+const _ndc = new THREE.Vector2();
+
+function getLensColor(lens: TwinLens, m: BuildingLiveMetrics): number {
+  if (lens === 'architecture') {
+    if (m.hasAnomaly) return 0xd97706;
+    if (m.building.isConcept) return 0x38bdf8;
+    return 0x22c55e;
+  }
+  if (lens === 'anomalies') {
+    if (m.anomalySeverity === 'high') return 0xdc2626;
+    if (m.anomalySeverity === 'medium') return 0xf59e0b;
+    if (m.anomalySeverity === 'low') return 0xeab308;
+    return 0x22c55e;
+  }
+  if (lens === 'electricity') {
+    if (m.elecIntensity > 4.2) return 0xdc2626;
+    if (m.elecIntensity > 2.6) return 0xf59e0b;
+    return 0x16a34a;
+  }
+  if (lens === 'water') {
+    if (m.waterPerOcc > 1.35) return 0xdc2626;
+    if (m.waterPerOcc > 0.72) return 0x0ea5e9;
+    return 0x14b8a6;
+  }
+  // waste
+  if (m.wastePerOcc > 2.2) return 0xdc2626;
+  if (m.wastePerOcc > 1.0) return 0xd99b26;
+  return 0x22c55e;
+}
+
+export function CampusTwin3DView() {
+  const {
+    buildings,
+    logs,
+    anomalies,
+    settings,
+    setSelectedBuildingId,
+    navigateToModule,
+  } = useEarthlytics();
+
+  const [lens, setLens] = useState<TwinLens>('architecture');
+  const [lighting, setLighting] = useState<TwinLighting>('day');
+  const [showFlows, setShowFlows] = useState(true);
+  const [hudOpen, setHudOpen] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hoveredName, setHoveredName] = useState<string | null>(null);
+  const [webglError, setWebglError] = useState<string | null>(null);
+
+  const mountRef = useRef<HTMLDivElement | null>(null);
+
+  // Refs synced to live React state so Three.js loop reads fresh values without re-mounting
+  const lensRef = useRef<TwinLens>(lens);
+  const lightingRef = useRef<TwinLighting>(lighting);
+  const showFlowsRef = useRef(showFlows);
+  const selectedIdRef = useRef<string | null>(selectedId);
+  const metricsRef = useRef<Map<string, BuildingLiveMetrics>>(new Map());
+  const cameraGoalRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+  const handlesRef = useRef<BuildingMeshHandle[]>([]);
+
+  const latestMonth = useMemo(() => {
+    const months = [...new Set(logs.map((l) => l.month))].sort();
+    return months[months.length - 1] || '2026-12';
+  }, [logs]);
+
+  const metricsMap = useMemo(() => {
+    const map = new Map<string, BuildingLiveMetrics>();
+    const monthLogs = logs.filter((l) => l.month === latestMonth);
+    for (const b of buildings) {
+      const e = monthLogs.find((l) => l.buildingId === b.id && l.resource === 'electricity')?.value ?? b.baselineElectricityKwh;
+      const w = monthLogs.find((l) => l.buildingId === b.id && l.resource === 'water')?.value ?? b.baselineWaterKl;
+      const s = monthLogs.find((l) => l.buildingId === b.id && l.resource === 'waste')?.value ?? b.baselineWasteKg;
+      const bAnom = anomalies.find((a) => a.buildingId === b.id && a.status !== 'resolved');
+      const elecIntensity = e / Math.max(1, b.floorAreaSqm);
+      const waterPerOcc = w / Math.max(1, b.occupancy);
+      const wastePerOcc = s / Math.max(1, b.occupancy);
+      const anomalySeverity: BuildingLiveMetrics['anomalySeverity'] = bAnom ? bAnom.severity : 'none';
+      const healthStatus: BuildingLiveMetrics['healthStatus'] =
+        bAnom?.severity === 'high' || elecIntensity > 4.8
+          ? 'alert'
+          : bAnom || elecIntensity > 3.1
+            ? 'watch'
+            : 'nominal';
+      map.set(b.id, {
+        building: b,
+        elec: e,
+        water: w,
+        waste: s,
+        elecIntensity,
+        waterPerOcc,
+        wastePerOcc,
+        hasAnomaly: Boolean(bAnom),
+        anomalySeverity,
+        healthStatus,
+      });
+    }
+    return map;
+  }, [anomalies, buildings, latestMonth, logs]);
+
+  useEffect(() => {
+    lensRef.current = lens;
+  }, [lens]);
+  useEffect(() => {
+    lightingRef.current = lighting;
+  }, [lighting]);
+  useEffect(() => {
+    showFlowsRef.current = showFlows;
+  }, [showFlows]);
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
+  useEffect(() => {
+    metricsRef.current = metricsMap;
+  }, [metricsMap]);
+
+  // Keyboard shortcut 'H' to hide/show bottom control dock
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'h' || e.key === 'H') setHudOpen((v) => !v);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const flyToPreset = (presetId: CameraPresetId) => {
+    const p = CAMERA_PRESETS[presetId];
+    cameraGoalRef.current = {
+      pos: new THREE.Vector3(...p.pos),
+      target: new THREE.Vector3(...p.target),
+    };
+  };
+
+  const flyToBuilding = (id: string) => {
+    const h = handlesRef.current.find((x) => x.id === id);
+    if (!h) return;
+    setSelectedId(id);
+    cameraGoalRef.current = {
+      pos: h.focusPos.clone().add(h.cameraOffset),
+      target: h.focusPos.clone(),
+    };
+  };
+
+  // Mount Three.js scene once
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const isSoftwareGl = detectSoftwareWebGL();
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglError('3D WebGL view is unavailable in this browser environment.');
+      return;
+    }
+
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const width = Math.max(320, container.clientWidth);
+    const height = Math.max(320, container.clientHeight);
+    renderer.setSize(width, height);
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xd6e8df);
+    scene.fog = new THREE.Fog(0xd6e8df, 100, 235);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    pmrem.dispose();
+
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.5, 420);
+    camera.position.set(...CAMERA_PRESETS.overview.pos);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(...CAMERA_PRESETS.overview.target);
+    controls.enableDamping = !isSoftwareGl;
+    controls.dampingFactor = 0.065;
+    controls.maxPolarAngle = Math.PI * 0.47;
+    controls.minDistance = 14;
+    controls.maxDistance = 145;
+    controls.update();
+
+    // Cancel automatic camera glide if user grabs the scene manually
+    const onControlStart = () => {
+      cameraGoalRef.current = null;
+    };
+    controls.addEventListener('start', onControlStart);
+
+    // 3-Point Warm/Cool Lighting Rig
+    const hemiLight = new THREE.HemisphereLight(0xcce7f5, 0x3f5e3e, 0.9);
+    const sunKey = new THREE.DirectionalLight(0xfff1d6, 2.2);
+    sunKey.position.set(48, 66, 38);
+    if (!isSoftwareGl) {
+      sunKey.castShadow = true;
+      sunKey.shadow.mapSize.set(2048, 2048);
+      sunKey.shadow.camera.left = -72;
+      sunKey.shadow.camera.right = 72;
+      sunKey.shadow.camera.top = 72;
+      sunKey.shadow.camera.bottom = -72;
+      sunKey.shadow.camera.near = 10;
+      sunKey.shadow.camera.far = 190;
+      sunKey.shadow.bias = -0.0005;
+      sunKey.shadow.normalBias = 0.025;
+    }
+    const rimLight = new THREE.DirectionalLight(0x8ec5fc, 0.55);
+    rimLight.position.set(-44, 28, -46);
+    scene.add(hemiLight, sunKey, rimLight);
+
+    // Procedural Textures
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const groundTex = createGroundTexture(maxAniso);
+    const solarTex = createSolarTexture(maxAniso);
+    const courtTex = createCourtTexture(maxAniso);
+
+    // Extended natural perimeter ground so campus never floats in a cut-off box
+    const outerGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(460, 460),
+      new THREE.MeshStandardMaterial({ color: 0x3d633b, roughness: 0.96, metalness: 0.0 })
+    );
+    outerGround.rotation.x = -Math.PI / 2;
+    outerGround.position.y = -0.06;
+    outerGround.receiveShadow = !isSoftwareGl;
+    scene.add(outerGround);
+
+    const campusLawn = new THREE.Mesh(
+      new THREE.PlaneGeometry(132, 84),
+      new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.9, metalness: 0.02 })
+    );
+    campusLawn.rotation.x = -Math.PI / 2;
+    campusLawn.receiveShadow = !isSoftwareGl;
+    scene.add(campusLawn);
+
+    // Decorative eco courtyard pond beside Water Kiosk
+    const pond = new THREE.Mesh(
+      new THREE.CylinderGeometry(6.8, 7.2, 0.14, 28),
+      new THREE.MeshStandardMaterial({
+        color: 0x2282a6,
+        roughness: 0.14,
+        metalness: 0.42,
+        emissive: 0x0b3a4d,
+        emissiveIntensity: 0.12,
+      })
+    );
+    pond.position.set(27, 0.03, 18);
+    scene.add(pond);
+
+    // Composite ABBS buildings + Instanced trees + Animated flow arcs
+    const handles = buildCampusBuildings(buildings, solarTex, courtTex, !isSoftwareGl);
+    handles.forEach((h) => scene.add(h.group));
+    handlesRef.current = handles;
+
+    buildCampusTrees(scene, !isSoftwareGl);
+    const flows: FlowHandle[] = buildResourceFlows(scene, handles);
+
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
+
+    // Raycasting setup strictly on layer 1 (simplified building hitBoxes)
+    const raycaster = new THREE.Raycaster();
+    raycaster.layers.set(1);
+    const hitBoxes = handles.map((h) => h.hitBox);
+    let pointerDownPos = { x: 0, y: 0 };
+    let lastMoveTime = 0;
+
+    const getCanvasNdc = (clientX: number, clientY: number) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      const dx = Math.abs(e.clientX - pointerDownPos.x);
+      const dy = Math.abs(e.clientY - pointerDownPos.y);
+      if (dx > 6 || dy > 6) return; // drag orbit, not click
+      getCanvasNdc(e.clientX, e.clientY);
+      raycaster.setFromCamera(_ndc, camera);
+      const hits = raycaster.intersectObjects(hitBoxes, false);
+      if (hits.length > 0) {
+        const bId = hits[0].object.userData.buildingId as string;
+        flyToBuilding(bId);
+      } else {
+        setSelectedId(null);
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const now = performance.now();
+      if (now - lastMoveTime < 60) return;
+      lastMoveTime = now;
+      getCanvasNdc(e.clientX, e.clientY);
+      raycaster.setFromCamera(_ndc, camera);
+      const hits = raycaster.intersectObjects(hitBoxes, false);
+      if (hits.length > 0) {
+        const bId = hits[0].object.userData.buildingId as string;
+        const m = metricsRef.current.get(bId);
+        setHoveredName(m ? `${m.building.shortName} · ${m.building.code}` : bId.toUpperCase());
+        renderer.domElement.style.cursor = 'pointer';
+      } else {
+        setHoveredName(null);
+        renderer.domElement.style.cursor = 'grab';
+      }
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+
+    // Resize observer
+    const onResize = () => {
+      if (!container) return;
+      const w = Math.max(300, container.clientWidth);
+      const h = Math.max(300, container.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    const resizeObs = new ResizeObserver(onResize);
+    resizeObs.observe(container);
+
+    // Animation loop (paced via afterDraw on software WebGL)
+    let frameId = 0;
+    let disposed = false;
+    const clock = new THREE.Clock();
+
+    function afterDraw(cb: () => void) {
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      if (!gl || typeof gl.fenceSync !== 'function') {
+        frameId = window.setTimeout(cb, 80);
+        return;
+      }
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        if (disposed) {
+          if (sync) gl.deleteSync(sync);
+          return;
+        }
+        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (state === gl.UNSIGNALED) {
+          frameId = window.setTimeout(poll, 5);
+        } else {
+          if (sync) gl.deleteSync(sync);
+          frameId = window.setTimeout(cb, 80);
+        }
+      };
+      frameId = window.setTimeout(poll, 5);
+    }
+
+    const tick = () => {
+      if (disposed) return;
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.getElapsedTime();
+
+      // Update lighting mood smoothly
+      const mood = lightingRef.current;
+      const targetBg = mood === 'day' ? 0xd6e8df : mood === 'sunset' ? 0xf2c29b : 0x0b1620;
+      _tmpColor.setHex(targetBg);
+      if (scene.background instanceof THREE.Color) scene.background.lerp(_tmpColor, 1 - Math.exp(-3 * dt));
+      if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(scene.background as THREE.Color);
+
+      const sunTargetInt = mood === 'day' ? 2.2 : mood === 'sunset' ? 1.85 : 0.45;
+      sunKey.intensity = THREE.MathUtils.damp(sunKey.intensity, sunTargetInt, 3, dt);
+      sunKey.color.lerp(_tmpColor.setHex(mood === 'day' ? 0xfff1d6 : mood === 'sunset' ? 0xffa863 : 0x8fb4e8), 1 - Math.exp(-3 * dt));
+      hemiLight.intensity = THREE.MathUtils.damp(hemiLight.intensity, mood === 'night' ? 0.35 : 0.9, 3, dt);
+
+      // Update lens coloring + beacons + night windows
+      const activeLens = lensRef.current;
+      const curSelected = selectedIdRef.current;
+      const mMap = metricsRef.current;
+
+      for (const h of handles) {
+        const m = mMap.get(h.id);
+        const lensHex = m ? getLensColor(activeLens, m) : 0x22c55e;
+        const isSel = h.id === curSelected;
+
+        // Gentle bob + spin on status beacon above each building
+        h.beaconMesh.rotation.y = elapsed * 1.4 + h.focusPos.x * 0.2;
+        h.beaconMesh.scale.setScalar(isSel ? 1.38 : 1.0);
+        h.beaconMat.color.setHex(isSel ? 0xfacc15 : lensHex);
+        h.beaconMat.emissive.setHex(isSel ? 0xeab308 : lensHex);
+        h.beaconMat.emissiveIntensity = mood === 'night' ? 1.15 : isSel ? 0.95 : 0.48;
+
+        // Subtle architectural facade tinting when non-architecture lens active
+        for (const item of h.baseEmissiveMats) {
+          if (activeLens === 'architecture') {
+            _tmpColor.setHex(item.baseColor);
+            item.mat.color.lerp(_tmpColor, 1 - Math.exp(-5 * dt));
+            item.mat.emissive.setHex(isSel ? 0x263f33 : 0x000000);
+            item.mat.emissiveIntensity = isSel ? 0.45 : 0;
+          } else {
+            _tmpColor.setHex(lensHex);
+            const blend = isSel ? 0.55 : 0.34;
+            const orig = new THREE.Color(item.baseColor).lerp(_tmpColor, blend);
+            item.mat.color.lerp(orig, 1 - Math.exp(-5 * dt));
+            item.mat.emissive.setHex(lensHex);
+            item.mat.emissiveIntensity = mood === 'night' ? 0.28 : 0.08;
+          }
+        }
+
+        // Warm lit windows at night
+        for (const wm of h.windowMats) {
+          wm.emissive.setHex(mood === 'night' ? 0xfde68a : mood === 'sunset' ? 0xfdba74 : 0x0f2d42);
+          wm.emissiveIntensity = THREE.MathUtils.damp(wm.emissiveIntensity, mood === 'night' ? 0.72 : 0.18, 3, dt);
+        }
+      }
+
+      // Animate resource flow tubes & light pulses
+      const flowsVisible = showFlowsRef.current;
+      for (const fl of flows) {
+        fl.tube.visible = flowsVisible;
+        for (const p of fl.pulses) {
+          p.mesh.visible = flowsVisible;
+          if (flowsVisible) {
+            const t = (elapsed * 0.22 + p.offset) % 1;
+            fl.curve.getPointAt(t, _tmpVec);
+            p.mesh.position.copy(_tmpVec);
+          }
+        }
+      }
+
+      // Smooth exponential camera fly-to damping
+      if (cameraGoalRef.current) {
+        const g = cameraGoalRef.current;
+        camera.position.x = THREE.MathUtils.damp(camera.position.x, g.pos.x, 4.2, dt);
+        camera.position.y = THREE.MathUtils.damp(camera.position.y, g.pos.y, 4.2, dt);
+        camera.position.z = THREE.MathUtils.damp(camera.position.z, g.pos.z, 4.2, dt);
+        controls.target.x = THREE.MathUtils.damp(controls.target.x, g.target.x, 4.2, dt);
+        controls.target.y = THREE.MathUtils.damp(controls.target.y, g.target.y, 4.2, dt);
+        controls.target.z = THREE.MathUtils.damp(controls.target.z, g.target.z, 4.2, dt);
+        if (camera.position.distanceTo(g.pos) < 0.25 && controls.target.distanceTo(g.target) < 0.15) {
+          cameraGoalRef.current = null;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      if (isSoftwareGl) afterDraw(tick);
+      else frameId = requestAnimationFrame(tick);
+    };
+
+    tick();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frameId);
+      clearTimeout(frameId);
+      resizeObs.disconnect();
+      controls.removeEventListener('start', onControlStart);
+      controls.dispose();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      groundTex.dispose();
+      solarTex.dispose();
+      courtTex.dispose();
+      envTex.dispose();
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+      renderer.dispose();
+    };
+    // Mount WebGL scene once; live updates flow through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const selectedMetrics = selectedId ? metricsMap.get(selectedId) || null : null;
+
+  const lensOptions: Array<{ id: TwinLens; label: string; icon: typeof Building2 }> = [
+    { id: 'architecture', label: 'Architecture', icon: Building2 },
+    { id: 'electricity', label: 'Electricity', icon: Zap },
+    { id: 'water', label: 'Water', icon: Droplets },
+    { id: 'waste', label: 'Waste', icon: Recycle },
+    { id: 'anomalies', label: 'Anomalies', icon: AlertTriangle },
+  ];
+
+  return (
+    <div
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 bg-[#0b1620]'
+          : 'relative w-full h-[calc(100vh-112px)] min-h-[560px] rounded-2xl overflow-hidden border border-[#d9e2dc] bg-[#0b1620]'
+      }
+    >
+      {/* Isolated WebGL Mount Container (no React children, no backdrop-blur overlays) */}
+      <div ref={mountRef} className="absolute inset-0 w-full h-full" />
+
+      {webglError && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#0e1f19] text-[#f3efe0] p-6 text-center">
+          <div>
+            <Building2 className="w-8 h-8 mx-auto text-[#facc15] mb-3" />
+            <p className="text-sm font-semibold">{webglError}</p>
+            <button
+              type="button"
+              onClick={() => navigateToModule('impact_studio')}
+              className="mt-4 px-4 py-2 text-xs font-semibold rounded-lg bg-[#1b4d3a] text-[#facc15] cursor-pointer"
+            >
+              Open Impact Studio Instead
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Minimal Top-Left Header Badge */}
+      <div className="absolute top-4 left-4 z-20 pointer-events-none">
+        <div className="rounded-xl bg-[#0e1f19]/92 border border-[#facc15]/30 px-4 py-2.5 text-[#f7f4e8] shadow-lg">
+          <div className="text-sm font-bold leading-tight">ABBS 3D Campus Twin</div>
+          <div className="text-[11px] text-[#c7d6ce] mt-0.5">
+            {settings.campusName} · {latestMonth} · Drag to orbit, click a building
+          </div>
+        </div>
+        {hoveredName && (
+          <div className="mt-2 inline-block rounded-lg bg-[#10201a]/92 border border-[#facc15]/45 px-3 py-1 text-xs font-semibold text-[#facc15]">
+            {hoveredName}
+          </div>
+        )}
+      </div>
+
+      {/* Top-Right Quick Fullscreen & Reset */}
+      <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => flyToPreset('overview')}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#0e1f19]/92 border border-white/20 text-xs font-semibold text-[#f3efe0] hover:border-[#facc15] cursor-pointer whitespace-nowrap"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          Reset View
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsFullscreen((v) => !v)}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1b4d3a] border border-[#facc15]/40 text-xs font-semibold text-[#facc15] hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
+        >
+          {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          {isFullscreen ? 'Exit' : 'Full Screen'}
+        </button>
+      </div>
+
+      {/* Compact Selected Building Inspector Drawer */}
+      {selectedMetrics && (
+        <div className="absolute top-16 right-4 z-20 w-72 max-w-[calc(100vw-32px)] rounded-xl bg-[#0e1f19]/95 border border-[#facc15]/45 p-4 text-[#f3efe0] shadow-xl">
+          <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/15">
+            <div>
+              <div className="text-[11px] font-medium text-[#facc15]">
+                {selectedMetrics.building.code} · {selectedMetrics.building.floors} Floors
+                {selectedMetrics.building.isConcept ? ' · Concept' : ''}
+              </div>
+              <h2 className="text-sm font-bold text-white leading-snug mt-0.5">
+                {selectedMetrics.building.name}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedId(null)}
+              aria-label="Close building details"
+              className="p-1 text-[#9db0a5] hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="mt-3 space-y-2 text-xs">
+            <div className="flex justify-between">
+              <span className="text-[#c7d6ce]">Electricity ({latestMonth})</span>
+              <span className="font-mono-tabular font-semibold text-white">
+                {selectedMetrics.elec.toLocaleString()} kWh
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#c7d6ce]">Energy intensity</span>
+              <span className="font-mono-tabular text-[#fcd34d]">
+                {selectedMetrics.elecIntensity.toFixed(2)} kWh/m²
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#c7d6ce]">Water</span>
+              <span className="font-mono-tabular font-semibold text-white">
+                {selectedMetrics.water.toLocaleString()} kL ({selectedMetrics.waterPerOcc.toFixed(2)} kL/occ)
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#c7d6ce]">Waste</span>
+              <span className="font-mono-tabular font-semibold text-white">
+                {selectedMetrics.waste.toLocaleString()} kg
+              </span>
+            </div>
+            <div className="flex justify-between pt-1.5 border-t border-white/10">
+              <span className="text-[#c7d6ce]">Status</span>
+              <span
+                className={`font-semibold capitalize ${
+                  selectedMetrics.healthStatus === 'alert'
+                    ? 'text-[#fca5a5]'
+                    : selectedMetrics.healthStatus === 'watch'
+                      ? 'text-[#fcd34d]'
+                      : 'text-[#86efac]'
+                }`}
+              >
+                {selectedMetrics.hasAnomaly
+                  ? `Anomaly (${selectedMetrics.anomalySeverity})`
+                  : selectedMetrics.healthStatus}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-3.5 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setIsFullscreen(false);
+                setSelectedBuildingId(selectedMetrics.building.id);
+                navigateToModule('buildings');
+              }}
+              className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-[#1b4d3a] text-[#facc15] text-[11px] font-semibold hover:bg-[#226048] cursor-pointer"
+            >
+              <ExternalLink className="w-3 h-3" />
+              Audit Block
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsFullscreen(false);
+                navigateToModule('impact_studio');
+              }}
+              className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-white/10 text-white text-[11px] font-semibold hover:bg-white/20 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3 h-3" />
+              Simulate
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Collapsible Unified Bottom Control Dock */}
+      <div
+        className="absolute left-1/2 bottom-4 z-20 -translate-x-1/2 transition-transform duration-200 flex flex-col items-center"
+        style={{ maxWidth: 'min(940px, 94vw)' }}
+      >
+        <button
+          type="button"
+          onClick={() => setHudOpen((v) => !v)}
+          className="mb-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-t-lg bg-[#0e1f19]/92 border border-b-0 border-white/20 text-[11px] font-semibold text-[#f3efe0] hover:text-[#facc15] cursor-pointer"
+        >
+          {hudOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+          {hudOpen ? 'Hide Controls' : 'Show Controls'}
+        </button>
+
+        {hudOpen && (
+          <div className="w-full rounded-xl bg-[#0e1f19]/94 border border-[#facc15]/30 px-3 py-2.5 shadow-2xl flex flex-wrap items-center justify-center gap-2">
+            {/* Lens Selector */}
+            <div className="flex items-center gap-1 bg-black/25 p-0.5 rounded-lg">
+              {lensOptions.map((opt) => {
+                const Icon = opt.icon;
+                const active = lens === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setLens(opt.id)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                      active ? 'bg-[#1b4d3a] text-[#facc15]' : 'text-[#d9e2dc] hover:bg-white/10'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3" />
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Divider */}
+            <span className="hidden md:block w-px h-5 bg-white/15" aria-hidden="true" />
+
+            {/* Camera Presets */}
+            <div className="flex items-center gap-1 bg-black/25 p-0.5 rounded-lg">
+              {(Object.keys(CAMERA_PRESETS) as CameraPresetId[]).map((pid) => (
+                <button
+                  key={pid}
+                  type="button"
+                  onClick={() => flyToPreset(pid)}
+                  className="px-2 py-1.5 rounded-md text-[11px] font-medium text-[#d9e2dc] hover:bg-white/10 hover:text-white whitespace-nowrap cursor-pointer"
+                >
+                  {CAMERA_PRESETS[pid].label}
+                </button>
+              ))}
+            </div>
+
+            {/* Divider */}
+            <span className="hidden md:block w-px h-5 bg-white/15" aria-hidden="true" />
+
+            {/* Lighting Mood */}
+            <div className="flex items-center gap-1 bg-black/25 p-0.5 rounded-lg">
+              {(
+                [
+                  { id: 'day', icon: Sun, label: 'Day' },
+                  { id: 'sunset', icon: Sunset, label: 'Sunset' },
+                  { id: 'night', icon: Moon, label: 'Night' },
+                ] as const
+              ).map((m) => {
+                const Icon = m.icon;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setLighting(m.id)}
+                    aria-label={m.label}
+                    className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-medium cursor-pointer ${
+                      lighting === m.id ? 'bg-[#e6ad3a] text-[#10201a] font-bold' : 'text-[#d9e2dc] hover:bg-white/10'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Flows Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowFlows((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                showFlows
+                  ? 'bg-[#145b68]/80 border-[#7dd3fc]/50 text-[#e0f2fe]'
+                  : 'bg-black/25 border-white/15 text-[#9db0a5]'
+              }`}
+            >
+              <Waves className="w-3.5 h-3.5" />
+              Flows
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

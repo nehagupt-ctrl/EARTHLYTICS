@@ -15,6 +15,7 @@ import {
   Bell,
   BookOpen,
   Bot,
+  Box,
   Building2,
   CheckSquare,
   Compass,
@@ -46,6 +47,7 @@ import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
 import { GeneralCampusView } from './GeneralCampusView';
 import { ImpactStudioView } from './ImpactStudioView';
+import { CampusTwin3DView } from './CampusTwin3DView';
 import { AuditWorkflowStepper } from './AuditWorkflowStepper';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -58,6 +60,7 @@ const NAV_GROUPS: Array<{
     items: [
       { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
       { id: 'impact_studio', label: 'Impact Studio', icon: SlidersHorizontal },
+      { id: 'campus_3d', label: '3D Campus Twin', icon: Box },
       { id: 'buildings', label: 'Building Management', icon: Building2 },
       { id: 'general_campus', label: 'General College Audit', icon: Globe2 },
     ],
@@ -318,7 +321,7 @@ export function PlatformShell() {
           </div>
         </header>
 
-        <main className="flex-1 p-5 sm:p-7 max-w-6xl w-full mx-auto">
+        <main className={activeModule === 'campus_3d' ? 'flex-1 p-3 sm:p-4 w-full' : 'flex-1 p-5 sm:p-7 max-w-6xl w-full mx-auto'}>
           {activeModule === 'overview' && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
@@ -336,6 +339,14 @@ export function PlatformShell() {
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                     Impact Studio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveModule('campus_3d')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#145b68] text-white rounded-lg hover:bg-[#0f454f] cursor-pointer whitespace-nowrap"
+                  >
+                    <Box className="w-3.5 h-3.5" />
+                    3D Twin
                   </button>
                   <button
                     type="button"
@@ -497,12 +508,15 @@ export function PlatformShell() {
 
           {activeModule === 'impact_studio' && <ImpactStudioView />}
 
+          {activeModule === 'campus_3d' && <CampusTwin3DView />}
+
           {activeModule === 'ecomind' && <EcoMindPanel />}
 
           {activeModule === 'general_campus' && <GeneralCampusView />}
 
           {activeModule !== 'overview' &&
             activeModule !== 'impact_studio' &&
+            activeModule !== 'campus_3d' &&
             activeModule !== 'electricity' &&
             activeModule !== 'water' &&
             activeModule !== 'waste' &&

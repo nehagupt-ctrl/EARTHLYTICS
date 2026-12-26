@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  Box,
   Building2,
   CloudRain,
   Compass,
@@ -817,6 +818,15 @@ export function HomeScreen() {
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
           STUDIO
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigateToModule('campus_3d')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#145b68]/95 border border-[#7dd3fc]/65 text-[#e0f2fe] hover:bg-[#197180] font-pixel-ui text-[10px] font-bold shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Box className="w-3.5 h-3.5 text-[#7dd3fc]" />
+          3D
         </button>
 
         <button
