@@ -71,6 +71,19 @@ export interface ConservationTask {
   dueDate: string;
 }
 
+export type EvidenceType =
+  | 'utility_bill'
+  | 'sub_meter'
+  | 'photo_log'
+  | 'weigh_slip'
+  | 'proposal_model';
+
+export type VerificationStatus =
+  | 'unverified'
+  | 'pending_review'
+  | 'verified'
+  | 'rejected';
+
 export interface Intervention {
   id: string;
   title: string;
@@ -81,6 +94,17 @@ export interface Intervention {
   afterMetric: string;
   annualSavingInr: number;
   co2SavedKg: number;
+  // Evidence verification fields
+  baselinePeriod: string;
+  baselineRecord: string;
+  followUpPeriod: string;
+  followUpRecord: string;
+  evidenceType: EvidenceType;
+  evidenceRef: string;
+  verifierName: string;
+  verifiedAt?: string;
+  verificationStatus: VerificationStatus;
+  verificationNotes?: string;
 }
 
 export interface DepartmentRecord {
@@ -106,11 +130,21 @@ export interface AnomalyAlert {
   id: string;
   buildingId: string;
   resource: ResourceType;
+  month: string;
   severity: 'low' | 'medium' | 'high';
   summary: string;
   deviationPct: number;
   status: 'open' | 'investigating' | 'resolved';
   detectedAt: string;
+  // Diagnostic explanation fields
+  unit: 'kWh' | 'kL' | 'kg';
+  actualValue: number;
+  baselineMean: number;
+  baselineWindow: string;
+  thresholdRule: string;
+  reasonFlagged: string;
+  contributingFactors: string[];
+  recommendedChecks: string[];
 }
 
 export interface HistoryEntry {

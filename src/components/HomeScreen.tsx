@@ -7,6 +7,7 @@ import {
   Compass,
   Droplets,
   Gamepad2,
+  Globe2,
   Leaf,
   Moon,
   Recycle,
@@ -807,6 +808,15 @@ export function HomeScreen() {
         >
           <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
           ECO HUB
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigateToModule('general_campus')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1f3b2e]/95 border border-[#e6ad3a]/70 text-[#fde68a] hover:bg-[#29503d] hover:border-[#facc15] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Globe2 className="w-3.5 h-3.5 text-[#facc15]" />
+          ANY CAMPUS
         </button>
 
         <button

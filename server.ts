@@ -37,6 +37,20 @@ const MessageSchema = z.object({
 
 const CampusSnapshotSchema = z.object({
   campusName: z.string().max(160),
+  auditPeriod: z.string().max(40).optional().default('2026-12'),
+  baselineRange: z.string().max(80).optional().default('2026-07 to 2026-12'),
+  occupancyAssumption: z.string().max(240).optional().default('Active academic term occupancy'),
+  tariffAssumption: z.string().max(240).optional().default('INR 8.5/kWh, INR 60/kL, 0.82 kg CO2/kWh'),
+  recordCounts: z
+    .object({
+      auditLogs: z.number().int().min(0).max(5000),
+      verifiedLogs: z.number().int().min(0).max(5000),
+      conceptBuildings: z.number().int().min(0).max(100),
+      anomalies: z.number().int().min(0).max(500),
+      tasks: z.number().int().min(0).max(500),
+      interventions: z.number().int().min(0).max(500),
+    })
+    .optional(),
   totalBuildings: z.number().int().min(0).max(100),
   totalElectricityKwh: z.number().min(0).max(10_000_000),
   totalWaterKl: z.number().min(0).max(1_000_000),
@@ -50,27 +64,40 @@ const CampusSnapshotSchema = z.object({
         name: z.string().max(120),
         category: z.string().max(40),
         isConcept: z.boolean().optional(),
+        isNearCampusRef: z.boolean().optional(),
+        recordId: z.string().max(60).optional(),
+        recordType: z.string().max(40).optional(),
+        verified: z.boolean().optional(),
         electricityKwh: z.number().min(0).max(1_000_000),
         waterKl: z.number().min(0).max(100_000),
         wasteKg: z.number().min(0).max(1_000_000),
         occupancy: z.number().min(0).max(5000),
         floorAreaSqm: z.number().min(0).max(50000),
+        kwhPerSqm: z.number().min(0).max(5000).optional(),
+        kwhPerOcc: z.number().min(0).max(50000).optional(),
       })
     )
     .max(30),
   anomalies: z
     .array(
       z.object({
+        id: z.string().max(60).optional(),
         buildingCode: z.string().max(10),
         resource: z.string().max(30),
+        month: z.string().max(20).optional(),
         severity: z.string().max(20),
-        summary: z.string().max(240),
+        actualValue: z.number().min(0).optional(),
+        baselineMean: z.number().min(0).optional(),
+        deviationPct: z.number().optional(),
+        thresholdRule: z.string().max(220).optional(),
+        summary: z.string().max(260),
       })
     )
     .max(25),
   tasks: z
     .array(
       z.object({
+        id: z.string().max(60).optional(),
         title: z.string().max(160),
         status: z.string().max(30),
         buildingCode: z.string().max(10),
@@ -81,9 +108,15 @@ const CampusSnapshotSchema = z.object({
   interventions: z
     .array(
       z.object({
+        id: z.string().max(60).optional(),
         title: z.string().max(160),
         status: z.string().max(30),
-        impactSummary: z.string().max(200),
+        verificationStatus: z.string().max(40).optional(),
+        verifierName: z.string().max(120).optional(),
+        evidenceRef: z.string().max(200).optional(),
+        baselinePeriod: z.string().max(80).optional(),
+        followUpPeriod: z.string().max(80).optional(),
+        impactSummary: z.string().max(220),
       })
     )
     .max(25),
@@ -146,10 +179,12 @@ app.post('/api/ecomind', async (req: Request, res: Response) => {
 
   const systemInstruction = [
     'You are EcoMind AI, the campus sustainability analyst for Acharya Bangalore B-School (ABBS), Bengaluru (Andrahalli Main Road, Off Magadi Road).',
-    'STRICT GROUNDING RULE: Answer strictly using the LIVE CAMPUS AUDIT SNAPSHOT provided below. Never fabricate readings, meters, savings, or buildings outside the snapshot.',
-    'Clearly note when a record refers to a proposed concept kiosk (ENK, WSK, WTK — labeled Concept, not verified installed hardware) or the Hostel Zone (HST — near-campus residential reference).',
-    'Keep responses concise, actionable, well-structured with clean headings or bullet points, and cite exact building codes and numbers with units (kWh, kL, kg).',
+    'STRICT GROUNDING & ACCOUNTABILITY RULE: Answer strictly using the LIVE CAMPUS AUDIT SNAPSHOT provided below. Never fabricate readings, meters, savings, or buildings outside the snapshot.',
+    'Always cite the audit period, baseline range, and exact record IDs used (e.g., building recordId like cpl-2026-12-e, anomaly id like anom-1, task id like task-1, or intervention id like int-1) in the structured citedRecords array and mention key codes/numbers inside the answer.',
+    'Explicitly label whether cited evidence is a verified campus record, near-campus reference (HST), or proposed concept estimate (ENK, WSK, WTK — not verified installed hardware).',
+    'Include the exact occupancy, floor-area, and emission-factor assumptions used in the assumptions array.',
     `Current user view mode: ${roleMode}.`,
+    `Active audit period: ${campusSnapshot.auditPeriod} (Baseline window: ${campusSnapshot.baselineRange}).`,
     buildingFocus ? `Primary building focus code: ${buildingFocus}.` : '',
     '',
     'LIVE CAMPUS AUDIT SNAPSHOT (JSON):',
@@ -174,20 +209,109 @@ app.post('/api/ecomind', async (req: Request, res: Response) => {
       system_instruction: systemInstruction,
       generation_config: { thinking_level: 'low' },
       store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            answer: {
+              type: 'string',
+              description:
+                'Concise, actionable grounded response with exact building codes, numbers with units, and reference period.',
+            },
+            auditPeriod: {
+              type: 'string',
+              description: 'Audit period YYYY-MM used for the recommendation.',
+            },
+            citedRecords: {
+              type: 'array',
+              description: 'Specific records from the snapshot supporting this recommendation.',
+              items: {
+                type: 'object',
+                properties: {
+                  recordId: { type: 'string' },
+                  label: { type: 'string' },
+                  recordType: {
+                    type: 'string',
+                    enum: ['verified', 'near_campus_ref', 'concept_estimate', 'anomaly', 'task', 'intervention'],
+                  },
+                  period: { type: 'string' },
+                  valueSummary: { type: 'string' },
+                },
+                required: ['recordId', 'label', 'recordType', 'period', 'valueSummary'],
+              },
+            },
+            assumptions: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Key assumptions applied (occupancy period, floor area basis, emission factor, verification limits).',
+            },
+          },
+          required: ['answer', 'auditPeriod', 'citedRecords', 'assumptions'],
+        },
+      },
     });
 
-    const answer = interaction.output_text?.trim();
-    if (!answer) {
+    const rawText = interaction.output_text?.trim();
+    if (!rawText) {
       res.status(502).json({
         error: 'EcoMind AI returned an empty response. Please try rephrasing your question.',
       });
       return;
     }
 
+    let answer = rawText;
+    let citedPeriod = campusSnapshot.auditPeriod;
+    let citedRecords: Array<{
+      recordId: string;
+      label: string;
+      recordType: string;
+      period: string;
+      valueSummary: string;
+    }> = [];
+    let assumptions: string[] = [
+      campusSnapshot.occupancyAssumption,
+      campusSnapshot.tariffAssumption,
+    ];
+
+    try {
+      const parsedOut = JSON.parse(rawText) as {
+        answer?: string;
+        auditPeriod?: string;
+        citedRecords?: typeof citedRecords;
+        assumptions?: string[];
+      };
+      if (typeof parsedOut.answer === 'string' && parsedOut.answer.trim()) {
+        answer = parsedOut.answer.trim();
+      }
+      if (typeof parsedOut.auditPeriod === 'string' && parsedOut.auditPeriod.trim()) {
+        citedPeriod = parsedOut.auditPeriod.trim();
+      }
+      if (Array.isArray(parsedOut.citedRecords)) {
+        citedRecords = parsedOut.citedRecords.slice(0, 12);
+      }
+      if (Array.isArray(parsedOut.assumptions) && parsedOut.assumptions.length > 0) {
+        assumptions = parsedOut.assumptions.slice(0, 8);
+      }
+    } catch {
+      // Keep rawText if model did not return strict JSON
+    }
+
     res.json({
       answer,
       model: 'gemini-helium',
       groundedBuildings: campusSnapshot.buildings.length,
+      citations: {
+        auditPeriod: citedPeriod,
+        baselineRange: campusSnapshot.baselineRange,
+        occupancyAssumption: campusSnapshot.occupancyAssumption,
+        tariffAssumption: campusSnapshot.tariffAssumption,
+        totalLogsConsidered: campusSnapshot.recordCounts?.auditLogs ?? 0,
+        verifiedLogsConsidered: campusSnapshot.recordCounts?.verifiedLogs ?? 0,
+        citedRecords,
+        assumptions,
+      },
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Upstream AI service error.';

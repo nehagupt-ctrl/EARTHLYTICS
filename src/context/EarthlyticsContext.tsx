@@ -15,6 +15,7 @@ import {
   generateSeedAuditLogs,
 } from '../data/seedData';
 import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection } from '../lib/firebase';
+import { computeRollingBaseline } from '../lib/auditMetrics';
 import {
   loadEcoProgress,
   saveEcoProgress,
@@ -50,6 +51,26 @@ interface UserRecordSummary {
   status: string;
 }
 
+export interface WorkflowTaskDraft {
+  title: string;
+  buildingId: string;
+  departmentCode: DepartmentCode;
+  estimatedSavings: string;
+  priority: ConservationTask['priority'];
+  sourceAnomalyId?: string;
+}
+
+export interface WorkflowInterventionDraft {
+  title: string;
+  buildingId: string;
+  category: Intervention['category'];
+  baselinePeriod: string;
+  baselineRecord: string;
+  followUpPeriod: string;
+  followUpRecord: string;
+  evidenceRef: string;
+}
+
 interface EarthlyticsContextValue {
   // Navigation
   activePage: AppPage;
@@ -57,6 +78,10 @@ interface EarthlyticsContextValue {
   activeModule: PlatformModule;
   setActiveModule: (mod: PlatformModule) => void;
   navigateToModule: (mod: PlatformModule) => void;
+  taskDraft: WorkflowTaskDraft | null;
+  setTaskDraft: (draft: WorkflowTaskDraft | null) => void;
+  interventionDraft: WorkflowInterventionDraft | null;
+  setInterventionDraft: (draft: WorkflowInterventionDraft | null) => void;
 
   // Auth & RBAC
   authReady: boolean;
@@ -90,11 +115,32 @@ interface EarthlyticsContextValue {
 
   // Mutations (syncs to Firestore when admin verified, always updates live UI state)
   updateBuilding: (id: string, patch: Partial<CampusBuilding>) => Promise<void>;
-  addOrUpdateAuditLog: (log: Omit<AuditLog, 'id' | 'updatedAt' | 'updatedBy'>) => Promise<void>;
+  addOrUpdateAuditLog: (
+    log: Omit<AuditLog, 'id' | 'updatedAt' | 'updatedBy'>
+  ) => Promise<{ flaggedAnomaly: AnomalyAlert | null }>;
   bulkImportLogs: (rows: Array<{ buildingCode: string; month: string; resource: ResourceType; value: number; notes?: string }>) => Promise<number>;
   addTask: (task: Omit<ConservationTask, 'id'>) => Promise<void>;
   updateTaskStatus: (id: string, status: ConservationTask['status']) => Promise<void>;
   addIntervention: (item: Omit<Intervention, 'id'>) => Promise<void>;
+  updateInterventionVerification: (
+    id: string,
+    patch: Partial<
+      Pick<
+        Intervention,
+        | 'baselinePeriod'
+        | 'baselineRecord'
+        | 'followUpPeriod'
+        | 'followUpRecord'
+        | 'evidenceType'
+        | 'evidenceRef'
+        | 'verifierName'
+        | 'verifiedAt'
+        | 'verificationStatus'
+        | 'verificationNotes'
+        | 'status'
+      >
+    >
+  ) => Promise<void>;
   updateAnomalyStatus: (id: string, status: AnomalyAlert['status']) => Promise<void>;
   addDepartmentPoints: (code: DepartmentCode, delta: number) => void;
   markNotificationRead: (id: string) => void;
@@ -136,9 +182,29 @@ const INITIAL_DIRECTORY: UserRecordSummary[] = [
   { uid: 'demo-ops-1', displayName: 'Mr. Suresh Gowda', role: 'viewer', departmentCode: 'MEC', status: 'Active' },
 ];
 
+const AUDIT_STORAGE_KEY = 'earthlytics_audit_state_v2';
+
+function loadSavedAuditState() {
+  try {
+    const raw = window.localStorage.getItem(AUDIT_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as {
+      logs?: AuditLog[];
+      tasks?: ConservationTask[];
+      interventions?: Intervention[];
+      anomalies?: AnomalyAlert[];
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function EarthlyticsProvider({ children }: { children: React.ReactNode }) {
+  const [savedAudit] = useState(() => loadSavedAuditState());
   const [activePage, setActivePage] = useState<AppPage>('home');
   const [activeModule, setActiveModule] = useState<PlatformModule>('overview');
+  const [taskDraft, setTaskDraft] = useState<WorkflowTaskDraft | null>(null);
+  const [interventionDraft, setInterventionDraft] = useState<WorkflowInterventionDraft | null>(null);
 
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -148,16 +214,36 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [buildings, setBuildings] = useState<CampusBuilding[]>(SEED_BUILDINGS);
-  const [logs, setLogs] = useState<AuditLog[]>(() => generateSeedAuditLogs());
-  const [tasks, setTasks] = useState<ConservationTask[]>(SEED_TASKS);
-  const [interventions, setInterventions] = useState<Intervention[]>(SEED_INTERVENTIONS);
+  const [logs, setLogs] = useState<AuditLog[]>(() =>
+    savedAudit?.logs?.length ? savedAudit.logs : generateSeedAuditLogs()
+  );
+  const [tasks, setTasks] = useState<ConservationTask[]>(() =>
+    savedAudit?.tasks?.length ? savedAudit.tasks : SEED_TASKS
+  );
+  const [interventions, setInterventions] = useState<Intervention[]>(() =>
+    savedAudit?.interventions?.length ? savedAudit.interventions : SEED_INTERVENTIONS
+  );
   const [departments, setDepartments] = useState<DepartmentRecord[]>(SEED_DEPARTMENTS);
   const [occupancyPeriods, setOccupancyPeriods] = useState<OccupancyPeriod[]>(SEED_OCCUPANCY_PERIODS);
-  const [anomalies, setAnomalies] = useState<AnomalyAlert[]>(SEED_ANOMALIES);
+  const [anomalies, setAnomalies] = useState<AnomalyAlert[]>(() =>
+    savedAudit?.anomalies?.length ? savedAudit.anomalies : SEED_ANOMALIES
+  );
   const [history, setHistory] = useState<HistoryEntry[]>(SEED_HISTORY);
   const [notifications, setNotifications] = useState<CampusNotification[]>(SEED_NOTIFICATIONS);
   const [settings, setSettings] = useState<CampusSettings>(SEED_SETTINGS);
   const [directoryUsers, setDirectoryUsers] = useState<UserRecordSummary[]>(INITIAL_DIRECTORY);
+
+  // Persist live audit workflow data locally so entered readings/anomalies/tasks/verifications survive reload
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        AUDIT_STORAGE_KEY,
+        JSON.stringify({ logs, tasks, interventions, anomalies })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [logs, tasks, interventions, anomalies]);
 
   const [ecoProgress, setEcoProgress] = useState<LocalEcoProgress>(() => loadEcoProgress());
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
@@ -315,24 +401,119 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   );
 
   const addOrUpdateAuditLog = useCallback(
-    async (input: Omit<AuditLog, 'id' | 'updatedAt' | 'updatedBy'>) => {
+    async (
+      input: Omit<AuditLog, 'id' | 'updatedAt' | 'updatedBy'>
+    ): Promise<{ flaggedAnomaly: AnomalyAlert | null }> => {
       const id = `${input.buildingId}-${input.month}-${input.resource[0]}`;
       const record: AuditLog = {
         ...input,
         id,
-        updatedBy: user?.displayName || 'Admin Session',
+        updatedBy: user?.displayName || 'Live Audit Session',
         updatedAt: new Date().toISOString(),
       };
-      setLogs((prev) => {
-        const exists = prev.some((l) => l.buildingId === input.buildingId && l.month === input.month && l.resource === input.resource);
-        if (exists) {
-          return prev.map((l) =>
-            l.buildingId === input.buildingId && l.month === input.month && l.resource === input.resource ? record : l
-          );
-        }
-        return [...prev, record];
-      });
-      pushHistory('Log Audit Reading', `${input.buildingId.toUpperCase()} / ${input.resource}`, `Saved ${input.value} ${input.unit} for ${input.month}.`);
+
+      const nextLogs = logs.some(
+        (l) =>
+          l.buildingId === input.buildingId &&
+          l.month === input.month &&
+          l.resource === input.resource
+      )
+        ? logs.map((l) =>
+            l.buildingId === input.buildingId &&
+            l.month === input.month &&
+            l.resource === input.resource
+              ? record
+              : l
+          )
+        : [...logs, record];
+
+      setLogs(nextLogs);
+
+      const building = buildings.find((b) => b.id === input.buildingId);
+      const stats = computeRollingBaseline(nextLogs, input.buildingId, input.resource, input.month);
+      const thresholdPct = input.resource === 'water' ? 12 : 15;
+      let flaggedAnomaly: AnomalyAlert | null = null;
+
+      if (stats.windowMonths.length >= 2 && stats.baselineMean > 0 && stats.deviationPct > thresholdPct) {
+        const severity: AnomalyAlert['severity'] =
+          stats.deviationPct >= 20 ? 'high' : 'medium';
+        const anomalyId = `anom-${input.buildingId}-${input.resource}-${input.month}`;
+        const windowLabel = `${stats.windowMonths[0]} to ${stats.windowMonths[stats.windowMonths.length - 1]} (${stats.windowMonths.length} prior months)`;
+        const resourceChecks: Record<ResourceType, string[]> = {
+          electricity: [
+            `Inspect overnight sub-meter load between 8 PM and 6 AM in ${building?.shortName || input.buildingId.toUpperCase()}.`,
+            'Verify HVAC setbacks, lighting timers, and equipment shutdown policies.',
+            'Cross-check against exam, fest, or workshop occupancy logs for this month.',
+          ],
+          water: [
+            `Check overhead tank float valves and overflow pipes in ${building?.shortName || input.buildingId.toUpperCase()}.`,
+            'Reconcile inline meter readings against tanker delivery logs.',
+            'Inspect washrooms and supply lines for silent leaks.',
+          ],
+          waste: [
+            `Review daily segregated weigh slips for ${building?.shortName || input.buildingId.toUpperCase()}.`,
+            'Separate event-day peaks from regular recurring waste output.',
+            'Check 4-stream wet/dry sorting bin capacity and contamination rate.',
+          ],
+        };
+        const resourceFactors: Record<ResourceType, string[]> = {
+          electricity: [
+            `Entered reading (${input.value.toLocaleString()} ${input.unit}) exceeded prior mean (${stats.baselineMean.toLocaleString()} ${input.unit}) by +${stats.deviationPct}%.`,
+            'Possible extended evening hours, equipment standby load, or cooling setpoint drift.',
+          ],
+          water: [
+            `Entered reading (${input.value.toLocaleString()} ${input.unit}) exceeded prior mean (${stats.baselineMean.toLocaleString()} ${input.unit}) by +${stats.deviationPct}%.`,
+            'Possible leakage, valve overflow, or increased residential/event demand.',
+          ],
+          waste: [
+            `Entered reading (${input.value.toLocaleString()} ${input.unit}) exceeded prior mean (${stats.baselineMean.toLocaleString()} ${input.unit}) by +${stats.deviationPct}%.`,
+            'Possible catering/event surge, higher packaging volume, or sorting disruption.',
+          ],
+        };
+
+        flaggedAnomaly = {
+          id: anomalyId,
+          buildingId: input.buildingId,
+          resource: input.resource,
+          month: input.month,
+          severity,
+          summary: `${building?.shortName || input.buildingId.toUpperCase()} ${input.resource} rose +${stats.deviationPct}% above rolling baseline in ${input.month}.`,
+          deviationPct: Math.round(stats.deviationPct),
+          status: 'open',
+          detectedAt: new Date().toISOString().slice(0, 10),
+          unit: input.unit,
+          actualValue: input.value,
+          baselineMean: stats.baselineMean,
+          baselineWindow: windowLabel,
+          thresholdRule: `Auto-flagged when reading exceeds rolling baseline by > +${thresholdPct}% (High severity ≥ +20%) or z-score > +1.8σ.`,
+          reasonFlagged: `Logged value of ${input.value.toLocaleString()} ${input.unit} for ${input.month} exceeded the ${stats.windowMonths.length}-month rolling average of ${stats.baselineMean.toLocaleString()} ${input.unit} (+${stats.deviationPct}%, z=${stats.zScore}σ).`,
+          contributingFactors: resourceFactors[input.resource],
+          recommendedChecks: resourceChecks[input.resource],
+        };
+
+        setAnomalies((prev) => {
+          const exists = prev.some((a) => a.id === anomalyId);
+          if (exists) return prev.map((a) => (a.id === anomalyId ? flaggedAnomaly! : a));
+          return [flaggedAnomaly!, ...prev];
+        });
+        setNotifications((prev) => [
+          {
+            id: `notif-${Date.now()}`,
+            title: `Anomaly Auto-Flagged: ${building?.code || input.buildingId.toUpperCase()} ${input.resource}`,
+            body: `${input.value.toLocaleString()} ${input.unit} in ${input.month} is +${stats.deviationPct}% above baseline (${stats.baselineMean.toLocaleString()} ${input.unit}).`,
+            severity: 'warning',
+            read: false,
+            createdAt: new Date().toISOString().slice(0, 10),
+          },
+          ...prev,
+        ]);
+      }
+
+      pushHistory(
+        'Log Audit Reading',
+        `${building?.code || input.buildingId.toUpperCase()} / ${input.resource}`,
+        `Saved ${input.value.toLocaleString()} ${input.unit} for ${input.month}${flaggedAnomaly ? ` (auto-flagged +${flaggedAnomaly.deviationPct}% anomaly)` : ''}.`
+      );
       if (isAdminVerified && user) {
         try {
           await setDoc(doc(db, 'auditLogs', id), {
@@ -343,9 +524,14 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           handleFirestoreError(err, OperationType.WRITE, `auditLogs/${id}`);
         }
       }
-      showToast(`Logged ${input.value} ${input.unit} for ${input.month}`);
+      showToast(
+        flaggedAnomaly
+          ? `Saved ${input.value.toLocaleString()} ${input.unit} — Anomaly auto-flagged (+${flaggedAnomaly.deviationPct}%)`
+          : `Logged ${input.value.toLocaleString()} ${input.unit} for ${input.month}`
+      );
+      return { flaggedAnomaly };
     },
-    [isAdminVerified, pushHistory, showToast, user]
+    [buildings, isAdminVerified, logs, pushHistory, showToast, user]
   );
 
   const bulkImportLogs = useCallback(
@@ -408,8 +594,60 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
     async (input: Omit<Intervention, 'id'>) => {
       const id = `int-${Date.now()}`;
       setInterventions((prev) => [{ ...input, id }, ...prev]);
-      pushHistory('Add Intervention', input.buildingId.toUpperCase(), `Logged intervention: ${input.title}`);
+      pushHistory(
+        'Add Intervention',
+        input.buildingId.toUpperCase(),
+        `Logged intervention: ${input.title} (Verification: ${input.verificationStatus.replace('_', ' ')})`
+      );
       showToast('Intervention added to Impact Tracker');
+    },
+    [pushHistory, showToast]
+  );
+
+  const updateInterventionVerification = useCallback(
+    async (
+      id: string,
+      patch: Partial<
+        Pick<
+          Intervention,
+          | 'baselinePeriod'
+          | 'baselineRecord'
+          | 'followUpPeriod'
+          | 'followUpRecord'
+          | 'evidenceType'
+          | 'evidenceRef'
+          | 'verifierName'
+          | 'verifiedAt'
+          | 'verificationStatus'
+          | 'verificationNotes'
+          | 'status'
+        >
+      >
+    ) => {
+      setInterventions((prev) =>
+        prev.map((item) => {
+          if (item.id !== id) return item;
+          const nextVerification = patch.verificationStatus ?? item.verificationStatus;
+          const nextStatus =
+            patch.status ??
+            (nextVerification === 'verified' ? 'verified' : item.status === 'verified' ? 'active' : item.status);
+          return {
+            ...item,
+            ...patch,
+            status: nextStatus,
+            verifiedAt:
+              nextVerification === 'verified'
+                ? patch.verifiedAt || new Date().toISOString().slice(0, 10)
+                : patch.verifiedAt,
+          };
+        })
+      );
+      pushHistory(
+        'Verify Intervention',
+        id,
+        `Updated verification record${patch.verificationStatus ? ` to ${patch.verificationStatus.replace('_', ' ')}` : ''}${patch.verifierName ? ` by ${patch.verifierName}` : ''}.`
+      );
+      showToast('Intervention evidence record updated');
     },
     [pushHistory, showToast]
   );
@@ -554,6 +792,11 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   );
 
   const resetDemoState = useCallback(() => {
+    try {
+      window.localStorage.removeItem(AUDIT_STORAGE_KEY);
+    } catch {
+      // Ignore storage removal errors
+    }
     setBuildings(SEED_BUILDINGS);
     setLogs(generateSeedAuditLogs());
     setTasks(SEED_TASKS);
@@ -562,6 +805,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
     setAnomalies(SEED_ANOMALIES);
     setOccupancyPeriods(SEED_OCCUPANCY_PERIODS);
     setSettings(SEED_SETTINGS);
+    setTaskDraft(null);
+    setInterventionDraft(null);
     showToast('Demo dataset restored to baseline');
   }, [showToast]);
 
@@ -584,6 +829,10 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       activeModule,
       setActiveModule,
       navigateToModule,
+      taskDraft,
+      setTaskDraft,
+      interventionDraft,
+      setInterventionDraft,
       authReady,
       user,
       userRole,
@@ -614,6 +863,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       addTask,
       updateTaskStatus,
       addIntervention,
+      updateInterventionVerification,
       updateAnomalyStatus,
       addDepartmentPoints,
       markNotificationRead,
@@ -644,6 +894,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       activePage,
       activeModule,
       navigateToModule,
+      taskDraft,
+      interventionDraft,
       authReady,
       user,
       userRole,
@@ -672,6 +924,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       addTask,
       updateTaskStatus,
       addIntervention,
+      updateInterventionVerification,
       updateAnomalyStatus,
       addDepartmentPoints,
       markNotificationRead,

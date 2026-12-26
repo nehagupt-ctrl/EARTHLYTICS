@@ -91,9 +91,10 @@ export function exportAuditPdf(params: {
   doc.setFontSize(9);
   anomalies.forEach((a) => {
     const bCode = buildings.find((b) => b.id === a.buildingId)?.code || a.buildingId.toUpperCase();
-    const lines = doc.splitTextToSize(`[${a.severity.toUpperCase()}] ${bCode} · ${a.resource}: ${a.summary}`, 180);
+    const text = `[${a.severity.toUpperCase()}] ${bCode} · ${a.resource} (${a.month}): ${a.actualValue.toLocaleString()} vs ${a.baselineMean.toLocaleString()} ${a.unit} baseline (+${a.deviationPct}%). Why: ${a.reasonFlagged || a.summary}`;
+    const lines = doc.splitTextToSize(text, 180);
     doc.text(lines, 14, y);
-    y += lines.length * 4.8 + 2;
+    y += lines.length * 4.8 + 2.5;
   });
 
   doc.setFontSize(8);
