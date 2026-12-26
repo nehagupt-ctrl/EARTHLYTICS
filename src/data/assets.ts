@@ -1,5 +1,5 @@
 export const CAMPUS_ASSETS = {
-  homePanorama: '/src/assets/images/abbs_home_panorama_1798303585947.jpg',
+  homePanorama: '/src/assets/images/abbs_home_panorama_v2_1798306769742.jpg',
   campusMap: '/src/assets/images/abbs_campus_map_1798303584871.jpg',
   portraits: {
     ADM: '/src/assets/images/portrait_admin_wing_1798303586511.jpg',

@@ -19,6 +19,7 @@ import { CAMPUS_ASSETS } from '../data/assets';
 import { useEarthlytics } from '../context/EarthlyticsContext';
 import { computeLevel } from '../lib/ecoState';
 import { soundEngine } from '../lib/sound';
+import { EcoMascotSVG } from './PixelArt';
 import type { CampusBuilding, GuideNPC } from '../types/earthlytics';
 
 const WORLD_W = 1600;
@@ -44,6 +45,7 @@ export function CampusExplorer() {
     navigateToModule,
     setSelectedBuildingId,
     markBuildingVisited,
+    user,
     openEcoHub,
     showToast,
   } = useEarthlytics();
@@ -59,6 +61,27 @@ export function CampusExplorer() {
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [playerCoords, setPlayerCoords] = useState<{ x: number; y: number }>({ x: 800, y: 735 });
   const [zoomPct, setZoomPct] = useState(100);
+  const [welcomeOpen, setWelcomeOpen] = useState(true);
+  const [visitInfo, setVisitInfo] = useState<{ count: number; isReturning: boolean }>({
+    count: 1,
+    isReturning: false,
+  });
+
+  useEffect(() => {
+    let nextCount = 1;
+    try {
+      const prev = Number(window.localStorage.getItem('earthlytics_explorer_visits') || '0');
+      nextCount = Number.isFinite(prev) && prev >= 0 ? prev + 1 : 1;
+      window.localStorage.setItem('earthlytics_explorer_visits', String(nextCount));
+    } catch {
+      nextCount = 1;
+    }
+    setVisitInfo({ count: nextCount, isReturning: nextCount > 1 });
+    soundEngine.playChime(nextCount > 1 ? 659 : 587);
+
+    const timer = window.setTimeout(() => setWelcomeOpen(false), 7500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Latest refs for Phaser scene access without tearing down engine
   const stateRef = useRef({
@@ -623,6 +646,54 @@ export function CampusExplorer() {
       <div className="fixed top-16 left-3 z-20 font-pixel-ui text-[9px] px-2.5 py-1 bg-[#10201a]/88 text-[#86efac] border border-[#86efac]/60 pointer-events-none">
         Mode: {roleMode.toUpperCase()} · WASD / Arrows / Click to walk
       </div>
+
+      {/* Welcome Back / Campus Entry Banner */}
+      {welcomeOpen && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-md rounded-2xl bg-[#162922]/96 backdrop-blur-md border-2 border-[#facc15] shadow-[0_12px_34px_rgba(0,0,0,0.5)] p-4 text-[#f7f4e8] animate-enter-down"
+        >
+          <div className="flex items-start gap-3">
+            <div className="p-1.5 rounded-xl bg-[#234135] border border-[#f5e3a3]/30 shrink-0">
+              <EcoMascotSVG size={40} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-pixel-ui text-xs text-[#f7e08a] leading-snug">
+                  {visitInfo.isReturning ? 'Welcome back' : 'Welcome to ABBS'}
+                  {user?.displayName ? `, ${user.displayName.split(' ')[0]}!` : ', Explorer!'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setWelcomeOpen(false)}
+                  className="p-0.5 text-white/70 hover:text-white cursor-pointer"
+                  aria-label="Dismiss welcome message"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-xs text-[#dbe3dc] mt-1 leading-relaxed">
+                {visitInfo.isReturning
+                  ? `Great to see you again (Visit #${visitInfo.count}). The guides are out strolling — walk up or press E near any building or NPC!`
+                  : 'Use WASD, arrow keys, or click anywhere to walk around campus. Press E near buildings or strolling guides to chat!'}
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="font-mono-tabular text-[11px] text-[#86efac]">
+                  LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 blocks · {ecoProgress.orbsFound.length}/5 orbs · {roleMode.toUpperCase()}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setWelcomeOpen(false)}
+                  className="font-pixel-ui text-[10px] px-3 py-1 rounded-lg bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-bold cursor-pointer"
+                >
+                  Let&apos;s Explore!
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Interact Prompt Bubble */}
       {nearby && !activeNpc && (

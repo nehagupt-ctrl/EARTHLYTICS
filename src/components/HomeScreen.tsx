@@ -64,7 +64,7 @@ const PLAQUES: PlaqueConfig[] = [
     title: 'CAFÉ',
     subtitle: 'Cafeteria',
     x: 11,
-    y: 64,
+    y: 61,
     icon: Utensils,
     iconBg: 'bg-[#8f6a1e] border-[#facc15]/70 text-[#fef3c7]',
     ring: 'shadow-[0_0_0_6px_rgba(234,179,8,0.22)]',
@@ -73,8 +73,8 @@ const PLAQUES: PlaqueConfig[] = [
     buildingId: 'adm',
     title: 'ADMIN',
     subtitle: 'Administrative Block',
-    x: 38,
-    y: 54.5,
+    x: 34.5,
+    y: 47,
     icon: Shield,
     iconBg: 'bg-[#2c4f41] border-[#86efac]/50 text-[#d1fae5]',
     ring: 'shadow-[0_0_0_6px_rgba(255,255,255,0.16)]',
@@ -83,8 +83,8 @@ const PLAQUES: PlaqueConfig[] = [
     buildingId: 'lib',
     title: 'LIBRARY',
     subtitle: 'Library',
-    x: 62,
-    y: 49.5,
+    x: 61.5,
+    y: 44,
     icon: BookOpen,
     iconBg: 'bg-[#175e6b] border-[#7dd3fc]/60 text-[#e0f2fe]',
     ring: 'shadow-[0_0_0_6px_rgba(20,184,166,0.24)]',
@@ -93,8 +93,8 @@ const PLAQUES: PlaqueConfig[] = [
     buildingId: 'ary',
     title: 'ARYABHATA',
     subtitle: 'Academic Block',
-    x: 79,
-    y: 46.5,
+    x: 84,
+    y: 39,
     icon: Building2,
     iconBg: 'bg-[#285a47] border-[#86efac]/55 text-[#dcfce7]',
     ring: 'shadow-[0_0_0_6px_rgba(34,197,94,0.20)]',
@@ -103,8 +103,8 @@ const PLAQUES: PlaqueConfig[] = [
     buildingId: 'rat',
     title: 'GREEN ZONE',
     subtitle: 'Green Campus',
-    x: 36,
-    y: 76,
+    x: 24,
+    y: 79,
     icon: Leaf,
     iconBg: 'bg-[#266941] border-[#86efac]/70 text-[#dcfce7]',
     ring: 'shadow-[0_0_0_6px_rgba(34,197,94,0.24)]',
@@ -113,8 +113,8 @@ const PLAQUES: PlaqueConfig[] = [
     buildingId: 'wtk',
     title: 'WATER',
     subtitle: 'Water Facility',
-    x: 82,
-    y: 76,
+    x: 78,
+    y: 78,
     icon: Droplets,
     iconBg: 'bg-[#156985] border-[#7dd3fc]/70 text-[#e0f2fe]',
     ring: 'shadow-[0_0_0_6px_rgba(56,189,248,0.26)]',
@@ -133,8 +133,8 @@ const GUIDE_SPOTS: Array<{
 }> = [
   {
     id: 'recy',
-    x: 21,
-    y: 76.5,
+    x: 19,
+    y: 68,
     label: 'RECY',
     dist: 42,
     dur: 9.5,
@@ -143,8 +143,8 @@ const GUIDE_SPOTS: Array<{
   },
   {
     id: 'wattson',
-    x: 52.5,
-    y: 61.5,
+    x: 49,
+    y: 60,
     label: 'WATTSON',
     dist: 48,
     dur: 10.5,
@@ -153,8 +153,8 @@ const GUIDE_SPOTS: Array<{
   },
   {
     id: 'eco',
-    x: 55.5,
-    y: 74.5,
+    x: 52,
+    y: 73,
     label: 'ECO',
     dist: 56,
     dur: 11.2,
@@ -163,8 +163,8 @@ const GUIDE_SPOTS: Array<{
   },
   {
     id: 'aqua',
-    x: 70.5,
-    y: 61.5,
+    x: 69,
+    y: 63,
     label: 'AQUA',
     dist: 40,
     dur: 9.8,
@@ -346,7 +346,10 @@ export function HomeScreen() {
               style={{
                 left: `${(i * 19 + 4) % 96}%`,
                 top: `${(i * 11 + 6) % 30}%`,
-                animation: `fireflyGlow ${2 + (i % 3)}s ease-in-out infinite`,
+                animationName: 'fireflyGlow',
+                animationDuration: `${2 + (i % 3)}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
                 animationDelay: `${i * 0.15}s`,
               }}
             />
@@ -358,7 +361,10 @@ export function HomeScreen() {
               style={{
                 left: `${(i * 13 + 8) % 92}%`,
                 top: `${48 + (i * 7) % 38}%`,
-                animation: `fireflyGlow ${2.5 + (i % 2)}s ease-in-out infinite`,
+                animationName: 'fireflyGlow',
+                animationDuration: `${2.5 + (i % 2)}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
                 animationDelay: `${i * 0.25}s`,
               }}
             />
@@ -379,7 +385,10 @@ export function HomeScreen() {
                   sky === 'sunset'
                     ? 'linear-gradient(180deg, rgba(251,191,36,0.28) 0%, rgba(251,146,60,0.04) 70%, transparent 100%)'
                     : 'linear-gradient(180deg, rgba(254,249,195,0.26) 0%, rgba(254,249,195,0.03) 70%, transparent 100%)',
-                animation: `sunbeamPulse ${7 + i * 2}s ease-in-out infinite`,
+                animationName: 'sunbeamPulse',
+                animationDuration: `${7 + i * 2}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
                 animationDelay: `${i * -1.8}s`,
               }}
             />
@@ -407,7 +416,10 @@ export function HomeScreen() {
               top: `${sp.y}%`,
               backgroundColor: sp.c,
               boxShadow: `0 0 6px ${sp.c}`,
-              animation: `sparkleFloat ${3.2 + (i % 3) * 0.9}s ease-in-out infinite`,
+              animationName: 'sparkleFloat',
+              animationDuration: `${3.2 + (i % 3) * 0.9}s`,
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
               animationDelay: `${sp.d}s`,
             }}
           />
@@ -422,7 +434,10 @@ export function HomeScreen() {
               key={`lantern-${i}`}
               className="flex flex-col items-center animate-ambient"
               style={{
-                animation: `lanternSway ${2.6 + (i % 3) * 0.5}s ease-in-out infinite`,
+                animationName: 'lanternSway',
+                animationDuration: `${2.6 + (i % 3) * 0.5}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
                 animationDelay: `${i * -0.35}s`,
               }}
             >
@@ -443,7 +458,10 @@ export function HomeScreen() {
               style={{
                 top: `${16 + i * 11}%`,
                 width: `${56 + (i % 3) * 28}px`,
-                animation: `breezeStreak ${4.2 + (i % 3) * 1.1}s linear infinite`,
+                animationName: 'breezeStreak',
+                animationDuration: `${4.2 + (i % 3) * 1.1}s`,
+                animationTimingFunction: 'linear',
+                animationIterationCount: 'infinite',
                 animationDelay: `${i * -1.4}s`,
               }}
             />
@@ -455,7 +473,10 @@ export function HomeScreen() {
               style={{
                 left: `${(i * 11 + 5) % 95}%`,
                 backgroundColor: i % 2 === 0 ? '#4ade80' : '#facc15',
-                animation: `leafDriftFall ${7 + (i % 4) * 1.8}s linear infinite`,
+                animationName: 'leafDriftFall',
+                animationDuration: `${7 + (i % 4) * 1.8}s`,
+                animationTimingFunction: 'linear',
+                animationIterationCount: 'infinite',
                 animationDelay: `${i * -1.6}s`,
               }}
             />
@@ -473,7 +494,10 @@ export function HomeScreen() {
               style={{
                 left: `${(i * 7.3) % 105}%`,
                 top: `${-15 - (i % 20)}%`,
-                animation: `rainFall ${0.75 + (i % 5) * 0.12}s linear infinite`,
+                animationName: 'rainFall',
+                animationDuration: `${0.75 + (i % 5) * 0.12}s`,
+                animationTimingFunction: 'linear',
+                animationIterationCount: 'infinite',
                 animationDelay: `${(i % 10) * 0.11}s`,
               }}
             />
@@ -506,7 +530,10 @@ export function HomeScreen() {
             className="pointer-events-auto absolute cursor-pointer opacity-80 hover:opacity-100 transition-opacity animate-ambient"
             style={{
               top: `${cl.top}px`,
-              animation: `driftCloud ${cl.dur}s linear infinite`,
+              animationName: 'driftCloud',
+              animationDuration: `${cl.dur}s`,
+              animationTimingFunction: 'linear',
+              animationIterationCount: 'infinite',
               animationDelay: `${cl.delay}s`,
             }}
           >
@@ -532,7 +559,10 @@ export function HomeScreen() {
               className="absolute animate-ambient"
               style={{
                 top: `${b.top}px`,
-                animation: `birdGlide ${b.dur}s linear infinite`,
+                animationName: 'birdGlide',
+                animationDuration: `${b.dur}s`,
+                animationTimingFunction: 'linear',
+                animationIterationCount: 'infinite',
                 animationDelay: `${b.delay}s`,
               }}
             >
@@ -541,7 +571,13 @@ export function HomeScreen() {
                 height="8"
                 viewBox="0 0 8 4"
                 className="pixelated animate-ambient"
-                style={{ animation: `birdFlap 0.65s ease-in-out infinite`, animationDelay: `${i * 0.2}s` }}
+                style={{
+                  animationName: 'birdFlap',
+                  animationDuration: '0.65s',
+                  animationTimingFunction: 'ease-in-out',
+                  animationIterationCount: 'infinite',
+                  animationDelay: `${i * 0.2}s`,
+                }}
                 shapeRendering="crispEdges"
               >
                 <rect x="0" y="1" width="2" height="1" fill="#1e293b" />
@@ -566,7 +602,10 @@ export function HomeScreen() {
             style={{
               left: bf.left,
               top: bf.top,
-              animation: `butterflyPath ${bf.dur}s ease-in-out infinite`,
+              animationName: 'butterflyPath',
+              animationDuration: `${bf.dur}s`,
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
               animationDelay: `${bf.delay}s`,
             }}
           >
@@ -575,7 +614,12 @@ export function HomeScreen() {
               height="12"
               viewBox="0 0 8 6"
               className="pixelated animate-ambient"
-              style={{ animation: 'flutterWing 0.45s ease-in-out infinite' }}
+              style={{
+                animationName: 'flutterWing',
+                animationDuration: '0.45s',
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
+              }}
               shapeRendering="crispEdges"
             >
               <rect x="0" y="1" width="3" height="3" fill={bf.color} />
@@ -596,7 +640,12 @@ export function HomeScreen() {
         title="Paper plane — open Daily Eco Mission"
         aria-label="Open Daily Mission from paper plane"
         className="fixed left-0 top-[24%] z-20 cursor-pointer hover:scale-125 transition-transform hidden md:block animate-ambient"
-        style={{ animation: 'paperPlaneFlight 26s linear infinite' }}
+        style={{
+          animationName: 'paperPlaneFlight',
+          animationDuration: '26s',
+          animationTimingFunction: 'linear',
+          animationIterationCount: 'infinite',
+        }}
       >
         <svg width="34" height="20" viewBox="0 0 18 11" className="pixelated drop-shadow-sm" shapeRendering="crispEdges">
           <polygon points="0,5 17,0 13,10 8,6" fill="#ffffff" stroke="#10201a" strokeWidth="1" />
@@ -818,7 +867,10 @@ export function HomeScreen() {
               style={{
                 left: `${tip.x}%`,
                 top: `${tip.y}%`,
-                animation: `tipFloat ${3.6 + idx * 0.55}s ease-in-out infinite`,
+                animationName: 'tipFloat',
+                animationDuration: `${3.6 + idx * 0.55}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
                 animationDelay: `${idx * -0.9}s`,
               }}
               className="fixed z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#182c24]/94 border border-[#e6ad3a]/70 text-[#f7f4e8] font-pixel-ui text-[10px] shadow-[0_6px_16px_rgba(0,0,0,0.35)] hover:border-[#facc15] transition-colors whitespace-nowrap cursor-pointer animate-ambient"
@@ -836,7 +888,7 @@ export function HomeScreen() {
         onClick={triggerPondSplash}
         title="Click pond for splash ripples"
         aria-label="Splash pond ripples"
-        className="fixed left-[72%] bottom-[11%] w-[18%] h-[16%] z-10 cursor-pointer rounded-full bg-transparent"
+        className="fixed left-[64%] bottom-[4%] w-[22%] h-[20%] z-10 cursor-pointer rounded-full bg-transparent"
       >
         {[
           { left: '28%', top: '42%', delay: '0s' },
@@ -849,7 +901,10 @@ export function HomeScreen() {
             style={{
               left: g.left,
               top: g.top,
-              animation: 'pondGlint 2.8s ease-in-out infinite',
+              animationName: 'pondGlint',
+              animationDuration: '2.8s',
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
               animationDelay: g.delay,
             }}
           />
@@ -861,7 +916,10 @@ export function HomeScreen() {
             style={{
               left: `${r.x}%`,
               top: `${r.y}%`,
-              animation: 'rippleExpand 1s ease-out forwards',
+              animationName: 'rippleExpand',
+              animationDuration: '1s',
+              animationTimingFunction: 'ease-out',
+              animationFillMode: 'forwards',
             }}
           />
         ))}
@@ -869,9 +927,9 @@ export function HomeScreen() {
 
       {/* CLICKABLE TREE CANOPY LEAF BURSTS */}
       {[
-        { x: 20, y: 54, label: 'Neem tree canopy' },
-        { x: 42, y: 39, label: 'Courtyard tree canopy' },
-        { x: 92, y: 60, label: 'Bougainvillea tree canopy' },
+        { x: 12, y: 44, label: 'Neem tree canopy' },
+        { x: 19, y: 50, label: 'Purple jacaranda canopy' },
+        { x: 92, y: 53, label: 'Right jacaranda canopy' },
       ].map((tr, i) => (
         <button
           key={`tree-${i}`}
@@ -902,7 +960,10 @@ export function HomeScreen() {
                 backgroundColor: leaf.c,
                 ['--tx' as string]: leaf.tx,
                 ['--ty' as string]: leaf.ty,
-                animation: 'leafScatter 1.15s ease-out forwards',
+                animationName: 'leafScatter',
+                animationDuration: '1.15s',
+                animationTimingFunction: 'ease-out',
+                animationFillMode: 'forwards',
               }}
             />
           ))}
@@ -926,7 +987,10 @@ export function HomeScreen() {
             style={{
               left: `${plaque.x}%`,
               top: `${plaque.y}%`,
-              animation: `plaqueBreath ${4.2 + (idx % 3) * 0.7}s ease-in-out infinite`,
+              animationName: 'plaqueBreath',
+              animationDuration: `${4.2 + (idx % 3) * 0.7}s`,
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
               animationDelay: `${idx * -0.65}s`,
             }}
             className={`fixed z-20 flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#162922]/94 border border-[#e6ad3a]/55 text-left transition-colors hover:border-[#facc15] cursor-pointer animate-ambient ${plaque.ring} ${
@@ -962,7 +1026,10 @@ export function HomeScreen() {
               left: `${spot.x}%`,
               top: `${spot.y}%`,
               ['--patrol-dist' as string]: `${spot.dist}px`,
-              animation: `${patrolAnim} ${spot.dur}s ease-in-out infinite`,
+              animationName: patrolAnim,
+              animationDuration: `${spot.dur}s`,
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
               animationDelay: `${idx * -1.4}s`,
             }}
             className="fixed z-20 flex flex-col items-center cursor-pointer group animate-ambient"
@@ -972,7 +1039,12 @@ export function HomeScreen() {
               <div
                 key={`hello-${helloTick}`}
                 className="pointer-events-none absolute -top-9 left-1/2 px-2.5 py-1 rounded-lg bg-[#fefce8] text-[#10201a] border-2 border-[#10201a] shadow-[0_3px_0_rgba(16,32,26,0.45)] font-pixel-ui text-[9px] font-bold whitespace-nowrap z-30"
-                style={{ animation: 'helloBubblePop 3.3s ease-in-out both' }}
+                style={{
+                  animationName: 'helloBubblePop',
+                  animationDuration: '3.3s',
+                  animationTimingFunction: 'ease-in-out',
+                  animationFillMode: 'both',
+                }}
               >
                 {greeting}
                 <span className="absolute left-1/2 -bottom-1.5 -translate-x-1/2 w-2.5 h-2.5 bg-[#fefce8] border-r-2 border-b-2 border-[#10201a] rotate-45" />
@@ -981,7 +1053,10 @@ export function HomeScreen() {
             <div
               className="animate-ambient"
               style={{
-                animation: `${stepAnim} ${spot.dur}s ease-in-out infinite`,
+                animationName: stepAnim,
+                animationDuration: `${spot.dur}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
                 animationDelay: `${idx * -1.4}s`,
               }}
             >
@@ -1029,7 +1104,14 @@ export function HomeScreen() {
         type="button"
         onClick={triggerCat}
         aria-label="Pet campus pixel cat"
-        style={{ left: '61%', top: '72%', animation: 'catIdleWalk 14s ease-in-out infinite' }}
+        style={{
+          left: '44%',
+          top: '76%',
+          animationName: 'catIdleWalk',
+          animationDuration: '14s',
+          animationTimingFunction: 'ease-in-out',
+          animationIterationCount: 'infinite',
+        }}
         className="fixed z-20 cursor-pointer animate-ambient"
       >
         {catMeow && (
@@ -1069,7 +1151,10 @@ export function HomeScreen() {
               backgroundColor: orb.bg,
               borderColor: orb.border,
               boxShadow: `0 0 12px ${orb.bg}`,
-              animation: 'orbPulse 2.4s ease-in-out infinite',
+              animationName: 'orbPulse',
+              animationDuration: '2.4s',
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
             }}
             className="fixed z-20 w-3.5 h-3.5 rounded-[3px] border-2 cursor-pointer hover:scale-125 transition-transform animate-ambient"
           />
@@ -1134,7 +1219,12 @@ export function HomeScreen() {
               height="26"
               viewBox="0 0 16 16"
               className="pixelated animate-ambient"
-              style={{ animation: 'compassSpinSlow 6s ease-in-out infinite' }}
+              style={{
+                animationName: 'compassSpinSlow',
+                animationDuration: '6s',
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
+              }}
               shapeRendering="crispEdges"
             >
               <polygon points="8,1 10,8 8,7 6,8" fill="#facc15" />
@@ -1145,23 +1235,71 @@ export function HomeScreen() {
             </svg>
           </button>
 
-          {/* Guides Dock */}
-          <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#162922]/94 border border-[#f5e3a3]/28 shadow-[0_8px_26px_rgba(0,0,0,0.45)] overflow-x-auto max-w-[92vw]">
-            <span className="font-pixel-ui text-[10px] text-[#f7e08a] pr-1 whitespace-nowrap">
-              GUIDES
-            </span>
-            {['eco', 'wattson', 'aqua', 'recy'].map((gId) => (
-              <button
-                key={gId}
-                type="button"
-                onClick={() => openGuideById(gId)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#20382e] hover:bg-[#2c4b3e] border border-[#f5e3a3]/22 text-[#f7f4e8] font-pixel-ui text-[10px] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <GuidePixelSprite guideId={gId} size={20} headOnly />
-                {gId.toUpperCase()}
-              </button>
-            ))}
-          </div>
+          {/* Guides Dock with moving avatars & live Hello prompt */}
+          {(() => {
+            const dockIds = ['eco', 'wattson', 'aqua', 'recy'] as const;
+            const dockActiveId = dockIds[(helloTick + 2) % dockIds.length];
+            const dockSpot = GUIDE_SPOTS.find((g) => g.id === dockActiveId) ?? GUIDE_SPOTS[2];
+            const dockGreeting =
+              dockSpot.greetings[Math.floor((helloTick + 2) / dockIds.length) % dockSpot.greetings.length];
+
+            return (
+              <div className="flex flex-col items-end gap-1.5">
+                <button
+                  key={`dock-hello-${helloTick}`}
+                  type="button"
+                  onClick={() => openGuideById(dockActiveId)}
+                  className="relative inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#fefce8] text-[#10201a] border-2 border-[#10201a] shadow-[0_3px_0_rgba(16,32,26,0.45)] font-pixel-ui text-[9px] font-bold whitespace-nowrap cursor-pointer hover:bg-[#fef08a] transition-colors animate-ambient"
+                  style={{
+                    animationName: 'dockHelloPop',
+                    animationDuration: '3.3s',
+                    animationTimingFunction: 'ease-in-out',
+                    animationFillMode: 'both',
+                  }}
+                  aria-label={`Open greeting from ${dockSpot.label}`}
+                >
+                  <span className="text-[#1b4d3a]">{dockSpot.label}:</span>
+                  <span>{dockGreeting}</span>
+                  <span className="absolute right-8 -bottom-1.5 w-2.5 h-2.5 bg-[#fefce8] border-r-2 border-b-2 border-[#10201a] rotate-45" />
+                </button>
+
+                <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#162922]/94 border border-[#f5e3a3]/28 shadow-[0_8px_26px_rgba(0,0,0,0.45)] overflow-x-auto max-w-[92vw]">
+                  <span className="font-pixel-ui text-[10px] text-[#f7e08a] pr-1 whitespace-nowrap">
+                    GUIDES
+                  </span>
+                  {dockIds.map((gId, idx) => {
+                    const isSpeaking = gId === dockActiveId;
+                    return (
+                      <button
+                        key={gId}
+                        type="button"
+                        onClick={() => openGuideById(gId)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-pixel-ui text-[10px] whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                          isSpeaking
+                            ? 'bg-[#2c4b3e] border-[#facc15] text-[#fef08a] shadow-[0_0_10px_rgba(250,204,21,0.35)]'
+                            : 'bg-[#20382e] hover:bg-[#2c4b3e] border-[#f5e3a3]/22 text-[#f7f4e8]'
+                        }`}
+                      >
+                        <span
+                          className="inline-flex animate-ambient"
+                          style={{
+                            animationName: 'guideDockWiggle',
+                            animationDuration: `${isSpeaking ? 0.95 : 2.1 + idx * 0.28}s`,
+                            animationTimingFunction: 'ease-in-out',
+                            animationIterationCount: 'infinite',
+                            animationDelay: `${idx * -0.35}s`,
+                          }}
+                        >
+                          <GuidePixelSprite guideId={gId} size={20} headOnly />
+                        </span>
+                        {gId.toUpperCase()}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </footer>
 

@@ -327,6 +327,36 @@
   }
 }
 
+@keyframes guideDockWiggle {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-3px) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-3px) rotate(6deg);
+  }
+}
+
+@keyframes dockHelloPop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  14%, 84% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.95);
+  }
+}
+
 @keyframes catIdleWalk {
   0% {
     transform: translate(-50%, -50%) translateX(0px) scaleX(1);
