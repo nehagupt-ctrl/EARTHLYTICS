@@ -4,10 +4,12 @@ import {
   ClipboardCheck,
   Clock,
   Download,
+  Image as ImageIcon,
   Lock,
   QrCode,
   Search,
   ShieldCheck,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
@@ -34,6 +36,7 @@ export function ApprovalQueueView() {
   const [queryText, setQueryText] = useState('');
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState<{ src: string; title: string; subtitle: string } | null>(null);
 
   const pendingReadingsCount = useMemo(
     () => fieldReadings.filter((r) => r.approvalStatus === 'pending').length,
@@ -283,26 +286,48 @@ export function ApprovalQueueView() {
             <div className="divide-y divide-[#edf2ee]">
               {visibleReadings.map((r) => (
                 <div key={r.id} className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-bold text-[#10201a]">{r.buildingCode}</span>
-                      <span className="text-[#9db0a5]">·</span>
-                      <span className="capitalize text-[#52635b]">{r.resource}</span>
-                      <span className="text-[#9db0a5]">·</span>
-                      <span className="font-mono-tabular font-bold text-[#10201a]">
-                        {r.value.toLocaleString()} {r.unit}
-                      </span>
-                      <span className="text-[#9db0a5]">·</span>
-                      <span className={`font-semibold capitalize ${statusTone(r.approvalStatus)}`}>
-                        {r.approvalStatus}
-                      </span>
+                  <div className="min-w-0 flex-1 flex items-start gap-3">
+                    {r.photoDataUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewPhoto({
+                            src: r.photoDataUrl!,
+                            title: `${r.buildingCode} · ${r.value.toLocaleString()} ${r.unit} (${r.resource})`,
+                            subtitle: `Submitted by ${r.submittedByName} · Period ${r.month}`,
+                          })
+                        }
+                        className="shrink-0 w-14 h-14 rounded-lg overflow-hidden border border-[#d9e2dc] hover:border-[#1b4d3a] cursor-pointer"
+                        aria-label={`Inspect meter photo for ${r.buildingCode}`}
+                      >
+                        <img src={r.photoDataUrl} alt={`Proof for ${r.buildingCode}`} className="w-full h-full object-cover" />
+                      </button>
+                    ) : r.hasPhotoProof ? (
+                      <div className="shrink-0 w-12 h-12 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc] flex items-center justify-center text-[#52635b]" title={r.photoFileName || 'Photo metadata logged'}>
+                        <ImageIcon className="w-4 h-4" />
+                      </div>
+                    ) : null}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-bold text-[#10201a]">{r.buildingCode}</span>
+                        <span className="text-[#9db0a5]">·</span>
+                        <span className="capitalize text-[#52635b]">{r.resource}</span>
+                        <span className="text-[#9db0a5]">·</span>
+                        <span className="font-mono-tabular font-bold text-[#10201a]">
+                          {r.value.toLocaleString()} {r.unit}
+                        </span>
+                        <span className="text-[#9db0a5]">·</span>
+                        <span className={`font-semibold capitalize ${statusTone(r.approvalStatus)}`}>
+                          {r.approvalStatus}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[#52635b]">
+                        Period {r.month} · Submitted by <span className="text-[#10201a] font-medium">{r.submittedByName}</span> via{' '}
+                        {r.source.replace('_', ' ')}
+                        {r.photoDataUrl ? ' · Click photo to inspect' : r.hasPhotoProof ? ' · Photo metadata logged' : ''}
+                      </div>
+                      {r.notes && <p className="text-xs text-[#3b5146]">{r.notes}</p>}
                     </div>
-                    <div className="text-xs text-[#52635b]">
-                      Period {r.month} · Submitted by <span className="text-[#10201a] font-medium">{r.submittedByName}</span> via{' '}
-                      {r.source.replace('_', ' ')}
-                      {r.hasPhotoProof ? ' · Photo attached' : ''}
-                    </div>
-                    {r.notes && <p className="text-xs text-[#3b5146]">{r.notes}</p>}
                   </div>
 
                   {canApprove && r.approvalStatus === 'pending' && (
@@ -406,6 +431,40 @@ export function ApprovalQueueView() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {previewPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-[#10201a]/75 flex items-center justify-center p-4"
+          onClick={() => setPreviewPhoto(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#d9e2dc] max-w-xl w-full overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3 border-b border-[#edf2ee] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[#10201a] truncate">{previewPhoto.title}</div>
+                <div className="text-xs text-[#52635b] truncate">{previewPhoto.subtitle}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewPhoto(null)}
+                className="p-1.5 rounded-lg hover:bg-[#f6f8f5] text-[#52635b] cursor-pointer"
+                aria-label="Close photo preview"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 bg-[#f6f8f5] flex items-center justify-center">
+              <img
+                src={previewPhoto.src}
+                alt={previewPhoto.title}
+                className="max-h-[70vh] w-auto rounded-lg border border-[#d9e2dc]"
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>

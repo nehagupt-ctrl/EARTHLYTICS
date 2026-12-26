@@ -188,7 +188,7 @@ const STORAGE_KEY_SPIKE_THRESHOLD = 'earthlytics_spike_threshold_v1';
 const STORAGE_KEY_ALERT_EMAIL = 'earthlytics_alert_email_v1';
 
 const VALID_MODULES = new Set<PlatformModule>([
-  'overview', 'approvals', 'impact_studio', 'campus_3d', 'audit_workflow', 'bill_scanner', 'solar_rainwater', 'net_zero', 'qr_log',
+  'overview', 'approvals', 'impact_studio', 'campus_3d', 'heatmap', 'digest', 'campaigns', 'audit_workflow', 'bill_scanner', 'solar_rainwater', 'net_zero', 'qr_log',
   'buildings', 'electricity', 'water', 'waste', 'data_manager', 'occupancy', 'analytics',
   'normalization', 'ecomind', 'anomalies', 'tasks', 'interventions', 'gamification',
   'achievements', 'reports', 'history', 'users', 'departments', 'guidebook', 'notifications', 'settings',

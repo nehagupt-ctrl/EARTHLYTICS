@@ -23,6 +23,9 @@ export interface RoleCapabilities {
 export const ALL_PLATFORM_MODULES: PlatformModule[] = [
   'overview',
   'approvals',
+  'heatmap',
+  'digest',
+  'campaigns',
   'impact_studio',
   'campus_3d',
   'buildings',
@@ -55,6 +58,9 @@ export const ALL_PLATFORM_MODULES: PlatformModule[] = [
 
 export const VIEWER_MODULES: PlatformModule[] = [
   'overview',
+  'heatmap',
+  'digest',
+  'campaigns',
   'impact_studio',
   'campus_3d',
   'buildings',
@@ -74,6 +80,8 @@ export const VIEWER_MODULES: PlatformModule[] = [
 
 export const STUDENT_MODULES: PlatformModule[] = [
   'overview',
+  'heatmap',
+  'campaigns',
   'campus_3d',
   'impact_studio',
   'qr_log',

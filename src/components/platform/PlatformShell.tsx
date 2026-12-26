@@ -18,12 +18,15 @@ import {
   FileScan,
   FileSpreadsheet,
   FileText,
+  Flag,
+  Flame,
   Gauge,
   Globe2,
   History,
   Home,
   LayoutDashboard,
   Lock,
+  Mail,
   Menu,
   QrCode,
   Recycle,
@@ -56,8 +59,12 @@ import { QrFieldLoggerPanel } from './QrFieldLoggerPanel';
 import { ApprovalQueueView } from './ApprovalQueueView';
 import { ImpactStudioView } from './ImpactStudioView';
 import { CampusTwin3DView } from './CampusTwin3DView';
+import { CampusHeatmapView } from './CampusHeatmapView';
+import { AuditDigestView } from './AuditDigestView';
+import { EcoCampaignsView } from './EcoCampaignsView';
 import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
+import { PWAInstallButton } from '../PWAInstallButton';
 import type { PlatformModule, RoleMode } from '../../types/earthlytics';
 
 const ROLE_THEMES: Record<
@@ -106,6 +113,7 @@ const NAV_GROUPS: Array<{
     items: [
       { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
       { id: 'campus_3d', label: '3D Campus Twin', icon: Box },
+      { id: 'heatmap', label: 'Campus Heatmap', icon: Flame },
       { id: 'impact_studio', label: 'Impact Studio', icon: Sparkles },
       { id: 'buildings', label: 'Building Management', icon: Building2 },
     ],
@@ -139,6 +147,7 @@ const NAV_GROUPS: Array<{
     title: 'Conservation',
     items: [
       { id: 'tasks', label: 'Conservation Tasks', icon: CheckSquare },
+      { id: 'campaigns', label: 'Eco Campaigns', icon: Flag },
       { id: 'interventions', label: 'Impact Tracker', icon: TrendingUp },
       { id: 'gamification', label: 'Campus Gamification', icon: Award },
       { id: 'achievements', label: 'Achievements & Ranks', icon: Trophy },
@@ -148,6 +157,7 @@ const NAV_GROUPS: Array<{
     title: 'Management',
     items: [
       { id: 'reports', label: 'Audit Reports', icon: FileText },
+      { id: 'digest', label: 'Monthly Digest', icon: Mail },
       { id: 'history', label: 'Data History', icon: History },
       { id: 'users', label: 'User Management', icon: ShieldCheck },
       { id: 'departments', label: 'Departments', icon: FileSpreadsheet },
@@ -242,6 +252,9 @@ export function PlatformShell() {
       return roleMode === 'explore' ? 'My Submissions' : 'Approvals Queue';
     }
     if (activeModule === 'campus_3d') return '3D Campus Twin';
+    if (activeModule === 'heatmap') return 'Campus Heatmap';
+    if (activeModule === 'digest') return 'Monthly Digest & Alerts';
+    if (activeModule === 'campaigns') return 'Eco Campaigns & Certificates';
     if (activeModule === 'impact_studio') return 'Impact Studio';
     return activeModule.replace(/_/g, ' ');
   }, [activeModule, roleMode]);
@@ -429,6 +442,10 @@ export function PlatformShell() {
               })}
             </div>
 
+            <div className="hidden xl:inline-flex">
+              <PWAInstallButton />
+            </div>
+
             {roleCfg.canExportReports && (
               <button
                 type="button"
@@ -505,6 +522,9 @@ export function PlatformShell() {
               {activeModule === 'approvals' && <ApprovalQueueView />}
               {activeModule === 'impact_studio' && <ImpactStudioView />}
               {activeModule === 'campus_3d' && <CampusTwin3DView />}
+              {activeModule === 'heatmap' && <CampusHeatmapView />}
+              {activeModule === 'digest' && <AuditDigestView />}
+              {activeModule === 'campaigns' && <EcoCampaignsView />}
               {activeModule === 'audit_workflow' && <ResourceAuditWorkflow />}
               {activeModule === 'bill_scanner' && <BillScannerPanel />}
               {activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
@@ -522,6 +542,9 @@ export function PlatformShell() {
                 activeModule !== 'approvals' &&
                 activeModule !== 'impact_studio' &&
                 activeModule !== 'campus_3d' &&
+                activeModule !== 'heatmap' &&
+                activeModule !== 'digest' &&
+                activeModule !== 'campaigns' &&
                 activeModule !== 'audit_workflow' &&
                 activeModule !== 'bill_scanner' &&
                 activeModule !== 'solar_rainwater' &&

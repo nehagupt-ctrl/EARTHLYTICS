@@ -25,6 +25,7 @@ import {
   Settings2,
   Sparkles,
   Trash2,
+  Trophy,
   X,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
@@ -154,6 +155,98 @@ export function GeneralCampusWorkspace() {
     }
     return rows;
   }, [abbsBenchmark, activeCampus.id, allCampusSummaries, includeAbbsRef]);
+
+  const rankedLeaderboard = useMemo(
+    () => [...comparisonData].sort((a, b) => b.score - a.score || b.diversionPct - a.diversionPct),
+    [comparisonData]
+  );
+
+  const handleDownloadNaacPack = () => {
+    const esc = (v: unknown) =>
+      String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const areaRows = activeCampus.areas
+      .map(
+        (a) => `<tr>
+          <td>${esc(a.name)}</td>
+          <td>${esc(a.category)}</td>
+          <td style="text-align:right">${a.areaSqm.toLocaleString()}</td>
+          <td style="text-align:right">${a.occupants.toLocaleString()}</td>
+          <td style="text-align:right">${a.electricityKwh.toLocaleString()}</td>
+          <td style="text-align:right">${a.waterKl.toLocaleString()}</td>
+          <td style="text-align:right">${a.wasteKg.toLocaleString()}</td>
+          <td style="text-align:right">${a.recycledPct}%</td>
+        </tr>`
+      )
+      .join('');
+    const leaderRows = rankedLeaderboard
+      .map(
+        (r, i) => `<tr>
+          <td>#${i + 1}</td>
+          <td>${esc(r.fullName)}</td>
+          <td style="text-align:right">${r.score}/100</td>
+          <td style="text-align:right">${esc(r.grade)}</td>
+          <td style="text-align:right">${r.kwhPerStudent}</td>
+          <td style="text-align:right">${r.klPerStudent}</td>
+          <td style="text-align:right">${r.diversionPct}%</td>
+          <td style="text-align:right">${r.annualCo2Tonnes} t</td>
+        </tr>`
+      )
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>NAAC Criterion 7 Readiness Pack — ${esc(activeCampus.name)}</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; color: #0d2630; max-width: 920px; margin: 28px auto; padding: 0 20px; line-height: 1.45; }
+  h1 { margin: 0; font-size: 24px; color: #145b68; }
+  .sub { font-size: 13px; color: #4b6772; margin: 4px 0 20px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 22px; }
+  .card { border: 1px solid #d2dfe4; border-radius: 10px; padding: 12px; background: #f7fafb; }
+  .val { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 15px; border-bottom: 2px solid #145b68; padding-bottom: 4px; margin-top: 24px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  th, td { border: 1px solid #d2dfe4; padding: 7px 9px; }
+  th { background: #eef4f6; text-align: left; }
+  .crit { font-size: 12px; background: #f7fafb; border: 1px solid #d2dfe4; border-radius: 8px; padding: 12px; margin-top: 8px; }
+  @media print { body { margin: 10px; } }
+</style>
+</head>
+<body>
+  <h1>NAAC Criterion 7 — Green Audit Readiness Pack</h1>
+  <div class="sub">${esc(activeCampus.name)} · ${esc(activeCampus.location)} · Academic Year ${esc(activeCampus.academicYear)} · Generated ${new Date().toISOString().slice(0, 10)}</div>
+  <div class="grid">
+    <div class="card"><div>Overall Score</div><div class="val">${metrics.overallScore}/100 (${esc(metrics.grade)})</div></div>
+    <div class="card"><div>Energy / Student</div><div class="val">${metrics.kwhPerStudent} kWh/mo</div></div>
+    <div class="card"><div>Waste Diversion</div><div class="val">${metrics.diversionPct}%</div></div>
+    <div class="card"><div>Annual CO₂</div><div class="val">${metrics.annualCo2Tonnes} tCO₂e</div></div>
+  </div>
+  <h2>Criterion Coverage Matrix</h2>
+  <div class="crit"><strong>7.1.2 Alternate Energy &amp; Conservation Measures:</strong> Tracked across ${activeCampus.areas.length} campus zones with monthly power intensity (${metrics.kwhPerStudent} kWh/student) and grid factor (${activeCampus.gridEmissionFactorKgPerKwh} kg CO₂/kWh).</div>
+  <div class="crit"><strong>7.1.3 Waste Management &amp; Recycling:</strong> Documented segregation &amp; diversion rate of ${metrics.diversionPct}% against target ${activeCampus.wasteTargetPct}%.</div>
+  <div class="crit"><strong>7.1.6 Quality Audits (Green, Energy &amp; Environment):</strong> Multi-zone evidence inventory and benchmark ranking included below for peer-team inspection.</div>
+  <h2>Building &amp; Zone Evidence Inventory (${esc(activeCampus.name)})</h2>
+  <table>
+    <thead><tr><th>Zone</th><th>Category</th><th style="text-align:right">Area (m²)</th><th style="text-align:right">Occupants</th><th style="text-align:right">Power (kWh)</th><th style="text-align:right">Water (kL)</th><th style="text-align:right">Waste (kg)</th><th style="text-align:right">Diversion</th></tr></thead>
+    <tbody>${areaRows}</tbody>
+  </table>
+  <h2>Peer Campus Leaderboard Comparison</h2>
+  <table>
+    <thead><tr><th>Rank</th><th>Campus</th><th style="text-align:right">Score</th><th style="text-align:right">Grade</th><th style="text-align:right">kWh/Student</th><th style="text-align:right">kL/Student</th><th style="text-align:right">Diversion</th><th style="text-align:right">Annual CO₂</th></tr></thead>
+    <tbody>${leaderRows}</tbody>
+  </table>
+</body>
+</html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `naac-criterion-7-pack-${activeCampus.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Downloaded NAAC Criterion 7 Readiness Pack');
+  };
 
   const updateActive = (patch: Partial<CustomCampus>) => {
     setCampuses((prev) =>
@@ -913,6 +1006,51 @@ export function GeneralCampusWorkspace() {
                 </label>
               </div>
 
+              {/* Ranked Campus Leaderboard Podium */}
+              <div className="bg-white border border-[#d2dfe4] rounded-xl p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-[#0d2630] flex items-center gap-2">
+                    <Trophy className="w-4 h-4 text-[#d99b26]" />
+                    Live Campus Leaderboard
+                  </h2>
+                  <span className="text-[11px] text-[#4b6772] font-mono-tabular">
+                    {rankedLeaderboard.length} campus{rankedLeaderboard.length === 1 ? '' : 'es'} ranked
+                  </span>
+                </div>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {rankedLeaderboard.slice(0, 3).map((entry, idx) => (
+                    <div
+                      key={entry.fullName}
+                      className={`rounded-xl border p-4 space-y-2 ${
+                        idx === 0
+                          ? 'bg-[#fefce8] border-[#e6ad3a]'
+                          : entry.isCurrent
+                            ? 'bg-[#eef6f8] border-[#145b68]'
+                            : 'bg-[#f7fafb] border-[#d2dfe4]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span className={idx === 0 ? 'text-[#92400e]' : 'text-[#145b68]'}>
+                          #{idx + 1} {idx === 0 ? 'Leader' : idx === 1 ? 'Runner-Up' : 'Third Place'}
+                        </span>
+                        <span className="font-mono-tabular text-[#0d2630]">{entry.grade}</span>
+                      </div>
+                      <div className="text-sm font-bold text-[#0d2630] truncate">{entry.fullName}</div>
+                      <div className="flex items-end justify-between">
+                        <div>
+                          <div className="font-mono-tabular text-2xl font-bold text-[#0d2630]">{entry.score}</div>
+                          <div className="text-[10px] text-[#4b6772]">Composite Score / 100</div>
+                        </div>
+                        <div className="text-right text-[11px] text-[#4b6772] font-mono-tabular space-y-0.5">
+                          <div>{entry.kwhPerStudent} kWh/st</div>
+                          <div>{entry.diversionPct}% diverted</div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid lg:grid-cols-2 gap-5">
                 <div className="bg-white border border-[#d2dfe4] rounded-xl p-5">
                   <h2 className="text-sm font-bold text-[#0d2630] mb-3">Electricity per Student (kWh/mo)</h2>
@@ -986,7 +1124,7 @@ export function GeneralCampusWorkspace() {
                   Export a standalone sustainability audit package strictly for <strong>{activeCampus.name}</strong>.
                 </p>
               </div>
-              <div className="grid sm:grid-cols-3 gap-4">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <button
                   type="button"
                   onClick={() => {
@@ -998,6 +1136,15 @@ export function GeneralCampusWorkspace() {
                   <Download className="w-5 h-5 text-[#145b68]" />
                   <div className="text-sm font-bold text-[#0d2630]">PDF Audit Report</div>
                   <div className="text-xs text-[#4b6772]">Executive summary, scores, zones, and action priorities.</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadNaacPack}
+                  className="text-left p-5 rounded-xl border border-[#145b68]/45 hover:border-[#145b68] bg-[#eef6f8] cursor-pointer space-y-2"
+                >
+                  <Trophy className="w-5 h-5 text-[#145b68]" />
+                  <div className="text-sm font-bold text-[#0d2630]">NAAC Criterion 7 Pack</div>
+                  <div className="text-xs text-[#4b6772]">Printable evidence binder covering 7.1.2, 7.1.3 &amp; 7.1.6.</div>
                 </button>
                 <button
                   type="button"
@@ -1021,7 +1168,7 @@ export function GeneralCampusWorkspace() {
                   <div className="text-xs text-[#4b6772]">Portable spreadsheet ready for Google Sheets or BI tools.</div>
                 </button>
               </div>
-              <div className="pt-2">
+              <div className="pt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => setReportModalOpen(true)}
@@ -1029,6 +1176,14 @@ export function GeneralCampusWorkspace() {
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   Preview Executive Report Card
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadNaacPack}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-white border border-[#d2dfe4] text-[#0d2630] rounded-lg hover:border-[#145b68] cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export NAAC Binder (HTML)
                 </button>
               </div>
             </div>

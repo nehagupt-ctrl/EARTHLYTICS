@@ -221,6 +221,7 @@ export interface FieldMeterReading {
   notes: string;
   hasPhotoProof: boolean;
   photoFileName?: string;
+  photoDataUrl?: string;
   source: 'qr_scan' | 'bill_scan' | 'manual';
   approvalStatus: 'pending' | 'approved' | 'rejected';
   submittedByUid: string;
@@ -281,6 +282,9 @@ export interface CustomCampus {
 export type PlatformModule =
   | 'overview'
   | 'approvals'
+  | 'heatmap'
+  | 'digest'
+  | 'campaigns'
   | 'impact_studio'
   | 'campus_3d'
   | 'general_campus'
