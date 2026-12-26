@@ -649,48 +649,50 @@ export function CampusExplorer() {
 
       {/* Welcome Back / Campus Entry Banner */}
       {welcomeOpen && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-md rounded-2xl bg-[#162922]/96 backdrop-blur-md border-2 border-[#facc15] shadow-[0_12px_34px_rgba(0,0,0,0.5)] p-4 text-[#f7f4e8] animate-enter-down"
-        >
+        <div className="fixed top-20 inset-x-0 z-30 flex justify-center px-4 pointer-events-none">
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-auto w-full max-w-md bg-[#162922] p-4 text-[#f7f4e8] pixel-popup"
+          >
           <div className="flex items-start gap-3">
-            <div className="p-1.5 rounded-xl bg-[#234135] border border-[#f5e3a3]/30 shrink-0">
-              <EcoMascotSVG size={40} />
+            <div className="p-1.5 bg-[#234135] border-2 border-[#e6ad3a] shrink-0">
+              <EcoMascotSVG size={40} className="pixelated" />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-pixel-ui text-xs text-[#f7e08a] leading-snug">
-                  {visitInfo.isReturning ? 'Welcome back' : 'Welcome to ABBS'}
-                  {user?.displayName ? `, ${user.displayName.split(' ')[0]}!` : ', Explorer!'}
+                <h2 className="font-pixel-title text-[10px] text-[#f7e08a] leading-relaxed">
+                  {visitInfo.isReturning ? 'WELCOME BACK' : 'WELCOME TO ABBS'}
+                  {user?.displayName ? `, ${user.displayName.split(' ')[0].toUpperCase()}!` : ', EXPLORER!'}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setWelcomeOpen(false)}
-                  className="p-0.5 text-white/70 hover:text-white cursor-pointer"
+                  className="p-0.5 bg-[#10201a] border border-[#e6ad3a] text-[#f7e08a] hover:bg-[#e6ad3a] hover:text-[#10201a] cursor-pointer"
                   aria-label="Dismiss welcome message"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-xs text-[#dbe3dc] mt-1 leading-relaxed">
+              <p className="font-pixel-ui text-[10px] text-[#dbe3dc] mt-1.5 leading-relaxed">
                 {visitInfo.isReturning
-                  ? `Great to see you again (Visit #${visitInfo.count}). The guides are out strolling — walk up or press E near any building or NPC!`
-                  : 'Use WASD, arrow keys, or click anywhere to walk around campus. Press E near buildings or strolling guides to chat!'}
+                  ? `Great to see you again (Visit #${visitInfo.count}). The guides are out strolling — press E near any building or NPC!`
+                  : 'Use WASD, arrow keys, or click anywhere to walk. Press E near buildings or strolling guides to chat!'}
               </p>
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="mt-3 pt-2 border-t-2 border-dashed border-[#e6ad3a]/40 flex flex-wrap items-center justify-between gap-2">
                 <div className="font-mono-tabular text-[11px] text-[#86efac]">
                   LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 blocks · {ecoProgress.orbsFound.length}/5 orbs · {roleMode.toUpperCase()}
                 </div>
                 <button
                   type="button"
                   onClick={() => setWelcomeOpen(false)}
-                  className="font-pixel-ui text-[10px] px-3 py-1 rounded-lg bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-bold cursor-pointer"
+                  className="font-pixel-ui text-[10px] px-3 py-1 bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] border-2 border-[#0b1612] shadow-[2px_2px_0_#0b1612] font-bold cursor-pointer"
                 >
                   Let&apos;s Explore!
                 </button>
               </div>
             </div>
+          </div>
           </div>
         </div>
       )}
@@ -780,25 +782,26 @@ export function CampusExplorer() {
 
       {/* NPC Pixel Speech Bubble Dialogue */}
       {activeNpc && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-lg bg-[#fefce8] border-4 border-[#10201a] pixel-box p-4">
+        <div className="fixed bottom-6 inset-x-0 z-30 flex justify-center px-4 pointer-events-none">
+          <div className="pointer-events-auto w-full max-w-lg bg-[#fefce8] pixel-popup-light p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="font-pixel-ui text-xs text-[#1b4d3a]">
-                {activeNpc.name} · {activeNpc.title}
+              <div className="font-pixel-title text-[10px] text-[#1b4d3a] leading-relaxed">
+                {activeNpc.name.toUpperCase()} · {activeNpc.title}
               </div>
-              <p className="text-sm text-[#10201a] mt-1.5 leading-relaxed">{activeNpc.greeting}</p>
-              <p className="text-xs text-[#52635b] mt-2 italic">Tip: {activeNpc.tips[0]}</p>
+              <p className="font-pixel-ui text-[11px] text-[#10201a] mt-2 leading-relaxed">{activeNpc.greeting}</p>
+              <p className="font-pixel-ui text-[10px] text-[#52635b] mt-2">Tip: {activeNpc.tips[0]}</p>
             </div>
             <button
               type="button"
               onClick={() => setActiveNpc(null)}
-              className="p-1 text-[#10201a] cursor-pointer"
+              className="p-1 bg-[#10201a] text-[#facc15] border border-[#10201a] cursor-pointer"
               aria-label="Close dialogue"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 pt-2.5 border-t-2 border-dashed border-[#10201a]/25 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => {
@@ -806,7 +809,7 @@ export function CampusExplorer() {
                 setActiveNpc(null);
                 setSelectedBuildingId(target);
               }}
-              className="font-pixel-ui text-[10px] px-3 py-1.5 bg-[#1b4d3a] text-[#facc15] border border-[#10201a] cursor-pointer"
+              className="font-pixel-ui text-[10px] px-3 py-1.5 bg-[#1b4d3a] text-[#facc15] border-2 border-[#10201a] shadow-[2px_2px_0_#10201a] cursor-pointer"
             >
               Inspect Nearby Station
             </button>
@@ -816,10 +819,11 @@ export function CampusExplorer() {
                 setActiveNpc(null);
                 showToast(`Thanks for chatting with ${activeNpc.name}!`);
               }}
-              className="font-pixel-ui text-[10px] px-3 py-1.5 bg-white text-[#10201a] border border-[#10201a] cursor-pointer"
+              className="font-pixel-ui text-[10px] px-3 py-1.5 bg-white text-[#10201a] border-2 border-[#10201a] shadow-[2px_2px_0_#10201a] cursor-pointer"
             >
               Got it
             </button>
+          </div>
           </div>
         </div>
       )}
@@ -827,12 +831,12 @@ export function CampusExplorer() {
       {/* Fast-Travel Campus Atlas Overlay */}
       {atlasOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#10201a]/82 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-40 flex items-center justify-center pixel-modal-backdrop p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Campus Fast-Travel Atlas"
         >
-          <div className="w-full max-w-5xl bg-[#10201a] border-4 border-[#facc15] pixel-box p-4 space-y-3">
+          <div className="w-full max-w-5xl bg-[#10201a] pixel-popup p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-white">
               <div className="flex items-center gap-2">
                 <Compass className="w-5 h-5 text-[#facc15]" />

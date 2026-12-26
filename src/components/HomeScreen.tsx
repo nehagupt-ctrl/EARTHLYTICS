@@ -1305,74 +1305,76 @@ export function HomeScreen() {
 
       {/* GUIDE DIALOGUE POPUP */}
       {activeGuide && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-md bg-[#162922] text-[#f7f4e8] border-2 border-[#e6ad3a] rounded-2xl p-4 shadow-2xl">
+        <div className="fixed bottom-24 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
+          <div className="pointer-events-auto w-full max-w-md bg-[#162922] text-[#f7f4e8] p-4 pixel-popup">
           <div className="flex items-start gap-3">
-            <div className="p-2 bg-[#234135] rounded-xl border border-[#f5e3a3]/30 shrink-0">
+            <div className="p-2 bg-[#234135] border-2 border-[#e6ad3a] shrink-0">
               <GuidePixelSprite guideId={activeGuide.id} size={32} />
             </div>
             <div className="flex-1 min-w-0">
-              <div className="font-pixel-ui text-xs text-[#f7e08a]">
+              <div className="font-pixel-title text-[10px] text-[#f7e08a] leading-relaxed">
                 {activeGuide.name.toUpperCase()} · {activeGuide.title}
               </div>
-              <p className="text-xs text-[#e4eae5] mt-1.5 leading-relaxed">{activeGuide.greeting}</p>
-              <p className="text-[11px] text-[#9db0a5] mt-1.5 italic">{activeGuide.tips[0]}</p>
+              <p className="font-pixel-ui text-[10px] text-[#e4eae5] mt-2 leading-relaxed">{activeGuide.greeting}</p>
+              <p className="font-pixel-ui text-[9px] text-[#9db0a5] mt-2">{activeGuide.tips[0]}</p>
             </div>
             <button
               type="button"
               onClick={() => setActiveGuide(null)}
-              className="p-1 text-white/75 hover:text-white cursor-pointer"
+              className="p-1 bg-[#10201a] border border-[#e6ad3a] text-[#f7e08a] hover:bg-[#e6ad3a] hover:text-[#10201a] cursor-pointer"
               aria-label="Close guide card"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="mt-3 flex justify-end gap-2">
+          <div className="mt-3 pt-2.5 border-t-2 border-dashed border-[#e6ad3a]/40 flex justify-end gap-2">
             <button
               type="button"
               onClick={() => {
                 setActiveGuide(null);
                 setActivePage('explore');
               }}
-              className="font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#e6ad3a] text-[#10201a] font-bold cursor-pointer"
+              className="font-pixel-ui text-[10px] px-3 py-1.5 bg-[#e6ad3a] text-[#10201a] border-2 border-[#0b1612] font-bold shadow-[2px_2px_0_#0b1612] cursor-pointer hover:brightness-110"
             >
               Meet in Explore Campus
             </button>
+          </div>
           </div>
         </div>
       )}
 
       {/* INFO-ONLY Building Overview Card (no raw audit data or edit controls on Home!) */}
       {infoBuilding && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#10201a]/70 p-4 backdrop-blur-xs" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md bg-[#162922] text-white border-2 border-[#e6ad3a] rounded-2xl overflow-hidden shadow-2xl">
-            <div className="relative h-44 bg-[#10201a]">
-              <BuildingPortrait building={infoBuilding} className="w-full h-full" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md bg-[#162922] text-white overflow-hidden pixel-popup">
+            <div className="relative h-44 bg-[#10201a] border-b-4 border-[#e6ad3a]">
+              <BuildingPortrait building={infoBuilding} className="w-full h-full pixelated" />
               <button
                 type="button"
                 onClick={() => {
                   setInfoBuilding(null);
                   setTourIndex(null);
                 }}
-                className="absolute top-3 right-3 p-1.5 rounded-lg bg-[#10201a]/85 text-white hover:bg-[#10201a] cursor-pointer"
+                className="absolute top-3 right-3 p-1.5 bg-[#10201a] border-2 border-[#e6ad3a] text-[#f7e08a] hover:bg-[#e6ad3a] hover:text-[#10201a] cursor-pointer"
                 aria-label="Close building overview"
               >
                 <X className="w-4 h-4" />
               </button>
-              <div className="absolute bottom-2 left-3 font-pixel-ui text-[10px] px-2 py-1 rounded bg-[#162922]/92 text-[#f7e08a] border border-[#e6ad3a]">
+              <div className="absolute bottom-2 left-3 font-pixel-ui text-[10px] px-2.5 py-1 bg-[#162922] text-[#f7e08a] border-2 border-[#e6ad3a]">
                 {infoBuilding.code} · Campus Overview
               </div>
             </div>
             <div className="p-5">
               <div className="flex items-start gap-3">
-                <EcoMascotSVG size={40} className="shrink-0 mt-0.5" />
+                <EcoMascotSVG size={40} className="shrink-0 mt-0.5 pixelated" />
                 <div>
-                  <h2 className="text-base font-bold text-[#f7f4e8]">{infoBuilding.name}</h2>
-                  <p className="text-xs text-[#cbd5ce] mt-1 leading-relaxed">{infoBuilding.description}</p>
+                  <h2 className="font-pixel-title text-[11px] text-[#f7e08a] leading-relaxed">{infoBuilding.name}</h2>
+                  <p className="font-pixel-ui text-[10px] text-[#cbd5ce] mt-1.5 leading-relaxed">{infoBuilding.description}</p>
                 </div>
               </div>
-              <div className="mt-4 pt-3 border-t border-white/15">
-                <div className="text-xs font-semibold text-[#f7e08a] mb-1.5">Key Spaces</div>
-                <div className="text-xs text-[#cbd5ce] leading-relaxed">
+              <div className="mt-4 pt-3 border-t-2 border-dashed border-[#e6ad3a]/35">
+                <div className="font-pixel-ui text-[10px] text-[#f7e08a] mb-1.5">Key Spaces</div>
+                <div className="font-pixel-ui text-[9px] text-[#cbd5ce] leading-relaxed">
                   {infoBuilding.interiorRooms.slice(0, 4).join(' · ')}
                 </div>
               </div>
@@ -1382,20 +1384,20 @@ export function HomeScreen() {
                     <button
                       type="button"
                       onClick={() => setTourIndex((tourIndex - 1 + TOUR_STOPS.length) % TOUR_STOPS.length)}
-                      className="font-pixel-ui text-[10px] px-3 py-2 rounded-lg bg-white/10 text-white cursor-pointer"
+                      className="font-pixel-ui text-[10px] px-3 py-2 bg-[#234135] text-white border-2 border-[#0b1612] shadow-[2px_2px_0_#0b1612] cursor-pointer"
                     >
                       Prev
                     </button>
                     <button
                       type="button"
                       onClick={() => setTourIndex((tourIndex + 1) % TOUR_STOPS.length)}
-                      className="font-pixel-ui text-[10px] px-3 py-2 rounded-lg bg-[#e6ad3a] text-[#10201a] font-bold cursor-pointer"
+                      className="font-pixel-ui text-[10px] px-3 py-2 bg-[#e6ad3a] text-[#10201a] border-2 border-[#0b1612] font-bold shadow-[2px_2px_0_#0b1612] cursor-pointer"
                     >
                       Next Stop
                     </button>
                   </div>
                 ) : (
-                  <span className="text-[11px] text-[#9db0a5]">Open Explore Campus for full data</span>
+                  <span className="font-pixel-ui text-[9px] text-[#9db0a5]">Open Explore for full data</span>
                 )}
                 <button
                   type="button"
@@ -1404,7 +1406,7 @@ export function HomeScreen() {
                     setTourIndex(null);
                     setActivePage('explore');
                   }}
-                  className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#2a6249] text-[#f7e08a] border border-[#86efac]/40 cursor-pointer"
+                  className="font-pixel-ui text-[10px] px-3.5 py-2 bg-[#2a6249] text-[#f7e08a] border-2 border-[#86efac] shadow-[2px_2px_0_#0b1612] cursor-pointer hover:brightness-110"
                 >
                   Enter Campus
                 </button>
@@ -1416,19 +1418,23 @@ export function HomeScreen() {
 
       {/* Wooden Eco Notice Board Popup */}
       {noticeOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#10201a]/70 p-4 backdrop-blur-xs" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md bg-[#162922] text-[#f7f4e8] border-2 border-[#e6ad3a] rounded-2xl p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/15 pb-2.5 mb-3">
-              <h2 className="font-pixel-ui text-xs text-[#f7e08a]">ABBS Eco Notice Board</h2>
-              <button type="button" onClick={() => setNoticeOpen(false)} className="cursor-pointer">
-                <X className="w-4 h-4 text-white/80" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md bg-[#162922] text-[#f7f4e8] p-5 pixel-popup">
+            <div className="flex items-center justify-between border-b-2 border-dashed border-[#e6ad3a]/45 pb-2.5 mb-3">
+              <h2 className="font-pixel-title text-[10px] text-[#f7e08a]">ABBS ECO NOTICE BOARD</h2>
+              <button
+                type="button"
+                onClick={() => setNoticeOpen(false)}
+                className="p-1 bg-[#10201a] border border-[#e6ad3a] text-[#f7e08a] hover:bg-[#e6ad3a] hover:text-[#10201a] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <ul className="space-y-2.5 text-xs text-[#dbe3dc] leading-relaxed">
-              <li>• Collect all 5 glowing square Eco Orbs ({ecoProgress.orbsFound.length}/5 found) hidden around the diorama.</li>
-              <li>• Click any guide sprite — Eco, Wattson, Aqua, or Recy — to read sustainability tips.</li>
-              <li>• Toggle Monsoon → Sunny in the toolbar to trigger a post-monsoon rainbow arc.</li>
-              <li>• Click the bottom-left resource pills anytime to inspect live audit dashboards.</li>
+            <ul className="space-y-2.5 font-pixel-ui text-[10px] text-[#dbe3dc] leading-relaxed">
+              <li>■ Collect all 5 glowing square Eco Orbs ({ecoProgress.orbsFound.length}/5 found) hidden around the diorama.</li>
+              <li>■ Click any guide sprite — Eco, Wattson, Aqua, or Recy — to read sustainability tips.</li>
+              <li>■ Toggle Monsoon → Sunny in the toolbar to trigger a post-monsoon rainbow arc.</li>
+              <li>■ Click the bottom-left resource pills anytime to inspect live audit dashboards.</li>
             </ul>
           </div>
         </div>
@@ -1436,15 +1442,19 @@ export function HomeScreen() {
 
       {/* Legend & Compass Popup */}
       {legendOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#10201a]/70 p-4 backdrop-blur-xs" role="dialog" aria-modal="true">
-          <div className="w-full max-w-sm bg-[#162922] text-[#f7f4e8] border-2 border-[#e6ad3a] rounded-2xl p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/15 pb-2.5 mb-3">
-              <h2 className="font-pixel-ui text-xs text-[#f7e08a]">Campus Legend &amp; Compass</h2>
-              <button type="button" onClick={() => setLegendOpen(false)} className="cursor-pointer">
-                <X className="w-4 h-4 text-white/80" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm bg-[#162922] text-[#f7f4e8] p-5 pixel-popup">
+            <div className="flex items-center justify-between border-b-2 border-dashed border-[#e6ad3a]/45 pb-2.5 mb-3">
+              <h2 className="font-pixel-title text-[10px] text-[#f7e08a]">CAMPUS LEGEND</h2>
+              <button
+                type="button"
+                onClick={() => setLegendOpen(false)}
+                className="p-1 bg-[#10201a] border border-[#e6ad3a] text-[#f7e08a] hover:bg-[#e6ad3a] hover:text-[#10201a] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="space-y-2 text-xs text-[#dbe3dc]">
+            <div className="space-y-2.5 font-pixel-ui text-[10px] text-[#dbe3dc] leading-relaxed">
               <div><strong className="text-[#f7e08a]">Building Plaques:</strong> Info-only ABBS building previews</div>
               <div><strong className="text-[#f7e08a]">Sky Tip Pills:</strong> Quick conservation actions (opens Eco Hub)</div>
               <div><strong className="text-[#f7e08a]">Guide Sprites:</strong> Eco, Wattson, Aqua &amp; Recy dialogues</div>

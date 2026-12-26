@@ -52,24 +52,24 @@ export function AccessPortalModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#10201a]/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Access Portal"
     >
-      <div className="w-full max-w-xl bg-white border border-[#d9e2dc] rounded-xl overflow-hidden shadow-lg">
-        <div className="flex items-center justify-between px-6 py-4 bg-[#10201a] text-white">
+      <div className="w-full max-w-xl bg-white pixel-popup-light overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 bg-[#10201a] text-white border-b-4 border-[#facc15]">
           <div>
-            <h2 className="text-base font-bold">Earthlytics Access Portal</h2>
-            <p className="text-xs text-[#d9e2dc]">Acharya Bangalore B-School (ABBS), Bengaluru</p>
+            <h2 className="font-pixel-title text-xs text-[#facc15] leading-relaxed">EARTHLYTICS ACCESS PORTAL</h2>
+            <p className="font-pixel-ui text-[10px] text-[#d9e2dc] mt-1">Acharya Bangalore B-School (ABBS), Bengaluru</p>
           </div>
           <button
             type="button"
             onClick={() => setAccessModalOpen(false)}
-            className="p-1.5 text-white/80 hover:text-white rounded cursor-pointer"
+            className="p-1.5 bg-[#162922] border-2 border-[#facc15] text-[#facc15] hover:bg-[#facc15] hover:text-[#10201a] cursor-pointer"
             aria-label="Close Access Portal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 

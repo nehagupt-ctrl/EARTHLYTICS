@@ -93,26 +93,26 @@ export function BuildingTerminal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#10201a]/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`${building.name} Terminal`}
     >
-      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-[#f6f8f5] border border-[#10201a] rounded-xl overflow-hidden shadow-2xl">
+      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-[#f6f8f5] pixel-popup-light overflow-hidden">
         {/* Top banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-[#10201a] text-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-[#10201a] text-white border-b-4 border-[#facc15]">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="font-pixel-ui text-[11px] px-2 py-0.5 bg-[#facc15] text-[#10201a] shrink-0">
+            <span className="font-pixel-ui text-[11px] px-2 py-0.5 bg-[#facc15] text-[#10201a] border-2 border-[#0b1612] shrink-0">
               {building.code}
             </span>
-            <h2 className="text-base font-bold truncate">{building.name}</h2>
+            <h2 className="font-pixel-title text-[11px] text-[#f7f4e8] truncate">{building.name}</h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <a
               href={CAMPUS_ASSETS.turiya360Url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-[#1e3a8a] text-white rounded hover:brightness-110 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] font-semibold px-3 py-1.5 bg-[#1e3a8a] text-white border-2 border-[#facc15] hover:brightness-110 whitespace-nowrap"
             >
               360° Tour <ExternalLink className="w-3.5 h-3.5" />
             </a>
@@ -122,10 +122,10 @@ export function BuildingTerminal() {
                 setSelectedBuildingId(null);
                 setTab('overview');
               }}
-              className="p-1.5 text-white/80 hover:text-white rounded cursor-pointer"
+              className="p-1.5 bg-[#162922] border-2 border-[#facc15] text-[#facc15] hover:bg-[#facc15] hover:text-[#10201a] cursor-pointer"
               aria-label="Close Building Terminal"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>

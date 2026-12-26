@@ -202,14 +202,14 @@ export function EcoHubModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#10201a]/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center pixel-modal-backdrop p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Eco Hub"
     >
-      <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-[#f6f8f5] border-4 border-[#10201a] pixel-box rounded-sm overflow-hidden">
+      <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-[#f6f8f5] pixel-popup-light overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[#10201a] text-white border-b-2 border-[#facc15]">
+        <div className="flex items-center justify-between px-5 py-3.5 bg-[#10201a] text-white border-b-4 border-[#facc15]">
           <div className="flex items-center gap-3 min-w-0">
             <Award className="w-5 h-5 text-[#facc15] shrink-0" />
             <h2 className="font-pixel-title text-xs sm:text-sm text-[#facc15] truncate">
@@ -222,10 +222,10 @@ export function EcoHubModal() {
           <button
             type="button"
             onClick={closeEcoHub}
-            className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded cursor-pointer"
+            className="p-1.5 bg-[#162922] border-2 border-[#facc15] text-[#facc15] hover:bg-[#facc15] hover:text-[#10201a] cursor-pointer"
             aria-label="Close Eco Hub"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
