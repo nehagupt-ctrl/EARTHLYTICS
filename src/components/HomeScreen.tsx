@@ -2,15 +2,18 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  Box,
   Building2,
   CloudRain,
   Compass,
   Droplets,
   Gamepad2,
+  Globe2,
   Leaf,
   Moon,
   Recycle,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Sunset,
@@ -697,6 +700,14 @@ export function HomeScreen() {
             </button>
             <button
               type="button"
+              onClick={() => setActivePage('any_campus')}
+              className="inline-flex items-center gap-1 hover:text-[#7dd3fc] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Globe2 className="w-3.5 h-3.5 text-[#7dd3fc]" />
+              Any Campus
+            </button>
+            <button
+              type="button"
               onClick={() => setAccessModalOpen(true)}
               className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
@@ -792,6 +803,24 @@ export function HomeScreen() {
         >
           <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
           ECO HUB
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigateToModule('impact_studio')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[#86efac]" />
+          STUDIO
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigateToModule('campus_3d')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Box className="w-3.5 h-3.5 text-[#7dd3fc]" />
+          3D
         </button>
 
         <button

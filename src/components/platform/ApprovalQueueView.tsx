@@ -1,0 +1,318 @@
+import { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Lock,
+  QrCode,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import { useEarthlytics } from '../../context/EarthlyticsContext';
+import { ROLE_CONFIG } from '../../lib/rolePermissions';
+
+type QueueTab = 'readings' | 'changes';
+type StatusFilter = 'pending' | 'approved' | 'rejected' | 'all';
+
+export function ApprovalQueueView() {
+  const {
+    roleMode,
+    isAdminVerified,
+    fieldReadings,
+    reviewFieldReading,
+    changeRecords,
+    reviewChangeRecord,
+    setAccessModalOpen,
+    setActiveModule,
+  } = useEarthlytics();
+
+  const canApprove = ROLE_CONFIG[roleMode].canApproveSubmissions;
+  const [tab, setTab] = useState<QueueTab>('readings');
+  const [filter, setFilter] = useState<StatusFilter>(canApprove ? 'pending' : 'all');
+  const [notesById, setNotesById] = useState<Record<string, string>>({});
+
+  const pendingReadingsCount = useMemo(
+    () => fieldReadings.filter((r) => r.approvalStatus === 'pending').length,
+    [fieldReadings]
+  );
+  const pendingChangesCount = useMemo(
+    () => changeRecords.filter((c) => (c.approvalStatus ?? 'approved') === 'pending').length,
+    [changeRecords]
+  );
+
+  const visibleReadings = useMemo(
+    () =>
+      fieldReadings.filter((r) => {
+        if (filter === 'all') return true;
+        return r.approvalStatus === filter;
+      }),
+    [fieldReadings, filter]
+  );
+
+  const visibleChanges = useMemo(
+    () =>
+      changeRecords.filter((c) => {
+        const st = c.approvalStatus ?? 'approved';
+        if (filter === 'all') return true;
+        return st === filter;
+      }),
+    [changeRecords, filter]
+  );
+
+  const statusTone = (status: 'pending' | 'approved' | 'rejected') => {
+    if (status === 'approved') return 'text-[#15803d]';
+    if (status === 'rejected') return 'text-[#a63d32]';
+    return 'text-[#b45309]';
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs text-[#52635b]">
+            {canApprove
+              ? `Admin Review Center · ${isAdminVerified ? 'Cloud Sync Active' : 'Local Session Review'}`
+              : 'Submission Tracker · Read-Only View'}
+          </p>
+          <h1 className="text-2xl font-bold text-[#10201a] mt-0.5">
+            {canApprove ? 'Approvals & Verification Queue' : 'My Submitted Readings & Status'}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {roleMode === 'explore' && (
+            <button
+              type="button"
+              onClick={() => setActiveModule('qr_log')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#1b4d3a] text-[#facc15] hover:bg-[#143b2c] cursor-pointer"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              Submit New Reading
+            </button>
+          )}
+          {!canApprove && (
+            <button
+              type="button"
+              onClick={() => setAccessModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-white border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#1b4d3a]" />
+              Switch to Admin
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Summary Strip */}
+      <div className="grid sm:grid-cols-3 gap-4">
+        <div className="bg-white border border-[#d9e2dc] rounded-xl p-5">
+          <div className="text-xs text-[#52635b]">Pending Field Readings</div>
+          <div className="font-mono-tabular text-2xl font-bold text-[#b45309] mt-1">{pendingReadingsCount}</div>
+          <div className="text-[11px] text-[#52635b] mt-0.5">From QR logs &amp; bill scans</div>
+        </div>
+        <div className="bg-white border border-[#d9e2dc] rounded-xl p-5">
+          <div className="text-xs text-[#52635b]">Pending Change Proposals</div>
+          <div className="font-mono-tabular text-2xl font-bold text-[#b45309] mt-1">{pendingChangesCount}</div>
+          <div className="text-[11px] text-[#52635b] mt-0.5">Before/after student records</div>
+        </div>
+        <div className="bg-white border border-[#d9e2dc] rounded-xl p-5">
+          <div className="text-xs text-[#52635b]">Your Access Level</div>
+          <div className="text-lg font-bold text-[#10201a] mt-1">{ROLE_CONFIG[roleMode].shortLabel}</div>
+          <div className="text-[11px] text-[#52635b] mt-0.5">
+            {canApprove ? 'Can approve, reject & publish' : 'Cannot approve or modify records'}
+          </div>
+        </div>
+      </div>
+
+      {!canApprove && (
+        <div className="rounded-xl border border-[#e6ad3a]/45 bg-[#fefce8] px-4 py-3 text-xs text-[#524317] flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2">
+            <Lock className="w-4 h-4 shrink-0" />
+            You are viewing in <strong>{ROLE_CONFIG[roleMode].shortLabel}</strong> mode. Only Admins can approve or reject pending items.
+          </span>
+        </div>
+      )}
+
+      {/* Tabs & Status Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-[#d9e2dc] rounded-xl p-3">
+        <div className="inline-flex p-0.5 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc]">
+          <button
+            type="button"
+            onClick={() => setTab('readings')}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+              tab === 'readings' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
+            }`}
+          >
+            Field Meter Readings ({fieldReadings.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('changes')}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+              tab === 'changes' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
+            }`}
+          >
+            Change Proposals ({changeRecords.length})
+          </button>
+        </div>
+
+        <div className="inline-flex p-0.5 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc]">
+          {(['pending', 'approved', 'rejected', 'all'] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setFilter(st)}
+              className={`px-2.5 py-1 text-xs font-semibold capitalize rounded-md cursor-pointer ${
+                filter === st ? 'bg-[#1b4d3a] text-[#facc15]' : 'text-[#52635b] hover:text-[#10201a]'
+              }`}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Field Readings List */}
+      {tab === 'readings' && (
+        <div className="bg-white border border-[#d9e2dc] rounded-xl overflow-hidden">
+          {visibleReadings.length === 0 ? (
+            <div className="p-10 text-center space-y-2">
+              <ClipboardCheck className="w-7 h-7 mx-auto text-[#9db0a5]" />
+              <div className="text-sm font-semibold text-[#10201a]">No {filter === 'all' ? '' : filter} field readings</div>
+              <p className="text-xs text-[#52635b]">
+                Student QR logs and utility bill submissions will appear here for faculty review.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#edf2ee]">
+              {visibleReadings.map((r) => (
+                <div key={r.id} className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-bold text-[#10201a]">{r.buildingCode}</span>
+                      <span className="text-[#9db0a5]">·</span>
+                      <span className="capitalize text-[#52635b]">{r.resource}</span>
+                      <span className="text-[#9db0a5]">·</span>
+                      <span className="font-mono-tabular font-bold text-[#10201a]">
+                        {r.value.toLocaleString()} {r.unit}
+                      </span>
+                      <span className="text-[#9db0a5]">·</span>
+                      <span className={`font-semibold capitalize ${statusTone(r.approvalStatus)}`}>
+                        {r.approvalStatus}
+                      </span>
+                    </div>
+                    <div className="text-xs text-[#52635b]">
+                      Period {r.month} · Submitted by <span className="text-[#10201a] font-medium">{r.submittedByName}</span> via{' '}
+                      {r.source.replace('_', ' ')}
+                      {r.hasPhotoProof ? ' · Photo attached' : ''}
+                    </div>
+                    {r.notes && <p className="text-xs text-[#3b5146]">{r.notes}</p>}
+                  </div>
+
+                  {canApprove && r.approvalStatus === 'pending' && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void reviewFieldReading(r.id, 'approved')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#1b4d3a] text-[#facc15] hover:bg-[#143b2c] cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Approve &amp; Publish
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void reviewFieldReading(r.id, 'rejected')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#d9e2dc] text-[#a63d32] hover:bg-[#fee2e2]/40 cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        Reject
+                      </button>
+                    </div>
+                  )}
+
+                  {!canApprove && r.approvalStatus === 'pending' && (
+                    <span className="inline-flex items-center gap-1 text-xs text-[#b45309] font-medium">
+                      <Clock className="w-3.5 h-3.5" /> Awaiting admin review
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Before/After Change Proposals */}
+      {tab === 'changes' && (
+        <div className="bg-white border border-[#d9e2dc] rounded-xl overflow-hidden">
+          {visibleChanges.length === 0 ? (
+            <div className="p-10 text-center space-y-2">
+              <ClipboardCheck className="w-7 h-7 mx-auto text-[#9db0a5]" />
+              <div className="text-sm font-semibold text-[#10201a]">No {filter === 'all' ? '' : filter} change proposals</div>
+              <p className="text-xs text-[#52635b]">
+                Before-and-after records logged in Audit Workflow or Impact Studio show up here.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#edf2ee]">
+              {visibleChanges.map((c) => {
+                const status = c.approvalStatus ?? 'approved';
+                return (
+                  <div key={c.id} className="p-4 sm:p-5 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-bold text-[#10201a] text-sm">{c.title}</span>
+                          <span className={`font-semibold capitalize ${statusTone(status)}`}>{status}</span>
+                        </div>
+                        <div className="text-xs text-[#52635b] font-mono-tabular">
+                          {c.buildingId.toUpperCase()} · {c.resource} · {c.beforeValue.toLocaleString()} → {c.afterValue.toLocaleString()} {c.unit}
+                          {' · '}Submitted by {c.submittedByName || c.ownerName}
+                        </div>
+                        <p className="text-xs text-[#3b5146]">{c.actionSummary}</p>
+                        {c.reviewedNote && (
+                          <p className="text-[11px] text-[#52635b]">
+                            Review note ({c.reviewedBy || 'Admin'}): {c.reviewedNote}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {canApprove && status === 'pending' && (
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#edf2ee]">
+                        <input
+                          type="text"
+                          placeholder="Optional review note (e.g., Verified against BESCOM bill)"
+                          value={notesById[c.id] || ''}
+                          onChange={(e) => setNotesById((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                          className="flex-1 min-w-[220px] px-3 py-1.5 text-xs bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void reviewChangeRecord(c.id, 'approved', notesById[c.id] || '')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#1b4d3a] text-[#facc15] hover:bg-[#143b2c] cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void reviewChangeRecord(c.id, 'rejected', notesById[c.id] || '')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#d9e2dc] text-[#a63d32] hover:bg-[#fee2e2]/40 cursor-pointer"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

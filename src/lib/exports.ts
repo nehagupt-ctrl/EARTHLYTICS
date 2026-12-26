@@ -19,6 +19,7 @@ import type {
   CampusBuilding,
   CampusSettings,
   ConservationTask,
+  CustomCampus,
   Intervention,
   ResourceType,
 } from '../types/earthlytics';
@@ -664,4 +665,126 @@ export function exportNaacGreenAuditPdf(params: {
   doc.text('Signature, Seal & Date', margin + colW + 18, y);
 
   doc.save(`earthlytics-naac-criterion-7-green-audit-${summary.latestMonth}.pdf`);
+}
+
+export interface CustomCampusMetricsSummary {
+  totalElec: number;
+  totalWater: number;
+  totalWaste: number;
+  totalSqm: number;
+  recycledWaste: number;
+  diversionPct: number;
+  monthlyCostInr: number;
+  annualCostInr: number;
+  monthlyCo2Kg: number;
+  annualCo2Tonnes: number;
+  kwhPerStudent: number;
+  klPerStudent: number;
+  kgWastePerStudent: number;
+  kwhPerSqm: number;
+  overallScore: number;
+  energyScore: number;
+  waterScore: number;
+  wasteScore: number;
+  grade: string;
+  recommendations: string[];
+}
+
+export function exportCustomCampusPdf(campus: CustomCampus, metrics: CustomCampusMetricsSummary) {
+  const doc = new jsPDF();
+  const margin = 14;
+  doc.setFillColor(13, 38, 48);
+  doc.rect(0, 0, 210, 34, 'F');
+  doc.setTextColor(250, 204, 21);
+  doc.setFontSize(9);
+  doc.text('EARTHLYTICS ANY CAMPUS · SUSTAINABILITY AUDIT REPORT', margin, 12);
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(16);
+  doc.text(campus.name, margin, 22);
+  doc.setFontSize(9.5);
+  doc.text(`${campus.campusType} · ${campus.location} · AY ${campus.academicYear}`, margin, 29);
+
+  let y = 44;
+  doc.setTextColor(13, 38, 48);
+  doc.setFontSize(11);
+  doc.text(`Overall Score: ${metrics.overallScore}/100 (Grade ${metrics.grade})`, margin, y);
+  y += 7;
+  doc.setFontSize(9);
+  doc.text(`Students: ${campus.totalStudents.toLocaleString()} · Floor Area: ${metrics.totalSqm.toLocaleString()} sqm`, margin, y);
+  y += 5.5;
+  doc.text(`Electricity: ${metrics.totalElec.toLocaleString()} kWh/mo (${metrics.kwhPerStudent} kWh/student)`, margin, y);
+  y += 5.5;
+  doc.text(`Water: ${metrics.totalWater.toLocaleString()} kL/mo (${metrics.klPerStudent} kL/student)`, margin, y);
+  y += 5.5;
+  doc.text(`Waste: ${metrics.totalWaste.toLocaleString()} kg/mo (${metrics.diversionPct}% diverted)`, margin, y);
+  y += 5.5;
+  doc.text(`Estimated Annual Carbon: ${metrics.annualCo2Tonnes} tCO2e/yr · Est. Cost: INR ${metrics.annualCostInr.toLocaleString()}/yr`, margin, y);
+
+  y += 10;
+  doc.setFontSize(11);
+  doc.text('Campus Zones & Resource Usage', margin, y);
+  y += 6;
+  doc.setFontSize(8.2);
+  campus.areas.forEach((a) => {
+    if (y > 268) {
+      doc.addPage();
+      y = 20;
+    }
+    doc.text(
+      `${a.name} (${a.category}) — ${a.electricityKwh.toLocaleString()} kWh | ${a.waterKl.toLocaleString()} kL | ${a.wasteKg.toLocaleString()} kg | ${a.recycledPct}% recycled`,
+      margin,
+      y
+    );
+    y += 5;
+  });
+
+  if (metrics.recommendations.length > 0) {
+    y += 6;
+    doc.setFontSize(11);
+    doc.text('Priority Recommendations', margin, y);
+    y += 6;
+    doc.setFontSize(8.5);
+    metrics.recommendations.forEach((r) => {
+      const wrapped = doc.splitTextToSize(`• ${r}`, 180);
+      doc.text(wrapped, margin, y);
+      y += wrapped.length * 4.5 + 1.5;
+    });
+  }
+
+  const slug = campus.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom-campus';
+  doc.save(`earthlytics-${slug}-audit.pdf`);
+}
+
+export function exportCustomCampusExcel(campus: CustomCampus, metrics: CustomCampusMetricsSummary) {
+  const wb = XLSX.utils.book_new();
+  const summaryRows = [
+    { Metric: 'Campus Name', Value: campus.name },
+    { Metric: 'Location', Value: campus.location },
+    { Metric: 'Institution Type', Value: campus.campusType },
+    { Metric: 'Academic Year', Value: campus.academicYear },
+    { Metric: 'Total Students', Value: campus.totalStudents },
+    { Metric: 'Overall Score', Value: `${metrics.overallScore}/100 (${metrics.grade})` },
+    { Metric: 'Monthly Electricity (kWh)', Value: metrics.totalElec },
+    { Metric: 'Monthly Water (kL)', Value: metrics.totalWater },
+    { Metric: 'Monthly Waste (kg)', Value: metrics.totalWaste },
+    { Metric: 'Waste Diversion (%)', Value: metrics.diversionPct },
+    { Metric: 'Annual CO2 (tCO2e)', Value: metrics.annualCo2Tonnes },
+    { Metric: 'Estimated Annual Cost (INR)', Value: metrics.annualCostInr },
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Summary');
+
+  const areaRows = campus.areas.map((a) => ({
+    Name: a.name,
+    Category: a.category,
+    FloorAreaSqm: a.areaSqm,
+    Occupants: a.occupants,
+    Electricity_kWh_mo: a.electricityKwh,
+    Water_kL_mo: a.waterKl,
+    Waste_kg_mo: a.wasteKg,
+    RecycledPct: a.recycledPct,
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(areaRows), 'CampusAreas');
+
+  const slug = campus.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom-campus';
+  XLSX.writeFile(wb, `earthlytics-${slug}-audit.xlsx`);
 }

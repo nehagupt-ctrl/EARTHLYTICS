@@ -1,0 +1,176 @@
+import type { PlatformModule, RoleMode } from '../types/earthlytics';
+
+export interface RoleCapabilities {
+  id: RoleMode;
+  shortLabel: string;
+  title: string;
+  tagline: string;
+  summary: string;
+  canApproveSubmissions: boolean;
+  canEditAuditLogs: boolean;
+  canBulkImport: boolean;
+  canScanBills: boolean;
+  canSubmitFieldReadings: boolean;
+  canManageUsers: boolean;
+  canEditSettings: boolean;
+  canResolveAnomalies: boolean;
+  canExportReports: boolean;
+  accentBg: string;
+  accentText: string;
+  allowedModules: PlatformModule[];
+}
+
+export const ALL_PLATFORM_MODULES: PlatformModule[] = [
+  'overview',
+  'approvals',
+  'impact_studio',
+  'campus_3d',
+  'buildings',
+  'audit_workflow',
+  'bill_scanner',
+  'qr_log',
+  'electricity',
+  'water',
+  'waste',
+  'data_manager',
+  'occupancy',
+  'analytics',
+  'normalization',
+  'solar_rainwater',
+  'net_zero',
+  'ecomind',
+  'anomalies',
+  'tasks',
+  'interventions',
+  'gamification',
+  'achievements',
+  'reports',
+  'history',
+  'users',
+  'departments',
+  'guidebook',
+  'notifications',
+  'settings',
+];
+
+export const VIEWER_MODULES: PlatformModule[] = [
+  'overview',
+  'impact_studio',
+  'campus_3d',
+  'buildings',
+  'audit_workflow',
+  'analytics',
+  'normalization',
+  'solar_rainwater',
+  'net_zero',
+  'anomalies',
+  'interventions',
+  'ecomind',
+  'reports',
+  'departments',
+  'guidebook',
+  'notifications',
+];
+
+export const STUDENT_MODULES: PlatformModule[] = [
+  'overview',
+  'campus_3d',
+  'impact_studio',
+  'qr_log',
+  'approvals',
+  'tasks',
+  'gamification',
+  'achievements',
+  'ecomind',
+  'solar_rainwater',
+  'guidebook',
+  'notifications',
+];
+
+export const ROLE_CONFIG: Record<RoleMode, RoleCapabilities> = {
+  manage: {
+    id: 'manage',
+    shortLabel: 'Admin',
+    title: 'Admin · Manage Mode',
+    tagline: 'Full Campus Control',
+    summary:
+      'Review & approve student submissions, scan utility bills, bulk-import CSV/Excel, manage users & tariffs, and publish official audit records.',
+    canApproveSubmissions: true,
+    canEditAuditLogs: true,
+    canBulkImport: true,
+    canScanBills: true,
+    canSubmitFieldReadings: true,
+    canManageUsers: true,
+    canEditSettings: true,
+    canResolveAnomalies: true,
+    canExportReports: true,
+    accentBg: 'bg-[#1b4d3a]',
+    accentText: 'text-[#facc15]',
+    allowedModules: ALL_PLATFORM_MODULES,
+  },
+  monitor: {
+    id: 'monitor',
+    shortLabel: 'Viewer',
+    title: 'Faculty / Viewer · Monitor Mode',
+    tagline: 'Read-Only Oversight',
+    summary:
+      'Inspect verified analytics, 3D Campus Twin, Impact Studio, anomalies, NAAC reports, and exports without risking accidental edits.',
+    canApproveSubmissions: false,
+    canEditAuditLogs: false,
+    canBulkImport: false,
+    canScanBills: false,
+    canSubmitFieldReadings: false,
+    canManageUsers: false,
+    canEditSettings: false,
+    canResolveAnomalies: false,
+    canExportReports: true,
+    accentBg: 'bg-[#145b68]',
+    accentText: 'text-[#e0f2fe]',
+    allowedModules: VIEWER_MODULES,
+  },
+  explore: {
+    id: 'explore',
+    shortLabel: 'Student',
+    title: 'Student · Contributor Mode',
+    tagline: 'Field Action & Rewards',
+    summary:
+      'Log QR meter readings for approval, track your submission status, complete conservation tasks, explore 3D campus, and earn Eco XP.',
+    canApproveSubmissions: false,
+    canEditAuditLogs: false,
+    canBulkImport: false,
+    canScanBills: false,
+    canSubmitFieldReadings: true,
+    canManageUsers: false,
+    canEditSettings: false,
+    canResolveAnomalies: false,
+    canExportReports: false,
+    accentBg: 'bg-[#e6ad3a]',
+    accentText: 'text-[#10201a]',
+    allowedModules: STUDENT_MODULES,
+  },
+};
+
+export function canAccessModule(roleMode: RoleMode, moduleId: PlatformModule): boolean {
+  if (moduleId === 'general_campus') return true;
+  return ROLE_CONFIG[roleMode].allowedModules.includes(moduleId);
+}
+
+export const PERMISSION_MATRIX_ROWS: Array<{
+  label: string;
+  key: keyof Pick<
+    RoleCapabilities,
+    | 'canExportReports'
+    | 'canSubmitFieldReadings'
+    | 'canApproveSubmissions'
+    | 'canBulkImport'
+    | 'canManageUsers'
+    | 'canEditSettings'
+  >;
+}> = [
+  { label: 'View analytics, 3D Twin & Impact Studio', key: 'canExportReports' }, // handled separately as always-yes visually
+  { label: 'Submit QR field meter readings', key: 'canSubmitFieldReadings' },
+  { label: 'Approve & publish pending submissions', key: 'canApproveSubmissions' },
+  { label: 'Bulk CSV/Excel & Bill Scanner import', key: 'canBulkImport' },
+  { label: 'Export PDF / Excel audit reports', key: 'canExportReports' },
+  { label: 'Manage users, roles & campus settings', key: 'canManageUsers' },
+];
