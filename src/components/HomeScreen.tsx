@@ -704,6 +704,13 @@ export function HomeScreen() {
             </button>
             <button
               type="button"
+              onClick={() => navigateToModule('general_campus')}
+              className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Any Campus
+            </button>
+            <button
+              type="button"
               onClick={() => setAccessModalOpen(true)}
               className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >

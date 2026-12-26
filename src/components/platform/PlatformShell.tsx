@@ -22,6 +22,7 @@ import {
   FileSpreadsheet,
   FileText,
   Gauge,
+  Globe2,
   History,
   Home,
   LayoutDashboard,
@@ -41,6 +42,7 @@ import { exportAuditExcel, exportAuditPdf } from '../../lib/exports';
 import { ResourceAuditView } from './ResourceAuditView';
 import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
+import { GeneralCampusView } from './GeneralCampusView';
 import type { PlatformModule } from '../../types/earthlytics';
 
 const NAV_GROUPS: Array<{
@@ -52,6 +54,7 @@ const NAV_GROUPS: Array<{
     items: [
       { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
       { id: 'buildings', label: 'Building Management', icon: Building2 },
+      { id: 'general_campus', label: 'General College Audit', icon: Globe2 },
     ],
   },
   {
@@ -403,12 +406,15 @@ export function PlatformShell() {
 
           {activeModule === 'ecomind' && <EcoMindPanel />}
 
+          {activeModule === 'general_campus' && <GeneralCampusView />}
+
           {activeModule !== 'overview' &&
             activeModule !== 'electricity' &&
             activeModule !== 'water' &&
             activeModule !== 'waste' &&
             activeModule !== 'data_manager' &&
-            activeModule !== 'ecomind' && <OperationsViews module={activeModule} />}
+            activeModule !== 'ecomind' &&
+            activeModule !== 'general_campus' && <OperationsViews module={activeModule} />}
         </main>
       </div>
     </div>

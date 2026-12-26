@@ -187,4 +187,41 @@ export type PlatformModule =
   | 'departments'
   | 'guidebook'
   | 'notifications'
-  | 'settings';
+  | 'settings'
+  | 'general_campus';
+
+export interface CustomCampusArea {
+  id: string;
+  name: string;
+  category:
+    | 'Academic Block'
+    | 'Library'
+    | 'Hostel'
+    | 'Cafeteria / Mess'
+    | 'Laboratories'
+    | 'Administrative'
+    | 'Auditorium'
+    | 'Sports / Outdoor'
+    | 'Other';
+  areaSqm: number;
+  occupants: number;
+  electricityKwh: number;
+  waterKl: number;
+  wasteKg: number;
+  recycledPct: number;
+}
+
+export interface CustomCampus {
+  id: string;
+  name: string;
+  location: string;
+  campusType: string;
+  academicYear: string;
+  totalStudents: number;
+  electricityTariffInr: number;
+  waterTariffInr: number;
+  gridEmissionFactorKgPerKwh: number;
+  wasteTargetPct: number;
+  updatedAt: string;
+  areas: CustomCampusArea[];
+}
