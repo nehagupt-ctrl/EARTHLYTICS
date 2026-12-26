@@ -115,6 +115,32 @@ export function HomeScreen() {
     window.addEventListener('mousedown', handleOutside);
     return () => window.removeEventListener('mousedown', handleOutside);
   }, [sceneMenuOpen]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSceneMenuOpen(false);
+        setLegendOpen(false);
+        setActiveGuide(null);
+        setInfoBuilding(null);
+        setTourIndex(null);
+        return;
+      }
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'e') {
+        e.preventDefault();
+        setActivePage('explore');
+      } else if (key === 'd') {
+        e.preventDefault();
+        navigateToModule('overview');
+      } else if (key === 'c') {
+        e.preventDefault();
+        navigateToModule('general_campus');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [setActivePage, navigateToModule]);
 
   const metrics = useMemo(() => {
     const latestMonth = [...new Set(logs.map((l) => l.month))].sort().pop() || '2026-12';
