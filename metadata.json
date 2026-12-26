@@ -1,0 +1,6 @@
+{
+  "name": "Earthlytics — ABBS Bengaluru Campus Sustainability",
+  "description": "Full-stack campus sustainability auditing, analytics, and interactive 2D pixel-art campus exploration platform for Acharya Bangalore B-School (ABBS), Bengaluru.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,190 @@
+export type RoleMode = 'manage' | 'monitor' | 'explore';
+export type UserRole = 'admin' | 'viewer' | 'student' | 'guest';
+export type ResourceType = 'electricity' | 'water' | 'waste';
+export type DepartmentCode = 'CSE' | 'ENV' | 'SCI' | 'MEC' | 'ADM' | 'FAC';
+
+export type BuildingCategory =
+  | 'admin'
+  | 'academic'
+  | 'science_lab'
+  | 'computer_lab'
+  | 'library'
+  | 'auditorium'
+  | 'cafeteria'
+  | 'garden'
+  | 'sports'
+  | 'hostel'
+  | 'solar'
+  | 'recycling'
+  | 'water_zone';
+
+export interface CampusBuilding {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string;
+  category: BuildingCategory;
+  floors: number;
+  floorAreaSqm: number;
+  occupancy: number;
+  description: string;
+  isConcept?: boolean;
+  isNearCampusRef?: boolean;
+  baselineElectricityKwh: number;
+  baselineWaterKl: number;
+  baselineWasteKg: number;
+  interiorRooms: string[];
+  tips: string[];
+  // Map placement on 1600x900 aerial map
+  mapX: number;
+  mapY: number;
+  mapWidth: number;
+  mapHeight: number;
+  // Home panorama hotspot (percent 0..100)
+  homeHotspot?: { x: number; y: number };
+  // CSS background crop for zoomed map portraits (LIB, CPL, HST, SPT)
+  mapCrop?: { posX: string; posY: string; zoom: string };
+}
+
+export interface AuditLog {
+  id: string;
+  buildingId: string;
+  month: string; // YYYY-MM
+  resource: ResourceType;
+  value: number;
+  unit: 'kWh' | 'kL' | 'kg';
+  notes?: string;
+  verified: boolean;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export interface ConservationTask {
+  id: string;
+  title: string;
+  buildingId: string;
+  departmentCode: DepartmentCode;
+  priority: 'low' | 'medium' | 'high';
+  status: 'planned' | 'in_progress' | 'completed';
+  ownerName: string;
+  estimatedSavings: string;
+  dueDate: string;
+}
+
+export interface Intervention {
+  id: string;
+  title: string;
+  buildingId: string;
+  category: 'energy' | 'water' | 'waste' | 'mobility';
+  status: 'proposed' | 'active' | 'verified';
+  beforeMetric: string;
+  afterMetric: string;
+  annualSavingInr: number;
+  co2SavedKg: number;
+}
+
+export interface DepartmentRecord {
+  code: DepartmentCode;
+  name: string;
+  head: string;
+  membersCount: number;
+  points: number;
+  focusArea: string;
+}
+
+export interface OccupancyPeriod {
+  id: string;
+  label: string;
+  dateRange: string;
+  activeStudents: number;
+  activeStaff: number;
+  operatingDays: number;
+  notes: string;
+}
+
+export interface AnomalyAlert {
+  id: string;
+  buildingId: string;
+  resource: ResourceType;
+  severity: 'low' | 'medium' | 'high';
+  summary: string;
+  deviationPct: number;
+  status: 'open' | 'investigating' | 'resolved';
+  detectedAt: string;
+}
+
+export interface HistoryEntry {
+  id: string;
+  actorUid: string;
+  actorName: string;
+  action: string;
+  entity: string;
+  summary: string;
+  timestamp: string;
+}
+
+export interface CampusNotification {
+  id: string;
+  title: string;
+  body: string;
+  severity: 'info' | 'warning' | 'success';
+  read: boolean;
+  createdAt: string;
+}
+
+export interface CampusSettings {
+  campusName: string;
+  location: string;
+  academicYear: string;
+  electricityTariffInr: number;
+  waterTariffInr: number;
+  gridEmissionFactorKgPerKwh: number;
+  wasteRecyclingTargetPct: number;
+}
+
+export interface GuideNPC {
+  id: string;
+  name: string;
+  title: string;
+  buildingId: string;
+  color: string;
+  accent: string;
+  x: number;
+  y: number;
+  greeting: string;
+  tips: string[];
+  patrolRadius: number;
+}
+
+export interface AvatarConfig {
+  skinTone: string;
+  hairColor: string;
+  outfitColor: string;
+  accessory: 'none' | 'leaf_cap' | 'backpack' | 'tote';
+}
+
+export type AppPage = 'home' | 'explore' | 'platform';
+
+export type PlatformModule =
+  | 'overview'
+  | 'buildings'
+  | 'electricity'
+  | 'water'
+  | 'waste'
+  | 'data_manager'
+  | 'occupancy'
+  | 'analytics'
+  | 'normalization'
+  | 'ecomind'
+  | 'anomalies'
+  | 'tasks'
+  | 'interventions'
+  | 'gamification'
+  | 'achievements'
+  | 'reports'
+  | 'history'
+  | 'users'
+  | 'departments'
+  | 'guidebook'
+  | 'notifications'
+  | 'settings';

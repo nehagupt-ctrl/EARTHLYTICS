@@ -1,0 +1,224 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'departmentCode']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'departmentCode', 'xp', 'updatedAt']) &&
+        data.uid is string && data.uid.size() <= 128 && data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        data.role in ['student', 'viewer', 'admin'] &&
+        data.departmentCode in ['CSE', 'ENV', 'SCI', 'MEC', 'ADM', 'FAC'] &&
+        (!('xp' in data) || (data.xp is number && data.xp >= 0 && data.xp <= 1000000)) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidBuilding(data) {
+      return data.keys().hasAll(['id', 'code', 'name', 'category', 'floorAreaSqm', 'occupancy']) &&
+        data.keys().hasOnly(['id', 'code', 'name', 'category', 'floors', 'floorAreaSqm', 'occupancy', 'baselineElectricityKwh', 'baselineWaterKl', 'baselineWasteKg', 'description', 'isConcept', 'updatedAt']) &&
+        data.id is string && data.id.size() <= 32 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.code is string && data.code.size() <= 10 &&
+        data.name is string && data.name.size() <= 120 &&
+        data.category is string && data.category.size() <= 40 &&
+        data.floorAreaSqm is number && data.floorAreaSqm >= 0 && data.floorAreaSqm <= 100000 &&
+        data.occupancy is number && data.occupancy >= 0 && data.occupancy <= 20000 &&
+        (!('floors' in data) || (data.floors is number && data.floors >= 1 && data.floors <= 30)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 600)) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'buildingId', 'month', 'resource', 'value', 'unit']) &&
+        data.keys().hasOnly(['id', 'buildingId', 'month', 'resource', 'value', 'unit', 'notes', 'verified', 'updatedBy', 'updatedAt']) &&
+        data.id is string && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.buildingId is string && data.buildingId.size() <= 32 && data.buildingId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.month is string && data.month.size() == 7 && data.month.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.resource in ['electricity', 'water', 'waste'] &&
+        data.value is number && data.value >= 0 && data.value <= 10000000 &&
+        data.unit in ['kWh', 'kL', 'kg'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        (!('verified' in data) || data.verified is bool) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['id', 'title', 'buildingId', 'departmentCode', 'priority', 'status']) &&
+        data.keys().hasOnly(['id', 'title', 'buildingId', 'departmentCode', 'priority', 'status', 'ownerName', 'estimatedSavings', 'dueDate', 'updatedAt']) &&
+        data.id is string && data.id.size() <= 64 &&
+        data.title is string && data.title.size() <= 160 &&
+        data.buildingId is string && data.buildingId.size() <= 32 &&
+        data.departmentCode in ['CSE', 'ENV', 'SCI', 'MEC', 'ADM', 'FAC'] &&
+        data.priority in ['low', 'medium', 'high'] &&
+        data.status in ['planned', 'in_progress', 'completed'] &&
+        (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 100)) &&
+        (!('estimatedSavings' in data) || (data.estimatedSavings is string && data.estimatedSavings.size() <= 120)) &&
+        (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 20));
+    }
+
+    function isValidIntervention(data) {
+      return data.keys().hasAll(['id', 'title', 'buildingId', 'category', 'status']) &&
+        data.keys().hasOnly(['id', 'title', 'buildingId', 'category', 'status', 'beforeMetric', 'afterMetric', 'annualSavingInr', 'co2SavedKg']) &&
+        data.id is string && data.id.size() <= 64 &&
+        data.title is string && data.title.size() <= 160 &&
+        data.buildingId is string && data.buildingId.size() <= 32 &&
+        data.category in ['energy', 'water', 'waste', 'mobility'] &&
+        data.status in ['proposed', 'active', 'verified'];
+    }
+
+    function isValidAnomaly(data) {
+      return data.keys().hasAll(['id', 'buildingId', 'resource', 'severity', 'summary', 'status']) &&
+        data.keys().hasOnly(['id', 'buildingId', 'resource', 'severity', 'summary', 'deviationPct', 'status', 'detectedAt']) &&
+        data.id is string && data.id.size() <= 64 &&
+        data.buildingId is string && data.buildingId.size() <= 32 &&
+        data.resource in ['electricity', 'water', 'waste'] &&
+        data.severity in ['low', 'medium', 'high'] &&
+        data.summary is string && data.summary.size() <= 300 &&
+        data.status in ['open', 'investigating', 'resolved'];
+    }
+
+    // Connection health check doc
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // Trusted Admin Allowlist (strictly managed outside client SDK)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // User Profiles (strict PII isolation + no self-assigned admin role)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId) &&
+        isValidUserProfile(incoming()) && incoming().role == 'student' &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) && (
+        isAdmin() ||
+        (isOwner(userId) &&
+          incoming().role == existing().role &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'departmentCode', 'xp', 'updatedAt']))
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Buildings
+    match /buildings/{buildingId} {
+      allow get: if isValidId(buildingId);
+      allow list: if resource.data.code is string;
+      allow create: if isValidId(buildingId) && isAdmin() && isValidBuilding(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(buildingId) && isAdmin() && isValidBuilding(incoming()) &&
+        incoming().id == existing().id && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'category', 'floors', 'floorAreaSqm', 'occupancy', 'baselineElectricityKwh', 'baselineWaterKl', 'baselineWasteKg', 'description', 'isConcept', 'updatedAt']);
+      allow delete: if isValidId(buildingId) && isAdmin();
+    }
+
+    // Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId);
+      allow list: if resource.data.buildingId is string;
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming()) &&
+        incoming().id == existing().id && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['value', 'notes', 'verified', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // Tasks
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId);
+      allow list: if resource.data.departmentCode is string;
+      allow create: if isValidId(taskId) && isAdmin() && isValidTask(incoming());
+      allow update: if isValidId(taskId) && isAdmin() && isValidTask(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'buildingId', 'departmentCode', 'priority', 'status', 'ownerName', 'estimatedSavings', 'dueDate', 'updatedAt']);
+      allow delete: if isValidId(taskId) && isAdmin();
+    }
+
+    // Interventions
+    match /interventions/{interventionId} {
+      allow get: if isValidId(interventionId);
+      allow list: if resource.data.category is string;
+      allow create: if isValidId(interventionId) && isAdmin() && isValidIntervention(incoming());
+      allow update: if isValidId(interventionId) && isAdmin() && isValidIntervention(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'status', 'beforeMetric', 'afterMetric', 'annualSavingInr', 'co2SavedKg']);
+      allow delete: if isValidId(interventionId) && isAdmin();
+    }
+
+    // Anomalies
+    match /anomalies/{anomalyId} {
+      allow get: if isValidId(anomalyId);
+      allow list: if resource.data.buildingId is string;
+      allow create: if isValidId(anomalyId) && isAdmin() && isValidAnomaly(incoming());
+      allow update: if isValidId(anomalyId) && isAdmin() && isValidAnomaly(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'severity', 'summary', 'deviationPct']);
+      allow delete: if isValidId(anomalyId) && isAdmin();
+    }
+
+    // Departments
+    match /departments/{deptCode} {
+      allow get: if isValidId(deptCode);
+      allow list: if resource.data.code is string;
+      allow create, update, delete: if isValidId(deptCode) && isAdmin();
+    }
+
+    // History (immutable audit log)
+    match /history/{historyId} {
+      allow get: if isValidId(historyId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(historyId) && isAdmin() && incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Occupancy Periods & Settings
+    match /occupancyPeriods/{periodId} {
+      allow get: if isValidId(periodId);
+      allow list: if resource.data.label is string;
+      allow create, update, delete: if isValidId(periodId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if resource.data.academicYear is string;
+      allow create, update, delete: if isValidId(settingId) && isAdmin();
+    }
+  }
+}
