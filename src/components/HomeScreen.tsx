@@ -1,21 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   BookOpen,
   Building2,
   CloudRain,
   Compass,
   Droplets,
-  Eye,
-  EyeOff,
-  Globe2,
+  Gamepad2,
   Leaf,
-  MapPin,
   Moon,
   Recycle,
   Shield,
-  SlidersHorizontal,
   Sparkles,
   Sun,
   Sunset,
@@ -43,22 +38,15 @@ interface PlaqueConfig {
   x: number;
   y: number;
   icon: typeof Building2;
+  iconBg: string;
+  ring: string;
 }
 
-const PLAQUES: PlaqueConfig[] = [
-  { buildingId: 'caf', title: 'Cafeteria', subtitle: 'Dining block', x: 11, y: 61, icon: Utensils },
-  { buildingId: 'adm', title: 'Admin Block', subtitle: 'Governance', x: 34.5, y: 47, icon: Shield },
-  { buildingId: 'lib', title: 'Library', subtitle: 'Study hall', x: 61.5, y: 44, icon: BookOpen },
-  { buildingId: 'ary', title: 'Aryabhata', subtitle: 'Academic block', x: 84, y: 39, icon: Building2 },
-  { buildingId: 'rat', title: 'Green Zone', subtitle: 'Biodiversity', x: 24, y: 79, icon: Leaf },
-  { buildingId: 'wtk', title: 'Water Facility', subtitle: 'Harvesting', x: 78, y: 78, icon: Droplets },
-];
-
-const GUIDE_SPOTS = [
-  { id: 'recy', x: 19, y: 68, label: 'Recy' },
-  { id: 'wattson', x: 49, y: 60, label: 'Wattson' },
-  { id: 'eco', x: 52, y: 73, label: 'Eco' },
-  { id: 'aqua', x: 69, y: 63, label: 'Aqua' },
+const SKY_TIPS = [
+  { id: 'ac', text: 'TIP: SET AC TO 24°C', x: 49, y: 24, icon: Zap, iconColor: 'text-[#facc15]' },
+  { id: 'bottle', text: 'TIP: REFILL YOUR BOTTLE', x: 78, y: 21.5, icon: Droplets, iconColor: 'text-[#38bdf8]' },
+  { id: 'waste', text: 'TIP: SORT WET & DRY WASTE', x: 61.5, y: 35, icon: Recycle, iconColor: 'text-[#4ade80]' },
+  { id: 'paper', text: 'TIP: SAVE PAPER: PRINT 2-SIDED', x: 87, y: 33, icon: Leaf, iconColor: 'text-[#86efac]' },
 ];
 
 const HIDDEN_ORBS = [
@@ -69,6 +57,121 @@ const HIDDEN_ORBS = [
   { id: 'orb-5', label: 'Garden Blue Orb', x: 92, y: 70.5, bg: '#7dd3fc', border: '#0c4a6e' },
 ];
 
+const PLAQUES: PlaqueConfig[] = [
+  {
+    buildingId: 'caf',
+    title: 'CAFÉ',
+    subtitle: 'Cafeteria',
+    x: 11,
+    y: 61,
+    icon: Utensils,
+    iconBg: 'bg-[#8f6a1e] border-[#facc15]/70 text-[#fef3c7]',
+    ring: 'shadow-[0_0_0_6px_rgba(234,179,8,0.22)]',
+  },
+  {
+    buildingId: 'adm',
+    title: 'ADMIN',
+    subtitle: 'Administrative Block',
+    x: 34.5,
+    y: 47,
+    icon: Shield,
+    iconBg: 'bg-[#2c4f41] border-[#86efac]/50 text-[#d1fae5]',
+    ring: 'shadow-[0_0_0_6px_rgba(255,255,255,0.16)]',
+  },
+  {
+    buildingId: 'lib',
+    title: 'LIBRARY',
+    subtitle: 'Library',
+    x: 61.5,
+    y: 44,
+    icon: BookOpen,
+    iconBg: 'bg-[#175e6b] border-[#7dd3fc]/60 text-[#e0f2fe]',
+    ring: 'shadow-[0_0_0_6px_rgba(20,184,166,0.24)]',
+  },
+  {
+    buildingId: 'ary',
+    title: 'ARYABHATA',
+    subtitle: 'Academic Block',
+    x: 84,
+    y: 39,
+    icon: Building2,
+    iconBg: 'bg-[#285a47] border-[#86efac]/55 text-[#dcfce7]',
+    ring: 'shadow-[0_0_0_6px_rgba(34,197,94,0.20)]',
+  },
+  {
+    buildingId: 'rat',
+    title: 'GREEN ZONE',
+    subtitle: 'Green Campus',
+    x: 24,
+    y: 79,
+    icon: Leaf,
+    iconBg: 'bg-[#266941] border-[#86efac]/70 text-[#dcfce7]',
+    ring: 'shadow-[0_0_0_6px_rgba(34,197,94,0.24)]',
+  },
+  {
+    buildingId: 'wtk',
+    title: 'WATER',
+    subtitle: 'Water Facility',
+    x: 78,
+    y: 78,
+    icon: Droplets,
+    iconBg: 'bg-[#156985] border-[#7dd3fc]/70 text-[#e0f2fe]',
+    ring: 'shadow-[0_0_0_6px_rgba(56,189,248,0.26)]',
+  },
+];
+
+const GUIDE_SPOTS: Array<{
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  dist: number;
+  dur: number;
+  dir: 'right' | 'left';
+  greetings: string[];
+}> = [
+  {
+    id: 'recy',
+    x: 19,
+    y: 68,
+    label: 'RECY',
+    dist: 42,
+    dur: 9.5,
+    dir: 'right',
+    greetings: ['Hello! Sort waste!', 'Hi! Reduce & reuse!'],
+  },
+  {
+    id: 'wattson',
+    x: 49,
+    y: 60,
+    label: 'WATTSON',
+    dist: 48,
+    dur: 10.5,
+    dir: 'left',
+    greetings: ['Hello! AC at 24°C!', 'Hey! Save energy!'],
+  },
+  {
+    id: 'eco',
+    x: 52,
+    y: 73,
+    label: 'ECO',
+    dist: 56,
+    dur: 11.2,
+    dir: 'right',
+    greetings: ['Hello! Welcome!', 'Hi, Explorer!'],
+  },
+  {
+    id: 'aqua',
+    x: 69,
+    y: 63,
+    label: 'AQUA',
+    dist: 40,
+    dur: 9.8,
+    dir: 'left',
+    greetings: ['Hello! Save water!', 'Hi! Refill bottle!'],
+  },
+];
+
 const TOUR_STOPS = ['lib', 'ary', 'rat', 'adm', 'caf', 'wtk'];
 
 export function HomeScreen() {
@@ -76,7 +179,6 @@ export function HomeScreen() {
     buildings,
     guides,
     logs,
-    anomalies,
     setActivePage,
     navigateToModule,
     openEcoHub,
@@ -91,56 +193,32 @@ export function HomeScreen() {
   const [season, setSeason] = useState<SeasonTheme>('regular');
   const [sfxOn, setSfxOn] = useState(false);
 
-  // Calm defaults: hide busy building plaques and floating ambient clutter until user turns them on
-  const [showMapLabels, setShowMapLabels] = useState(false);
-  const [ambientMotion, setAmbientMotion] = useState(false);
-  const [sceneMenuOpen, setSceneMenuOpen] = useState(false);
-  const sceneMenuRef = useRef<HTMLDivElement>(null);
-
   const [panoramaFailed, setPanoramaFailed] = useState(false);
   const [infoBuilding, setInfoBuilding] = useState<CampusBuilding | null>(null);
   const [activeGuide, setActiveGuide] = useState<GuideNPC | null>(null);
+  const [noticeOpen, setNoticeOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
-  const [tourIndex, setTourIndex] = useState<number | null>(null);
-  const [rainbowVisible, setRainbowVisible] = useState(false);
+
   const [ripples, setRipples] = useState<Array<{ id: number; x: number; y: number }>>([]);
+  const [leafBursts, setLeafBursts] = useState<Array<{ id: number; x: number; y: number }>>([]);
+  const [catMeow, setCatMeow] = useState(false);
+  const [rainbowVisible, setRainbowVisible] = useState(false);
+  const [tourIndex, setTourIndex] = useState<number | null>(null);
+  const [helloTick, setHelloTick] = useState(0);
 
   useEffect(() => {
-    if (!sceneMenuOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (sceneMenuRef.current && !sceneMenuRef.current.contains(e.target as Node)) {
-        setSceneMenuOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', handleOutside);
-    return () => window.removeEventListener('mousedown', handleOutside);
-  }, [sceneMenuOpen]);
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSceneMenuOpen(false);
-        setLegendOpen(false);
-        setActiveGuide(null);
-        setInfoBuilding(null);
-        setTourIndex(null);
-        return;
-      }
-      if (!e.altKey || e.ctrlKey || e.metaKey) return;
-      const key = e.key.toLowerCase();
-      if (key === 'e') {
-        e.preventDefault();
-        setActivePage('explore');
-      } else if (key === 'd') {
-        e.preventDefault();
-        navigateToModule('overview');
-      } else if (key === 'c') {
-        e.preventDefault();
-        navigateToModule('general_campus');
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [setActivePage, navigateToModule]);
+    const timer = window.setInterval(() => {
+      setHelloTick((prev) => prev + 1);
+    }, 3400);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const triggerLeafBurst = (x: number, y: number) => {
+    const id = Date.now();
+    setLeafBursts((prev) => [...prev.slice(-3), { id, x, y }]);
+    soundEngine.playChime(740);
+    window.setTimeout(() => setLeafBursts((prev) => prev.filter((l) => l.id !== id)), 1200);
+  };
 
   const metrics = useMemo(() => {
     const latestMonth = [...new Set(logs.map((l) => l.month))].sort().pop() || '2026-12';
@@ -148,9 +226,8 @@ export function HomeScreen() {
     const elec = monthLogs.filter((l) => l.resource === 'electricity').reduce((s, l) => s + l.value, 0);
     const water = monthLogs.filter((l) => l.resource === 'water').reduce((s, l) => s + l.value, 0);
     const waste = monthLogs.filter((l) => l.resource === 'waste').reduce((s, l) => s + l.value, 0);
-    const openAlerts = anomalies.filter((a) => a.status !== 'resolved').length;
-    return { latestMonth, elec, water, waste, openAlerts };
-  }, [logs, anomalies]);
+    return { elec, water, waste, score: 81 };
+  }, [logs]);
 
   const cycleSky = () => {
     const order: SkyMood[] = ['day', 'sunset', 'night'];
@@ -189,9 +266,15 @@ export function HomeScreen() {
     const x = ((e.clientX - rect.left) / rect.width) * 100;
     const y = ((e.clientY - rect.top) / rect.height) * 100;
     const id = Date.now();
-    setRipples((prev) => [...prev.slice(-3), { id, x, y }]);
+    setRipples((prev) => [...prev.slice(-4), { id, x, y }]);
     soundEngine.playSplash();
     window.setTimeout(() => setRipples((prev) => prev.filter((r) => r.id !== id)), 1100);
+  };
+
+  const triggerCat = () => {
+    setCatMeow(true);
+    soundEngine.playMeow();
+    window.setTimeout(() => setCatMeow(false), 1800);
   };
 
   useEffect(() => {
@@ -203,16 +286,16 @@ export function HomeScreen() {
 
   const skyFilterClass =
     sky === 'night'
-      ? 'brightness-[0.52] saturate-[0.78] hue-rotate-[12deg]'
+      ? 'brightness-[0.50] saturate-[0.78] hue-rotate-[12deg]'
       : sky === 'sunset'
-        ? 'brightness-[0.9] sepia-[0.26] saturate-[1.28] hue-rotate-[-12deg]'
-        : 'brightness-[0.96] saturate-[1.0]';
+        ? 'brightness-[0.9] sepia-[0.28] saturate-[1.32] hue-rotate-[-12deg]'
+        : 'brightness-[0.98] saturate-[1.02]';
 
   const seasonOverlay =
     season === 'earth_day'
       ? 'bg-emerald-600/12'
       : season === 'diwali'
-        ? 'bg-amber-500/14'
+        ? 'bg-amber-500/16'
         : season === 'monsoon_fest'
           ? 'bg-sky-700/14'
           : 'bg-transparent';
@@ -226,12 +309,12 @@ export function HomeScreen() {
   };
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-[#0e1f19] select-none">
-      {/* Full-viewport campus panorama */}
+    <div className="relative h-screen w-full overflow-hidden bg-[#10201a] select-none">
+      {/* Full-viewport pixel-art ABBS Bengaluru campus diorama */}
       {!panoramaFailed ? (
         <img
           src={CAMPUS_ASSETS.homePanorama}
-          alt="Illustration of Acharya Bangalore B-School Bengaluru campus"
+          alt="Sunlit 16-bit pixel-art panorama of Acharya Bangalore B-School Bengaluru campus"
           referrerPolicy="no-referrer"
           onError={() => setPanoramaFailed(true)}
           className={`fixed inset-0 w-full h-full object-cover pixelated transition-all duration-700 ${skyFilterClass}`}
@@ -240,38 +323,106 @@ export function HomeScreen() {
         <div className="fixed inset-0 bg-gradient-to-b from-[#6ec3f0] via-[#a7d79f] to-[#2e6b3f]" />
       )}
 
-      {/* Atmospheric mood scrims for clean readability */}
+      {/* Atmospheric mood overlays */}
       <div className={`fixed inset-0 pointer-events-none transition-colors duration-700 ${seasonOverlay}`} />
       <div
         className={`fixed inset-0 pointer-events-none transition-opacity duration-700 ${
-          sky === 'night' ? 'bg-[#0b1730]/45 opacity-100' : sky === 'sunset' ? 'bg-orange-900/18 opacity-100' : 'opacity-0'
+          sky === 'night' ? 'bg-[#0b1730]/45 opacity-100' : sky === 'sunset' ? 'bg-orange-900/20 opacity-100' : 'opacity-0'
         }`}
       />
-      <div className="fixed inset-0 pointer-events-none bg-gradient-to-r from-[#0e1f19]/58 via-[#0e1f19]/18 to-transparent" />
-      <div className="fixed inset-0 pointer-events-none bg-gradient-to-b from-[#0e1f19]/42 via-transparent to-[#0e1f19]/48" />
+      <div className="fixed inset-0 pointer-events-none bg-gradient-to-b from-[#10201a]/28 via-transparent to-[#10201a]/38" />
 
-      {/* Subtle Night stars & fireflies (only in Night mood) */}
+      {/* Twinkling stars & glowing fireflies at night */}
       {sky === 'night' && (
         <div className="fixed inset-0 pointer-events-none overflow-hidden z-10">
-          {Array.from({ length: 18 }).map((_, i) => (
+          {Array.from({ length: 22 }).map((_, i) => (
             <div
               key={`star-${i}`}
-              className="absolute w-1 h-1 rounded-full bg-[#fef9c3] animate-ambient"
+              className="absolute w-1.5 h-1.5 bg-[#fef9c3] animate-ambient"
               style={{
                 left: `${(i * 19 + 4) % 96}%`,
                 top: `${(i * 11 + 6) % 30}%`,
                 animationName: 'fireflyGlow',
-                animationDuration: `${2.4 + (i % 3)}s`,
+                animationDuration: `${2 + (i % 3)}s`,
                 animationTimingFunction: 'ease-in-out',
                 animationIterationCount: 'infinite',
-                animationDelay: `${i * 0.18}s`,
+                animationDelay: `${i * 0.15}s`,
+              }}
+            />
+          ))}
+          {Array.from({ length: 12 }).map((_, i) => (
+            <div
+              key={`ff-${i}`}
+              className="absolute w-2 h-2 rounded-full bg-[#facc15] shadow-[0_0_8px_#facc15] animate-ambient"
+              style={{
+                left: `${(i * 13 + 8) % 92}%`,
+                top: `${48 + (i * 7) % 38}%`,
+                animationName: 'fireflyGlow',
+                animationDuration: `${2.5 + (i % 2)}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
+                animationDelay: `${i * 0.25}s`,
               }}
             />
           ))}
         </div>
       )}
 
-      {/* Diwali lanterns (only when selected in Scene menu) */}
+      {/* Soft sunlit diagonal golden sunbeams in Day / Sunset */}
+      {sky !== 'night' && weather !== 'monsoon' && (
+        <div className="fixed inset-0 pointer-events-none overflow-hidden z-[5]">
+          {[18, 46, 72].map((leftPct, i) => (
+            <div
+              key={`beam-${i}`}
+              className="absolute -top-24 h-[130vh] w-28 sm:w-40 animate-ambient"
+              style={{
+                left: `${leftPct}%`,
+                background:
+                  sky === 'sunset'
+                    ? 'linear-gradient(180deg, rgba(251,191,36,0.28) 0%, rgba(251,146,60,0.04) 70%, transparent 100%)'
+                    : 'linear-gradient(180deg, rgba(254,249,195,0.26) 0%, rgba(254,249,195,0.03) 70%, transparent 100%)',
+                animationName: 'sunbeamPulse',
+                animationDuration: `${7 + i * 2}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
+                animationDelay: `${i * -1.8}s`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Floating ambient pixel sparkle motes */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-[8]">
+        {[
+          { x: 14, y: 26, c: '#fef08a', d: 0 },
+          { x: 34, y: 46, c: '#86efac', d: 0.7 },
+          { x: 58, y: 30, c: '#f9a8d4', d: 1.4 },
+          { x: 74, y: 52, c: '#7dd3fc', d: 2.1 },
+          { x: 88, y: 27, c: '#fde047', d: 1.1 },
+          { x: 24, y: 74, c: '#bbf7d0', d: 0.4 },
+          { x: 66, y: 68, c: '#fef08a', d: 1.8 },
+          { x: 48, y: 34, c: '#bae6fd', d: 2.6 },
+        ].map((sp, i) => (
+          <div
+            key={`sp-${i}`}
+            className="absolute w-1.5 h-1.5 rounded-[1px] animate-ambient"
+            style={{
+              left: `${sp.x}%`,
+              top: `${sp.y}%`,
+              backgroundColor: sp.c,
+              boxShadow: `0 0 6px ${sp.c}`,
+              animationName: 'sparkleFloat',
+              animationDuration: `${3.2 + (i % 3) * 0.9}s`,
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
+              animationDelay: `${sp.d}s`,
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Diwali lanterns */}
       {season === 'diwali' && (
         <div className="fixed top-20 inset-x-0 flex justify-around pointer-events-none px-12 z-10">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -287,19 +438,55 @@ export function HomeScreen() {
               }}
             >
               <div className="w-0.5 h-4 bg-[#facc15]/80" />
-              <div className="w-3.5 h-4.5 rounded-sm bg-[#f59e0b] shadow-[0_0_12px_rgba(250,204,21,0.75)]" />
+              <div className="w-4 h-5 bg-[#f59e0b] border border-[#10201a] shadow-[0_0_12px_rgba(250,204,21,0.85)]" />
             </div>
           ))}
         </div>
       )}
 
-      {/* Weather rain streaks (only in Monsoon mood) */}
+      {/* Breezy wind streaks & drifting neem leaves */}
+      {(weather === 'breezy' || season === 'earth_day') && (
+        <div className="fixed inset-0 pointer-events-none overflow-hidden z-10">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <div
+              key={`breeze-${i}`}
+              className="absolute h-[2px] rounded-full bg-white/45 animate-ambient"
+              style={{
+                top: `${16 + i * 11}%`,
+                width: `${56 + (i % 3) * 28}px`,
+                animationName: 'breezeStreak',
+                animationDuration: `${4.2 + (i % 3) * 1.1}s`,
+                animationTimingFunction: 'linear',
+                animationIterationCount: 'infinite',
+                animationDelay: `${i * -1.4}s`,
+              }}
+            />
+          ))}
+          {Array.from({ length: 9 }).map((_, i) => (
+            <div
+              key={`fleaf-${i}`}
+              className="absolute w-2.5 h-1.5 border border-[#10201a]/60 animate-ambient"
+              style={{
+                left: `${(i * 11 + 5) % 95}%`,
+                backgroundColor: i % 2 === 0 ? '#4ade80' : '#facc15',
+                animationName: 'leafDriftFall',
+                animationDuration: `${7 + (i % 4) * 1.8}s`,
+                animationTimingFunction: 'linear',
+                animationIterationCount: 'infinite',
+                animationDelay: `${i * -1.6}s`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Monsoon rain streaks */}
       {weather === 'monsoon' && (
         <div className="fixed inset-0 pointer-events-none overflow-hidden z-10">
-          {Array.from({ length: 36 }).map((_, i) => (
+          {Array.from({ length: 42 }).map((_, i) => (
             <div
               key={`rain-${i}`}
-              className="absolute w-[1.5px] h-7 bg-sky-100/60 animate-ambient"
+              className="absolute w-[2px] h-7 bg-sky-100/65 animate-ambient"
               style={{
                 left: `${(i * 7.3) % 105}%`,
                 top: `${-15 - (i % 20)}%`,
@@ -316,155 +503,409 @@ export function HomeScreen() {
 
       {/* Post-monsoon rainbow arc */}
       {rainbowVisible && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 w-[560px] h-[220px] pointer-events-none z-10 opacity-70">
-          <div className="w-full h-[560px] rounded-full border-[12px] border-t-rose-400/50 border-x-amber-300/50 border-b-transparent" />
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 w-[560px] h-[220px] pointer-events-none z-10 opacity-75">
+          <div className="w-full h-[560px] rounded-full border-[14px] border-t-rose-400/60 border-x-amber-300/60 border-b-transparent" />
         </div>
       )}
 
-      {/* Optional subtle breezy leaves when weather is Breezy */}
-      {weather === 'breezy' && (
-        <div className="fixed inset-0 pointer-events-none overflow-hidden z-10">
-          {Array.from({ length: 7 }).map((_, i) => (
+      {/* Drifting fluffy pixel clouds */}
+      <div className="fixed inset-x-0 top-[76px] h-40 pointer-events-none overflow-hidden z-10 hidden md:block">
+        {[
+          { top: 18, w: 96, dur: 46, delay: -12 },
+          { top: 72, w: 74, dur: 58, delay: -34 },
+          { top: 44, w: 112, dur: 64, delay: -52 },
+        ].map((cl, i) => (
+          <button
+            key={`cloud-${i}`}
+            type="button"
+            onClick={() => {
+              soundEngine.playChime(784);
+              showToast('Fluffy Bengaluru cloud puffed!');
+            }}
+            aria-label="Clickable pixel cloud"
+            className="pointer-events-auto absolute cursor-pointer opacity-80 hover:opacity-100 transition-opacity animate-ambient"
+            style={{
+              top: `${cl.top}px`,
+              animationName: 'driftCloud',
+              animationDuration: `${cl.dur}s`,
+              animationTimingFunction: 'linear',
+              animationIterationCount: 'infinite',
+              animationDelay: `${cl.delay}s`,
+            }}
+          >
+            <svg width={cl.w} height={Math.round(cl.w * 0.3)} viewBox="0 0 32 10" className="pixelated" shapeRendering="crispEdges">
+              <rect x="6" y="4" width="20" height="5" fill="#f1f5f9" />
+              <rect x="11" y="1" width="10" height="4" fill="#ffffff" />
+              <rect x="2" y="6" width="28" height="3" fill="#e2e8f0" />
+            </svg>
+          </button>
+        ))}
+      </div>
+
+      {/* Tiny gliding pixel birds */}
+      {sky !== 'night' && (
+        <div className="fixed inset-x-0 top-[22%] h-24 pointer-events-none overflow-hidden z-10 hidden sm:block">
+          {[
+            { top: 12, dur: 32, delay: -6 },
+            { top: 32, dur: 38, delay: -19 },
+            { top: 20, dur: 42, delay: -28 },
+          ].map((b, i) => (
             <div
-              key={`breeze-${i}`}
-              className="absolute h-[1.5px] rounded-full bg-white/35 animate-ambient"
+              key={`bird-${i}`}
+              className="absolute animate-ambient"
               style={{
-                top: `${18 + i * 11}%`,
-                width: `${52 + (i % 3) * 24}px`,
-                animationName: 'breezeStreak',
-                animationDuration: `${4.6 + (i % 3) * 1.1}s`,
+                top: `${b.top}px`,
+                animationName: 'birdGlide',
+                animationDuration: `${b.dur}s`,
                 animationTimingFunction: 'linear',
                 animationIterationCount: 'infinite',
-                animationDelay: `${i * -1.4}s`,
+                animationDelay: `${b.delay}s`,
               }}
-            />
+            >
+              <svg
+                width="16"
+                height="8"
+                viewBox="0 0 8 4"
+                className="pixelated animate-ambient"
+                style={{
+                  animationName: 'birdFlap',
+                  animationDuration: '0.65s',
+                  animationTimingFunction: 'ease-in-out',
+                  animationIterationCount: 'infinite',
+                  animationDelay: `${i * 0.2}s`,
+                }}
+                shapeRendering="crispEdges"
+              >
+                <rect x="0" y="1" width="2" height="1" fill="#1e293b" />
+                <rect x="2" y="2" width="4" height="1" fill="#1e293b" />
+                <rect x="6" y="1" width="2" height="1" fill="#1e293b" />
+              </svg>
+            </div>
           ))}
         </div>
       )}
 
-      {/* Optional Ambient Motion layer (hidden by default so the landing view stays calm) */}
-      {ambientMotion && (
-        <>
-          <div className="fixed inset-x-0 top-[76px] h-32 pointer-events-none overflow-hidden z-10 hidden md:block">
-            {[
-              { top: 18, w: 92, dur: 48, delay: -12 },
-              { top: 56, w: 74, dur: 60, delay: -34 },
-            ].map((cl, i) => (
-              <div
-                key={`cloud-${i}`}
-                className="absolute opacity-75 animate-ambient"
-                style={{
-                  top: `${cl.top}px`,
-                  animationName: 'driftCloud',
-                  animationDuration: `${cl.dur}s`,
-                  animationTimingFunction: 'linear',
-                  animationIterationCount: 'infinite',
-                  animationDelay: `${cl.delay}s`,
-                }}
-              >
-                <svg width={cl.w} height={Math.round(cl.w * 0.3)} viewBox="0 0 32 10" className="pixelated" shapeRendering="crispEdges">
-                  <rect x="6" y="4" width="20" height="5" fill="#f1f5f9" />
-                  <rect x="11" y="1" width="10" height="4" fill="#ffffff" />
-                  <rect x="2" y="6" width="28" height="3" fill="#e2e8f0" />
-                </svg>
-              </div>
-            ))}
-          </div>
-
-          {GUIDE_SPOTS.map((spot) => (
-            <button
-              key={spot.id}
-              type="button"
-              onClick={() => openGuideById(spot.id)}
-              style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
-              className="fixed z-20 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer group"
-              aria-label={`Talk to guide ${spot.label}`}
+      {/* Fluttering butterflies */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-[15]">
+        {[
+          { left: '23%', top: '52%', color: '#facc15', dur: 6.4, delay: 0 },
+          { left: '66%', top: '58%', color: '#7dd3fc', dur: 7.2, delay: -2.4 },
+          { left: '46%', top: '70%', color: '#f9a8d4', dur: 5.8, delay: -1.1 },
+        ].map((bf, i) => (
+          <div
+            key={`bf-${i}`}
+            className="absolute animate-ambient"
+            style={{
+              left: bf.left,
+              top: bf.top,
+              animationName: 'butterflyPath',
+              animationDuration: `${bf.dur}s`,
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
+              animationDelay: `${bf.delay}s`,
+            }}
+          >
+            <svg
+              width="16"
+              height="12"
+              viewBox="0 0 8 6"
+              className="pixelated animate-ambient"
+              style={{
+                animationName: 'flutterWing',
+                animationDuration: '0.45s',
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
+              }}
+              shapeRendering="crispEdges"
             >
-              <GuidePixelSprite
-                guideId={spot.id}
-                size={32}
-                className="drop-shadow-[0_3px_4px_rgba(0,0,0,0.45)] transition-transform group-hover:scale-110"
-              />
-              <span className="mt-1 px-2 py-0.5 rounded-md bg-[#12261e]/90 border border-white/15 text-[10px] font-medium text-white whitespace-nowrap">
-                {spot.label}
-              </span>
-            </button>
-          ))}
+              <rect x="0" y="1" width="3" height="3" fill={bf.color} />
+              <rect x="5" y="1" width="3" height="3" fill={bf.color} />
+              <rect x="3" y="1" width="2" height="4" fill="#10201a" />
+            </svg>
+          </div>
+        ))}
+      </div>
 
-          {HIDDEN_ORBS.map((orb) => {
-            if (ecoProgress.orbsFound.includes(orb.id)) return null;
-            return (
-              <button
-                key={orb.id}
-                type="button"
-                onClick={() => {
-                  collectOrb(orb.id);
-                  soundEngine.playOrb();
-                }}
-                aria-label={`Collect ${orb.label}`}
-                title="Collect hidden Eco Orb"
-                style={{
-                  left: `${orb.x}%`,
-                  top: `${orb.y}%`,
-                  backgroundColor: orb.bg,
-                  borderColor: orb.border,
-                  boxShadow: `0 0 10px ${orb.bg}`,
-                  animationName: 'orbPulse',
-                  animationDuration: '2.6s',
-                  animationTimingFunction: 'ease-in-out',
-                  animationIterationCount: 'infinite',
-                }}
-                className="fixed z-20 w-3 h-3 rounded-sm border cursor-pointer hover:scale-125 transition-transform animate-ambient"
-              />
-            );
-          })}
-        </>
-      )}
+      {/* Soaring clickable paper plane -> opens Eco Hub Daily Mission */}
+      <button
+        type="button"
+        onClick={() => {
+          soundEngine.playChime(880);
+          openEcoHub('daily');
+        }}
+        title="Paper plane — open Daily Eco Mission"
+        aria-label="Open Daily Mission from paper plane"
+        className="fixed left-0 top-[24%] z-20 cursor-pointer hover:scale-125 transition-transform hidden md:block animate-ambient"
+        style={{
+          animationName: 'paperPlaneFlight',
+          animationDuration: '26s',
+          animationTimingFunction: 'linear',
+          animationIterationCount: 'infinite',
+        }}
+      >
+        <svg width="34" height="20" viewBox="0 0 18 11" className="pixelated drop-shadow-sm" shapeRendering="crispEdges">
+          <polygon points="0,5 17,0 13,10 8,6" fill="#ffffff" stroke="#10201a" strokeWidth="1" />
+          <line x1="8" y1="6" x2="17" y2="0" stroke="#1e3a8a" strokeWidth="1" />
+        </svg>
+      </button>
 
-      {/* Optional Building Plaques (off by default — toggle inside Scene menu) */}
-      {showMapLabels &&
-        PLAQUES.map((plaque) => {
-          const Icon = plaque.icon;
-          const b = buildings.find((item) => item.id === plaque.buildingId);
-          if (!b) return null;
-          const isTourSpot = tourIndex !== null && TOUR_STOPS[tourIndex] === b.id;
-          return (
+      {/* FLOATING ROUNDED DARK-FOREST NAVBAR */}
+      <header className="fixed top-3 inset-x-3 sm:inset-x-8 z-40 animate-enter-down">
+        <div className="mx-auto max-w-[1440px] flex items-center justify-between gap-4 px-4 sm:px-5 py-2.5 rounded-2xl bg-[#162922]/94 backdrop-blur-md border border-[#f5e3a3]/28 shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
+          <button
+            type="button"
+            onClick={() => setActivePage('home')}
+            className="flex items-center gap-3 shrink-0 cursor-pointer"
+          >
+            <EarthlyticsLogoBadge size={34} />
+            <span className="font-pixel-title text-xs sm:text-[13px] text-[#f7f4e8] tracking-wider whitespace-nowrap">
+              EARTHLYTICS
+            </span>
+          </button>
+
+          <nav className="hidden lg:flex items-center gap-5 xl:gap-7 font-pixel-ui text-[11px] text-[#dbe3dc]">
             <button
-              key={plaque.buildingId}
+              type="button"
+              onClick={() => setActivePage('home')}
+              className="px-3.5 py-1.5 rounded-lg bg-[#5e5128]/75 border border-[#e6ad3a] text-[#fde68a] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Home
+            </button>
+            <button
               type="button"
               onClick={() => {
-                setInfoBuilding(b);
-                soundEngine.playChime(600);
+                soundEngine.playChime(640);
+                setActivePage('explore');
               }}
-              style={{ left: `${plaque.x}%`, top: `${plaque.y}%` }}
-              className={`fixed z-20 -translate-x-1/2 -translate-y-1/2 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#12261e]/88 backdrop-blur-sm border text-left transition-colors hover:border-[#e6c46a] cursor-pointer ${
-                isTourSpot ? 'border-[#e6c46a] ring-2 ring-[#e6c46a]/40' : 'border-white/15'
-              }`}
+              className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Icon className="w-3.5 h-3.5 text-[#e6c46a] shrink-0" />
-              <span className="leading-tight">
-                <span className="block text-[11px] font-semibold text-white whitespace-nowrap">
-                  {plaque.title}
-                </span>
-                <span className="block text-[10px] text-[#bdd1c5] whitespace-nowrap">
-                  {plaque.subtitle}
-                </span>
-              </span>
+              Explore Campus
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateToModule('audit_workflow')}
+              className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Audit Workflow
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateToModule('guidebook')}
+              className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Knowledge Base
+            </button>
+            <button
+              type="button"
+              onClick={() => setAccessModalOpen(true)}
+              className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Access Portal
+            </button>
+          </nav>
+
+          <button
+            type="button"
+            onClick={() => setAccessModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-[11px] font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Get Started
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </header>
+
+      {/* RIGHT-ALIGNED ATMOSPHERIC TOOLBAR CHIPS */}
+      <div className="fixed top-[78px] right-3 sm:right-8 z-30 flex items-center gap-1.5 overflow-x-auto max-w-[calc(100vw-24px)] pb-1 animate-enter-down">
+        <button
+          type="button"
+          onClick={cycleSky}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          {sky === 'day' ? (
+            <Sun className="w-3.5 h-3.5 text-[#facc15]" />
+          ) : sky === 'sunset' ? (
+            <Sunset className="w-3.5 h-3.5 text-[#fb923c]" />
+          ) : (
+            <Moon className="w-3.5 h-3.5 text-[#bae6fd]" />
+          )}
+          {sky.toUpperCase()}
+        </button>
+
+        <button
+          type="button"
+          onClick={cycleWeather}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          {weather === 'sunny' ? (
+            <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
+          ) : weather === 'breezy' ? (
+            <Wind className="w-3.5 h-3.5 text-[#86efac]" />
+          ) : (
+            <CloudRain className="w-3.5 h-3.5 text-[#7dd3fc]" />
+          )}
+          {weather.toUpperCase()}
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleSfx}
+          aria-label={sfxOn ? 'Mute sound effects' : 'Enable sound effects'}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          {sfxOn ? <Volume2 className="w-3.5 h-3.5 text-[#86efac]" /> : <VolumeX className="w-3.5 h-3.5 text-[#cbd5e1]" />}
+          {sfxOn ? 'SFX ON' : 'SFX OFF'}
+        </button>
+
+        <button
+          type="button"
+          onClick={cycleSeason}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Leaf className="w-3.5 h-3.5 text-[#86efac]" />
+          {season === 'regular'
+            ? 'REGULAR'
+            : season === 'earth_day'
+              ? 'EARTH DAY'
+              : season === 'diwali'
+                ? 'DIWALI'
+                : 'MONSOON'}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTourIndex(tourIndex === null ? 0 : null)}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer ${
+            tourIndex !== null
+              ? 'bg-[#e6ad3a] border-[#7d5a12] text-[#10201a]'
+              : 'bg-[#162922]/92 border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a]'
+          }`}
+        >
+          <Compass className="w-3.5 h-3.5 text-[#facc15]" />
+          {tourIndex !== null ? 'STOP' : 'TOUR'}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openEcoHub('daily')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
+          ECO HUB
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setLegendOpen(true)}
+          aria-label="Open campus legend"
+          className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] shadow-md shrink-0 cursor-pointer"
+        >
+          <Compass className="w-3.5 h-3.5 text-[#e6ad3a]" />
+        </button>
+      </div>
+
+      {/* LEFT FLOATING DARK-FOREST HERO CARD */}
+      <section className="fixed top-[92px] sm:top-[100px] left-3 sm:left-8 z-30 w-[calc(100vw-24px)] max-w-[408px] rounded-2xl bg-[#182c24]/92 backdrop-blur-md border border-[#f5e3a3]/24 p-5 sm:p-6 shadow-[0_14px_38px_rgba(0,0,0,0.5)] animate-enter-hero">
+        <div className="flex items-center gap-3.5">
+          <EarthlyticsLogoBadge size={44} />
+          <div>
+            <h1 className="font-pixel-title text-base sm:text-lg text-[#f7e08a] tracking-wide leading-tight">
+              EARTHLYTICS
+            </h1>
+            <p className="font-pixel-ui text-[11px] text-[#ebe6d4] mt-1">
+              Explore. Monitor. Conserve.
+            </p>
+          </div>
+        </div>
+
+        <p className="text-[13px] sm:text-sm text-[#dbe3dc] leading-relaxed mt-4">
+          An interactive pixel-art campus sustainability platform uniting building-level resource auditing, conservation tracking, and official Indian government baselines.
+        </p>
+
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playChime(659);
+              setActivePage('explore');
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-xs font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Gamepad2 className="w-4 h-4" />
+            Explore Campus
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToModule('audit_workflow')}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#273d34]/85 hover:bg-[#324d42] border border-[#9db0a5]/45 text-[#f3efe0] font-pixel-ui text-xs transition-colors whitespace-nowrap cursor-pointer"
+          >
+            Audit Workflow
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </section>
+
+      {/* FLOATING PIXEL SKY TIP PILLS */}
+      <div className="hidden md:block">
+        {SKY_TIPS.map((tip, idx) => {
+          const Icon = tip.icon;
+          return (
+            <button
+              key={tip.id}
+              type="button"
+              onClick={() => {
+                soundEngine.playChime(700);
+                openEcoHub('daily');
+              }}
+              style={{
+                left: `${tip.x}%`,
+                top: `${tip.y}%`,
+                animationName: 'tipFloat',
+                animationDuration: `${3.6 + idx * 0.55}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
+                animationDelay: `${idx * -0.9}s`,
+              }}
+              className="fixed z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#182c24]/94 border border-[#e6ad3a]/70 text-[#f7f4e8] font-pixel-ui text-[10px] shadow-[0_6px_16px_rgba(0,0,0,0.35)] hover:border-[#facc15] transition-colors whitespace-nowrap cursor-pointer animate-ambient"
+            >
+              <Icon className={`w-3.5 h-3.5 ${tip.iconColor}`} />
+              {tip.text}
             </button>
           );
         })}
+      </div>
 
-      {/* Quiet interactive pond ripple zone */}
+      {/* CLICKABLE POND SPLASH ZONE */}
       <button
         type="button"
         onClick={triggerPondSplash}
+        title="Click pond for splash ripples"
         aria-label="Splash pond ripples"
-        className="fixed left-[64%] bottom-[8%] w-[20%] h-[18%] z-10 cursor-pointer rounded-full bg-transparent"
+        className="fixed left-[64%] bottom-[4%] w-[22%] h-[20%] z-10 cursor-pointer rounded-full bg-transparent"
       >
+        {[
+          { left: '28%', top: '42%', delay: '0s' },
+          { left: '62%', top: '58%', delay: '1.1s' },
+          { left: '46%', top: '72%', delay: '2.2s' },
+        ].map((g, i) => (
+          <span
+            key={`glint-${i}`}
+            className="absolute w-5 h-1 rounded-full bg-white/70 pointer-events-none animate-ambient"
+            style={{
+              left: g.left,
+              top: g.top,
+              animationName: 'pondGlint',
+              animationDuration: '2.8s',
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
+              animationDelay: g.delay,
+            }}
+          />
+        ))}
         {ripples.map((r) => (
           <span
             key={r.id}
-            className="absolute w-10 h-10 rounded-full border-2 border-white/80 pointer-events-none"
+            className="absolute w-10 h-10 rounded-full border-2 border-white/90 pointer-events-none"
             style={{
               left: `${r.x}%`,
               top: `${r.y}%`,
@@ -477,336 +918,381 @@ export function HomeScreen() {
         ))}
       </button>
 
-      {/* CLEAN 3-ZONE TOP NAVBAR */}
-      <header className="fixed top-4 inset-x-4 sm:inset-x-8 z-40 animate-enter-down">
-        <div className="mx-auto max-w-[1360px] flex items-center justify-between gap-4 px-4 sm:px-5 h-14 rounded-2xl bg-[#10231c]/82 backdrop-blur-md border border-white/12 shadow-[0_12px_32px_rgba(0,0,0,0.28)]">
-          {/* Zone 1: Brand Wordmark */}
-          <button
-            type="button"
-            onClick={() => setActivePage('home')}
-            className="flex items-center gap-2.5 shrink-0 cursor-pointer"
-          >
-            <EarthlyticsLogoBadge size={30} />
-            <span className="text-[15px] font-bold tracking-tight text-white whitespace-nowrap">
-              Earthlytics
-            </span>
-          </button>
-
-          {/* Zone 2: 4 concise single-line text links (no pills) */}
-          <nav className="hidden md:flex items-center gap-6 lg:gap-8 text-[13px] font-medium text-[#d4e0d8]">
-            <button
-              type="button"
-              onClick={() => setActivePage('home')}
-              className="text-white font-semibold border-b-2 border-[#e6ad3a] py-1 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Home
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playChime(640);
-                setActivePage('explore');
+      {/* CLICKABLE TREE CANOPY LEAF BURSTS */}
+      {[
+        { x: 12, y: 44, label: 'Neem tree canopy' },
+        { x: 19, y: 50, label: 'Purple jacaranda canopy' },
+        { x: 92, y: 53, label: 'Right jacaranda canopy' },
+      ].map((tr, i) => (
+        <button
+          key={`tree-${i}`}
+          type="button"
+          onClick={() => triggerLeafBurst(tr.x, tr.y)}
+          title="Click tree for falling leaves"
+          aria-label={tr.label}
+          className="fixed w-16 h-16 -translate-x-1/2 -translate-y-1/2 z-10 cursor-pointer rounded-full bg-transparent"
+          style={{ left: `${tr.x}%`, top: `${tr.y}%` }}
+        />
+      ))}
+      {leafBursts.map((lb) => (
+        <div
+          key={lb.id}
+          className="fixed z-20 pointer-events-none"
+          style={{ left: `${lb.x}%`, top: `${lb.y}%` }}
+        >
+          {[
+            { tx: '-34px', ty: '42px', c: '#4ade80' },
+            { tx: '28px', ty: '48px', c: '#16a34a' },
+            { tx: '-8px', ty: '58px', c: '#facc15' },
+            { tx: '18px', ty: '28px', c: '#86efac' },
+          ].map((leaf, idx) => (
+            <span
+              key={idx}
+              className="absolute w-2.5 h-2 border border-[#10201a]"
+              style={{
+                backgroundColor: leaf.c,
+                ['--tx' as string]: leaf.tx,
+                ['--ty' as string]: leaf.ty,
+                animationName: 'leafScatter',
+                animationDuration: '1.15s',
+                animationTimingFunction: 'ease-out',
+                animationFillMode: 'forwards',
               }}
-              className="hover:text-white transition-colors py-1 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Explore Campus
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateToModule('overview')}
-              className="hover:text-white transition-colors py-1 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Dashboard
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateToModule('general_campus')}
-              className="hover:text-white transition-colors py-1 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Any Campus
-            </button>
-          </nav>
-
-          {/* Zone 3: Scene popover toggle + 1 primary CTA */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div ref={sceneMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setSceneMenuOpen((v) => !v)}
-                aria-expanded={sceneMenuOpen}
-                aria-label="Open scene controls"
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  sceneMenuOpen
-                    ? 'bg-white/16 border-white/28 text-white'
-                    : 'bg-white/6 hover:bg-white/12 border-white/12 text-[#dce6df]'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>Scene</span>
-              </button>
-
-              {sceneMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#10231c]/95 backdrop-blur-lg border border-white/14 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-3 text-xs text-[#dce6df] space-y-2.5 z-50">
-                  <div className="px-1 pt-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#9eb5a8]">
-                    Backdrop &amp; Atmosphere
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={cycleSky}
-                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-white/6 hover:bg-white/12 border border-white/10 text-left cursor-pointer"
-                    >
-                      {sky === 'day' ? (
-                        <Sun className="w-3.5 h-3.5 text-[#f0c869] shrink-0" />
-                      ) : sky === 'sunset' ? (
-                        <Sunset className="w-3.5 h-3.5 text-[#fb923c] shrink-0" />
-                      ) : (
-                        <Moon className="w-3.5 h-3.5 text-[#bae6fd] shrink-0" />
-                      )}
-                      <span className="capitalize">{sky}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={cycleWeather}
-                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-white/6 hover:bg-white/12 border border-white/10 text-left cursor-pointer"
-                    >
-                      {weather === 'sunny' ? (
-                        <Sparkles className="w-3.5 h-3.5 text-[#f0c869] shrink-0" />
-                      ) : weather === 'breezy' ? (
-                        <Wind className="w-3.5 h-3.5 text-[#86efac] shrink-0" />
-                      ) : (
-                        <CloudRain className="w-3.5 h-3.5 text-[#7dd3fc] shrink-0" />
-                      )}
-                      <span className="capitalize">{weather}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={cycleSeason}
-                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-white/6 hover:bg-white/12 border border-white/10 text-left cursor-pointer"
-                    >
-                      <Leaf className="w-3.5 h-3.5 text-[#86efac] shrink-0" />
-                      <span className="truncate">
-                        {season === 'regular'
-                          ? 'Regular'
-                          : season === 'earth_day'
-                            ? 'Earth Day'
-                            : season === 'diwali'
-                              ? 'Diwali'
-                              : 'Monsoon'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={toggleSfx}
-                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-white/6 hover:bg-white/12 border border-white/10 text-left cursor-pointer"
-                    >
-                      {sfxOn ? (
-                        <Volume2 className="w-3.5 h-3.5 text-[#86efac] shrink-0" />
-                      ) : (
-                        <VolumeX className="w-3.5 h-3.5 text-[#9eb5a8] shrink-0" />
-                      )}
-                      <span>{sfxOn ? 'Sound on' : 'Muted'}</span>
-                    </button>
-                  </div>
-
-                  <div className="border-t border-white/10 pt-2 space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowMapLabels((v) => !v)}
-                      className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/8 transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-[#e6c46a]" />
-                        Building labels
-                      </span>
-                      <span className="text-[11px] font-semibold text-[#9eb5a8]">
-                        {showMapLabels ? 'On' : 'Off'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAmbientMotion((v) => !v)}
-                      className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/8 transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2">
-                        {ambientMotion ? (
-                          <Eye className="w-3.5 h-3.5 text-[#86efac]" />
-                        ) : (
-                          <EyeOff className="w-3.5 h-3.5 text-[#9eb5a8]" />
-                        )}
-                        Guides &amp; ambient life
-                      </span>
-                      <span className="text-[11px] font-semibold text-[#9eb5a8]">
-                        {ambientMotion ? 'On' : 'Off'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSceneMenuOpen(false);
-                        setTourIndex(tourIndex === null ? 0 : null);
-                      }}
-                      className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-white/8 transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Compass className="w-3.5 h-3.5 text-[#e6c46a]" />
-                        {tourIndex !== null ? 'Stop guided tour' : 'Start campus tour'}
-                      </span>
-                    </button>
-                  </div>
-
-                  <div className="border-t border-white/10 pt-2 grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSceneMenuOpen(false);
-                        openEcoHub('daily');
-                      }}
-                      className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#236149] text-white font-semibold cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-[#f0c869]" />
-                      Eco Hub
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSceneMenuOpen(false);
-                        setLegendOpen(true);
-                      }}
-                      className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-white/8 hover:bg-white/14 text-[#e5eee8] font-semibold cursor-pointer"
-                    >
-                      Legend
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setAccessModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Access Portal
-            </button>
-          </div>
+            />
+          ))}
         </div>
-      </header>
+      ))}
 
-      {/* CALM, EDITORIAL HERO CARD */}
-      <main className="fixed inset-y-0 left-4 sm:left-8 right-4 sm:right-auto z-30 flex items-center pointer-events-none">
-        <section className="pointer-events-auto w-full max-w-[440px] rounded-2xl bg-[#10231c]/82 backdrop-blur-md border border-white/14 p-6 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.34)] animate-enter-hero">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#e6c46a] mb-3">
-            ABBS Bengaluru · Campus Audit
-          </div>
-          <h1 className="text-3xl sm:text-[34px] font-bold tracking-tight text-white leading-[1.12] [text-wrap:balance]">
-            Campus sustainability, audited cleanly.
-          </h1>
-          <p className="text-[14px] text-[#cedbd3] leading-relaxed mt-3.5">
-            Track electricity, water, and waste across campus blocks with normalized baselines, explained anomalies, and verified conservation impact.
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playChime(659);
-                setActivePage('explore');
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] text-sm font-bold transition-colors whitespace-nowrap cursor-pointer"
-            >
-              Explore Campus
-              <ArrowRight className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateToModule('overview')}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/8 hover:bg-white/14 border border-white/16 text-white text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
-            >
-              Open Dashboard
-            </button>
-          </div>
-
-          <div className="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => navigateToModule('general_campus')}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#e6c46a] hover:text-[#f5d887] transition-colors cursor-pointer"
-            >
-              <Globe2 className="w-3.5 h-3.5" />
-              Audit any college campus
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => openEcoHub('daily')}
-              className="text-[#c5d6cc] hover:text-white transition-colors cursor-pointer"
-            >
-              Eco Hub
-            </button>
-          </div>
-        </section>
-      </main>
-
-      {/* QUIET BOTTOM 4-STAT SUMMARY STRIP */}
-      <footer className="fixed bottom-4 inset-x-4 sm:inset-x-8 z-30 animate-enter-up">
-        <div className="mx-auto max-w-[1360px] flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-2.5 rounded-2xl bg-[#10231c]/82 backdrop-blur-md border border-white/12 shadow-[0_12px_32px_rgba(0,0,0,0.28)]">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-            <button
-              type="button"
-              onClick={() => navigateToModule('electricity')}
-              className="flex items-center gap-2 text-[#e6eee8] hover:text-white transition-colors cursor-pointer"
-            >
-              <Zap className="w-3.5 h-3.5 text-[#f0c869]" />
-              <span className="font-mono-tabular font-semibold">{metrics.elec.toLocaleString()}</span>
-              <span className="text-[#a4bab0]">kWh</span>
-            </button>
-            <span className="hidden sm:block h-3.5 w-px bg-white/14" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => navigateToModule('water')}
-              className="flex items-center gap-2 text-[#e6eee8] hover:text-white transition-colors cursor-pointer"
-            >
-              <Droplets className="w-3.5 h-3.5 text-[#7dd3fc]" />
-              <span className="font-mono-tabular font-semibold">{metrics.water.toLocaleString()}</span>
-              <span className="text-[#a4bab0]">kL</span>
-            </button>
-            <span className="hidden sm:block h-3.5 w-px bg-white/14" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => navigateToModule('waste')}
-              className="flex items-center gap-2 text-[#e6eee8] hover:text-white transition-colors cursor-pointer"
-            >
-              <Recycle className="w-3.5 h-3.5 text-[#86efac]" />
-              <span className="font-mono-tabular font-semibold">{metrics.waste.toLocaleString()}</span>
-              <span className="text-[#a4bab0]">kg</span>
-            </button>
-            <span className="hidden sm:block h-3.5 w-px bg-white/14" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => navigateToModule('anomalies')}
-              className="flex items-center gap-2 text-[#e6eee8] hover:text-white transition-colors cursor-pointer"
-            >
-              <AlertTriangle className="w-3.5 h-3.5 text-[#fca5a5]" />
-              <span className="font-mono-tabular font-semibold">{metrics.openAlerts}</span>
-              <span className="text-[#a4bab0]">open alerts</span>
-            </button>
-            <span className="hidden lg:inline text-[11px] text-[#94aba0] pl-1">
-              · {metrics.latestMonth} synthetic reference
-            </span>
-          </div>
-
+      {/* CAMPUS BUILDING HOTSPOT PLAQUES */}
+      {PLAQUES.map((plaque, idx) => {
+        const Icon = plaque.icon;
+        const b = buildings.find((item) => item.id === plaque.buildingId);
+        if (!b) return null;
+        const isTourSpot = tourIndex !== null && TOUR_STOPS[tourIndex] === b.id;
+        return (
           <button
+            key={plaque.buildingId}
             type="button"
             onClick={() => {
-              soundEngine.playChime(620);
-              setActivePage('explore');
+              setInfoBuilding(b);
+              soundEngine.playChime(600);
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#e6c46a] hover:text-[#f5d887] transition-colors whitespace-nowrap cursor-pointer"
+            style={{
+              left: `${plaque.x}%`,
+              top: `${plaque.y}%`,
+              animationName: 'plaqueBreath',
+              animationDuration: `${4.2 + (idx % 3) * 0.7}s`,
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
+              animationDelay: `${idx * -0.65}s`,
+            }}
+            className={`fixed z-20 flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#162922]/94 border border-[#e6ad3a]/55 text-left transition-colors hover:border-[#facc15] cursor-pointer animate-ambient ${plaque.ring} ${
+              isTourSpot ? 'ring-4 ring-[#facc15]' : ''
+            }`}
           >
-            Meet the Guides
-            <ArrowRight className="w-3.5 h-3.5" />
+            <div className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${plaque.iconBg}`}>
+              <Icon className="w-3.5 h-3.5" />
+            </div>
+            <div className="pr-1 leading-tight">
+              <div className="font-pixel-ui text-[10px] font-bold text-[#f7f4e8] whitespace-nowrap">
+                {plaque.title}
+              </div>
+              <div className="text-[10px] text-[#cbd5ce] whitespace-nowrap">{plaque.subtitle}</div>
+            </div>
           </button>
+        );
+      })}
+
+      {/* 4 CUTE PIXEL GUIDE SPRITES STROLLING & WAVING HELLO */}
+      {GUIDE_SPOTS.map((spot, idx) => {
+        const isSayingHello = helloTick % GUIDE_SPOTS.length === idx;
+        const greeting = spot.greetings[Math.floor(helloTick / GUIDE_SPOTS.length) % spot.greetings.length];
+        const patrolAnim = spot.dir === 'right' ? 'guidePatrolRight' : 'guidePatrolLeft';
+        const stepAnim = spot.dir === 'right' ? 'guideStepRight' : 'guideStepLeft';
+
+        return (
+          <button
+            key={spot.id}
+            type="button"
+            onClick={() => openGuideById(spot.id)}
+            style={{
+              left: `${spot.x}%`,
+              top: `${spot.y}%`,
+              ['--patrol-dist' as string]: `${spot.dist}px`,
+              animationName: patrolAnim,
+              animationDuration: `${spot.dur}s`,
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
+              animationDelay: `${idx * -1.4}s`,
+            }}
+            className="fixed z-20 flex flex-col items-center cursor-pointer group animate-ambient"
+            aria-label={`Talk to guide ${spot.label}`}
+          >
+            {isSayingHello && (
+              <div
+                key={`hello-${helloTick}`}
+                className="pointer-events-none absolute -top-9 left-1/2 px-2.5 py-1 rounded-lg bg-[#fefce8] text-[#10201a] border-2 border-[#10201a] shadow-[0_3px_0_rgba(16,32,26,0.45)] font-pixel-ui text-[9px] font-bold whitespace-nowrap z-30"
+                style={{
+                  animationName: 'helloBubblePop',
+                  animationDuration: '3.3s',
+                  animationTimingFunction: 'ease-in-out',
+                  animationFillMode: 'both',
+                }}
+              >
+                {greeting}
+                <span className="absolute left-1/2 -bottom-1.5 -translate-x-1/2 w-2.5 h-2.5 bg-[#fefce8] border-r-2 border-b-2 border-[#10201a] rotate-45" />
+              </div>
+            )}
+            <div
+              className="animate-ambient"
+              style={{
+                animationName: stepAnim,
+                animationDuration: `${spot.dur}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
+                animationDelay: `${idx * -1.4}s`,
+              }}
+            >
+              <GuidePixelSprite
+                guideId={spot.id}
+                size={34}
+                className="drop-shadow-[0_3px_2px_rgba(0,0,0,0.55)] transition-transform group-hover:scale-115 group-hover:-translate-y-1"
+              />
+            </div>
+            <span className="mt-0.5 px-1.5 py-0.5 rounded bg-[#162922]/92 border border-[#e6ad3a]/50 font-pixel-ui text-[9px] text-[#f7f4e8] whitespace-nowrap group-hover:border-[#facc15]">
+              {spot.label}
+            </span>
+          </button>
+        );
+      })}
+
+      {/* WOODEN ECO NOTICE BOARD */}
+      <button
+        type="button"
+        onClick={() => {
+          setNoticeOpen(true);
+          soundEngine.playChime(520);
+        }}
+        style={{ left: '8%', top: '76.5%' }}
+        className="fixed z-20 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer group hover:scale-105 transition-transform"
+        aria-label="Open Eco Notice Board"
+      >
+        <svg width="56" height="54" viewBox="0 0 24 24" className="pixelated drop-shadow-[0_4px_4px_rgba(0,0,0,0.55)]" shapeRendering="crispEdges">
+          <rect x="2" y="2" width="20" height="16" fill="#5c381f" stroke="#10201a" strokeWidth="1" />
+          <rect x="4" y="4" width="16" height="12" fill="#9c6b3b" />
+          <rect x="6" y="6" width="12" height="8" fill="#fefce8" />
+          <rect x="11" y="6" width="2" height="2" fill="#dc2626" />
+          <rect x="8" y="10" width="8" height="1" fill="#64748b" />
+          <rect x="8" y="12" width="6" height="1" fill="#94a3b8" />
+          <rect x="6" y="18" width="2" height="4" fill="#3e2615" />
+          <rect x="16" y="18" width="2" height="4" fill="#3e2615" />
+        </svg>
+        <span className="mt-0.5 px-2 py-0.5 rounded bg-[#162922]/92 border border-[#e6ad3a]/55 font-pixel-ui text-[9px] text-[#f7f4e8] whitespace-nowrap">
+          ECO BOARD
+        </span>
+      </button>
+
+      {/* STROLLING PIXEL ORANGE CAMPUS CAT */}
+      <button
+        type="button"
+        onClick={triggerCat}
+        aria-label="Pet campus pixel cat"
+        style={{
+          left: '44%',
+          top: '76%',
+          animationName: 'catIdleWalk',
+          animationDuration: '14s',
+          animationTimingFunction: 'ease-in-out',
+          animationIterationCount: 'infinite',
+        }}
+        className="fixed z-20 cursor-pointer animate-ambient"
+      >
+        {catMeow && (
+          <div className="font-pixel-ui text-[9px] bg-white text-[#10201a] px-2 py-0.5 rounded border border-[#10201a] -mt-6 mb-1 whitespace-nowrap">
+            Meow! ♥
+          </div>
+        )}
+        <svg width="30" height="22" viewBox="0 0 15 11" className="pixelated drop-shadow-md" shapeRendering="crispEdges">
+          <rect x="2" y="4" width="8" height="4" fill="#e07a22" />
+          <rect x="9" y="1" width="4" height="4" fill="#e07a22" />
+          <rect x="9" y="0" width="1" height="1" fill="#e07a22" />
+          <rect x="12" y="0" width="1" height="1" fill="#e07a22" />
+          <rect x="11" y="2" width="1" height="1" fill="#10201a" />
+          <rect x="3" y="8" width="2" height="2" fill="#9a3412" />
+          <rect x="8" y="8" width="2" height="2" fill="#9a3412" />
+          <rect x="0" y="3" width="2" height="2" fill="#f59e0b" />
+        </svg>
+      </button>
+
+      {/* 5 HIDDEN GLOWING SQUARE PIXEL ECO ORBS */}
+      {HIDDEN_ORBS.map((orb) => {
+        const found = ecoProgress.orbsFound.includes(orb.id);
+        if (found) return null;
+        return (
+          <button
+            key={orb.id}
+            type="button"
+            onClick={() => {
+              collectOrb(orb.id);
+              soundEngine.playOrb();
+            }}
+            aria-label={`Collect ${orb.label}`}
+            title="Collect hidden Eco Orb"
+            style={{
+              left: `${orb.x}%`,
+              top: `${orb.y}%`,
+              backgroundColor: orb.bg,
+              borderColor: orb.border,
+              boxShadow: `0 0 12px ${orb.bg}`,
+              animationName: 'orbPulse',
+              animationDuration: '2.4s',
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
+            }}
+            className="fixed z-20 w-3.5 h-3.5 rounded-[3px] border-2 cursor-pointer hover:scale-125 transition-transform animate-ambient"
+          />
+        );
+      })}
+
+      {/* BOTTOM BAR: LEFT METRICS STRIP + RIGHT GUIDES BAR & COMPASS */}
+      <footer className="fixed bottom-3 inset-x-3 sm:inset-x-8 z-30 flex flex-wrap items-end justify-between gap-3 pointer-events-none animate-enter-up">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigateToModule('electricity')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#162922]/94 border border-[#f5e3a3]/25 text-[#f7f4e8] font-mono-tabular text-xs font-semibold shadow-lg hover:border-[#e6ad3a] cursor-pointer"
+          >
+            <Zap className="w-3.5 h-3.5 text-[#facc15]" />
+            {metrics.elec.toLocaleString()} kWh
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToModule('water')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#162922]/94 border border-[#f5e3a3]/25 text-[#f7f4e8] font-mono-tabular text-xs font-semibold shadow-lg hover:border-[#38bdf8] cursor-pointer"
+          >
+            <Droplets className="w-3.5 h-3.5 text-[#38bdf8]" />
+            {metrics.water.toLocaleString()} kL
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToModule('waste')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#162922]/94 border border-[#f5e3a3]/25 text-[#f7f4e8] font-mono-tabular text-xs font-semibold shadow-lg hover:border-[#4ade80] cursor-pointer"
+          >
+            <Recycle className="w-3.5 h-3.5 text-[#4ade80]" />
+            {metrics.waste.toLocaleString()} kg
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToModule('overview')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#162922]/94 border border-[#f5e3a3]/25 text-[#f7f4e8] font-mono-tabular text-xs font-semibold shadow-lg hover:border-[#e6ad3a] cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
+            {metrics.score}% Score
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToModule('guidebook')}
+            className="hidden xl:inline text-[11px] text-[#f3efe0] underline decoration-[#facc15]/60 underline-offset-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ml-1 hover:text-[#facc15] cursor-pointer"
+          >
+            Govt sources: CEA · BEE · CPHEEO · CPCB
+          </button>
+        </div>
+
+        <div className="pointer-events-auto flex flex-col items-end gap-2">
+          <button
+            type="button"
+            onClick={() => setLegendOpen(true)}
+            aria-label="Open campus compass and legend"
+            className="w-12 h-12 rounded-full bg-[#162922]/94 border-2 border-[#e6ad3a] shadow-[0_6px_18px_rgba(0,0,0,0.45)] flex items-center justify-center relative cursor-pointer hover:scale-105 transition-transform"
+          >
+            <span className="absolute -top-2 font-pixel-ui text-[8px] text-[#f7e08a] drop-shadow-[0_1px_1px_#000]">
+              N
+            </span>
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 16 16"
+              className="pixelated animate-ambient"
+              style={{
+                animationName: 'compassSpinSlow',
+                animationDuration: '6s',
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
+              }}
+              shapeRendering="crispEdges"
+            >
+              <polygon points="8,1 10,8 8,7 6,8" fill="#facc15" />
+              <polygon points="8,15 10,8 8,9 6,8" fill="#94a3b8" />
+              <polygon points="1,8 8,6 7,8 8,10" fill="#cbd5e1" />
+              <polygon points="15,8 8,6 9,8 8,10" fill="#cbd5e1" />
+              <rect x="7" y="7" width="2" height="2" fill="#162922" />
+            </svg>
+          </button>
+
+          {(() => {
+            const dockIds = ['eco', 'wattson', 'aqua', 'recy'] as const;
+            const dockActiveId = dockIds[(helloTick + 2) % dockIds.length];
+            const dockSpot = GUIDE_SPOTS.find((g) => g.id === dockActiveId) ?? GUIDE_SPOTS[2];
+            const dockGreeting =
+              dockSpot.greetings[Math.floor((helloTick + 2) / dockIds.length) % dockSpot.greetings.length];
+
+            return (
+              <div className="flex flex-col items-end gap-1.5">
+                <button
+                  key={`dock-hello-${helloTick}`}
+                  type="button"
+                  onClick={() => openGuideById(dockActiveId)}
+                  className="relative inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#fefce8] text-[#10201a] border-2 border-[#10201a] shadow-[0_3px_0_rgba(16,32,26,0.45)] font-pixel-ui text-[9px] font-bold whitespace-nowrap cursor-pointer hover:bg-[#fef08a] transition-colors animate-ambient"
+                  style={{
+                    animationName: 'dockHelloPop',
+                    animationDuration: '3.3s',
+                    animationTimingFunction: 'ease-in-out',
+                    animationFillMode: 'both',
+                  }}
+                  aria-label={`Open greeting from ${dockSpot.label}`}
+                >
+                  <span className="text-[#1b4d3a]">{dockSpot.label}:</span>
+                  <span>{dockGreeting}</span>
+                  <span className="absolute right-8 -bottom-1.5 w-2.5 h-2.5 bg-[#fefce8] border-r-2 border-b-2 border-[#10201a] rotate-45" />
+                </button>
+
+                <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#162922]/94 border border-[#f5e3a3]/28 shadow-[0_8px_26px_rgba(0,0,0,0.45)] overflow-x-auto max-w-[92vw]">
+                  <span className="font-pixel-ui text-[10px] text-[#f7e08a] pr-1 whitespace-nowrap">
+                    GUIDES
+                  </span>
+                  {dockIds.map((gId, idx) => {
+                    const isSpeaking = gId === dockActiveId;
+                    return (
+                      <button
+                        key={gId}
+                        type="button"
+                        onClick={() => openGuideById(gId)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-pixel-ui text-[10px] whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                          isSpeaking
+                            ? 'bg-[#2c4b3e] border-[#facc15] text-[#fef08a] shadow-[0_0_10px_rgba(250,204,21,0.35)]'
+                            : 'bg-[#20382e] hover:bg-[#2c4b3e] border-[#f5e3a3]/22 text-[#f7f4e8]'
+                        }`}
+                      >
+                        <span
+                          className="inline-flex animate-ambient"
+                          style={{
+                            animationName: 'guideDockWiggle',
+                            animationDuration: `${isSpeaking ? 0.95 : 2.1 + idx * 0.28}s`,
+                            animationTimingFunction: 'ease-in-out',
+                            animationIterationCount: 'infinite',
+                            animationDelay: `${idx * -0.35}s`,
+                          }}
+                        >
+                          <GuidePixelSprite guideId={gId} size={20} headOnly />
+                        </span>
+                        {gId.toUpperCase()}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </footer>
 
@@ -816,7 +1302,7 @@ export function HomeScreen() {
           <div className="pointer-events-auto w-full max-w-lg">
             <EarthPopupFrame
               inline
-              kicker="Campus Guide"
+              kicker="CAMPUS GUIDE"
               title={activeGuide.name}
               subtitle={activeGuide.title}
               icon={<GuidePixelSprite guideId={activeGuide.id} size={26} headOnly />}
@@ -826,16 +1312,16 @@ export function HomeScreen() {
               bodyClassName="p-5 space-y-3.5"
               footer={
                 <>
-                  <span className="text-xs text-[#4b5f54]">Meet {activeGuide.name} on the interactive map</span>
+                  <span className="text-xs text-[#4b5f54]">Meet {activeGuide.name} inside the campus map</span>
                   <button
                     type="button"
                     onClick={() => {
                       setActiveGuide(null);
                       setActivePage('explore');
                     }}
-                    className="text-xs font-semibold px-3.5 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-white cursor-pointer"
+                    className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
                   >
-                    Open Explore Campus
+                    Meet in Explore Campus
                   </button>
                 </>
               }
@@ -849,18 +1335,12 @@ export function HomeScreen() {
         </div>
       )}
 
-      {/* BUILDING OVERVIEW POPUP */}
+      {/* INFO-ONLY Building Overview Card */}
       {infoBuilding && (
         <EarthPopupFrame
-          kicker={
-            infoBuilding.category === 'garden'
-              ? 'Open Air Zone'
-              : infoBuilding.isConcept
-                ? 'Concept Station'
-                : `${infoBuilding.code} · Campus Block`
-          }
+          kicker={infoBuilding.category === 'garden' ? 'OPEN AIR ZONE' : infoBuilding.isConcept ? 'PROPOSED CONCEPT STATION' : `${infoBuilding.code} · CAMPUS BLOCK`}
           title={infoBuilding.name}
-          subtitle={infoBuilding.interiorRooms.slice(0, 2).join(' · ')}
+          subtitle={infoBuilding.interiorRooms.slice(0, 2).join(' & ')}
           icon={<Building2 className="w-5 h-5" />}
           onClose={() => {
             setInfoBuilding(null);
@@ -876,20 +1356,20 @@ export function HomeScreen() {
                   <button
                     type="button"
                     onClick={() => setTourIndex((tourIndex - 1 + TOUR_STOPS.length) % TOUR_STOPS.length)}
-                    className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-[#d5dfd8] text-[#1e2f26] hover:border-[#1b4d3a] cursor-pointer"
+                    className="font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#f4faf3] border border-[#9db4a4] text-[#1e2f26] hover:border-[#1b4d3a] cursor-pointer"
                   >
                     Prev
                   </button>
                   <button
                     type="button"
                     onClick={() => setTourIndex((tourIndex + 1) % TOUR_STOPS.length)}
-                    className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#e6ad3a] text-[#10201a] hover:bg-[#f0ba4b] cursor-pointer"
+                    className="font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#e6ad3a] text-[#10201a] border border-[#7d5a12] font-bold cursor-pointer"
                   >
                     Next Stop
                   </button>
                 </div>
               ) : (
-                <span className="text-xs text-[#4b5f54]">Open Explore Campus for live building metrics</span>
+                <span className="text-xs text-[#4b5f54]">Open Explore Campus for full live metrics</span>
               )}
               <button
                 type="button"
@@ -898,7 +1378,7 @@ export function HomeScreen() {
                   setTourIndex(null);
                   setActivePage('explore');
                 }}
-                className="text-xs font-semibold px-4 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-white cursor-pointer"
+                className="font-pixel-ui text-[10px] px-4 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
               >
                 Enter Campus
               </button>
@@ -923,17 +1403,46 @@ export function HomeScreen() {
               ? 'Proposed concept kiosk designed to model future solar, rainwater harvesting, and waste-sorting workflows on the ABBS green lawns.'
               : infoBuilding.category === 'garden'
                 ? 'Healthy green cover supports local biodiversity, naturally cools surrounding pathways, and encourages outdoor community gatherings.'
-                : `Resource auditing tracks electricity, water, and waste efficiency across ${infoBuilding.name} (${infoBuilding.floors} floor${infoBuilding.floors === 1 ? '' : 's'}, ${infoBuilding.floorAreaSqm.toLocaleString()} m²) to guide campus conservation targets.`}
+                : `Resource auditing tracks electricity, water, and waste efficiency across ${infoBuilding.name} (${infoBuilding.floors} floor${infoBuilding.floors === 1 ? '' : 's'}, ${infoBuilding.floorAreaSqm.toLocaleString()} sq m) to guide campus conservation targets.`}
           </EarthPopupFocusBox>
         </EarthPopupFrame>
       )}
 
-      {/* LEGEND POPUP */}
+      {/* Wooden Eco Notice Board Popup */}
+      {noticeOpen && (
+        <EarthPopupFrame
+          kicker="CAMPUS BULLETIN"
+          title="ABBS Eco Notice Board"
+          subtitle="Interactive Diorama Hints & Activities"
+          icon={<Leaf className="w-5 h-5" />}
+          onClose={() => setNoticeOpen(false)}
+          closeLabel="Close notice board"
+          maxWidthClass="max-w-[540px]"
+          bodyClassName="p-5 sm:p-6 space-y-4"
+        >
+          <p className="text-[14px] text-[#1e2f26] leading-relaxed">
+            Explore the sunlit ABBS courtyard, discover interactive secrets, and track your sustainability progress right from the Home diorama.
+          </p>
+          <EarthPopupCheckGrid
+            items={[
+              `Collect 5 hidden Eco Orbs (${ecoProgress.orbsFound.length}/5 found)`,
+              'Click strolling guides to read eco tips',
+              'Switch Monsoon to Sunny for a rainbow',
+              'Click bottom resource pills for dashboards',
+            ]}
+          />
+          <EarthPopupFocusBox label="Daily Mission">
+            Click the drifting paper plane in the sky or open the Eco Hub to complete today&apos;s sustainability mission and build your streak.
+          </EarthPopupFocusBox>
+        </EarthPopupFrame>
+      )}
+
+      {/* Legend & Compass Popup */}
       {legendOpen && (
         <EarthPopupFrame
-          kicker="Orientation"
-          title="Campus Legend & Scene Guide"
-          subtitle="How to navigate Earthlytics"
+          kicker="ORIENTATION GUIDE"
+          title="Campus Legend & Compass"
+          subtitle="Quick Map Key for Earthlytics Diorama"
           icon={<Compass className="w-5 h-5" />}
           onClose={() => setLegendOpen(false)}
           closeLabel="Close legend"
@@ -941,18 +1450,18 @@ export function HomeScreen() {
           bodyClassName="p-5 sm:p-6 space-y-4"
         >
           <p className="text-[14px] text-[#1e2f26] leading-relaxed">
-            The home view stays intentionally calm. Use the <strong>Scene</strong> menu anytime to toggle building labels, weather, sound, or strolling guides.
+            Every marker on the ABBS campus diorama is interactive. Click items below to learn, explore, or inspect sustainability records.
           </p>
           <EarthPopupCheckGrid
             items={[
-              'Bottom metrics link directly to audit tabs',
-              'Explore Campus opens the interactive 2D map',
-              'Dashboard runs the 5-step HLT-EI-15 workflow',
-              'Any Campus evaluates external universities',
+              'Building Plaques: info-only overviews',
+              'Sky Tip Pills: quick Eco Hub shortcuts',
+              'Guide Sprites: Eco, Wattson, Aqua & Recy',
+              'Glowing Squares: hidden scavenger orbs',
             ]}
           />
-          <EarthPopupFocusBox label="Interactive Campus Map">
-            All pixel-art guides (Eco, Wattson, Aqua, and Recy), collectible orbs, and walk-around campus controls live inside Explore Campus.
+          <EarthPopupFocusBox label="Live Resource Strip">
+            The bottom-left metric pills summarize current campus demo figures and link straight into Electricity, Water, Waste, and Overview dashboards.
           </EarthPopupFocusBox>
         </EarthPopupFrame>
       )}

@@ -71,19 +71,6 @@ export interface ConservationTask {
   dueDate: string;
 }
 
-export type EvidenceType =
-  | 'utility_bill'
-  | 'sub_meter'
-  | 'photo_log'
-  | 'weigh_slip'
-  | 'proposal_model';
-
-export type VerificationStatus =
-  | 'unverified'
-  | 'pending_review'
-  | 'verified'
-  | 'rejected';
-
 export interface Intervention {
   id: string;
   title: string;
@@ -94,17 +81,6 @@ export interface Intervention {
   afterMetric: string;
   annualSavingInr: number;
   co2SavedKg: number;
-  // Evidence verification fields
-  baselinePeriod: string;
-  baselineRecord: string;
-  followUpPeriod: string;
-  followUpRecord: string;
-  evidenceType: EvidenceType;
-  evidenceRef: string;
-  verifierName: string;
-  verifiedAt?: string;
-  verificationStatus: VerificationStatus;
-  verificationNotes?: string;
 }
 
 export interface DepartmentRecord {
@@ -130,21 +106,11 @@ export interface AnomalyAlert {
   id: string;
   buildingId: string;
   resource: ResourceType;
-  month: string;
   severity: 'low' | 'medium' | 'high';
   summary: string;
   deviationPct: number;
   status: 'open' | 'investigating' | 'resolved';
   detectedAt: string;
-  // Diagnostic explanation fields
-  unit: 'kWh' | 'kL' | 'kg';
-  actualValue: number;
-  baselineMean: number;
-  baselineWindow: string;
-  thresholdRule: string;
-  reasonFlagged: string;
-  contributingFactors: string[];
-  recommendedChecks: string[];
 }
 
 export interface HistoryEntry {
@@ -199,8 +165,62 @@ export interface AvatarConfig {
 
 export type AppPage = 'home' | 'explore' | 'platform';
 
+export type NormalizationBasis = 'occupancy' | 'floor_area';
+
+export interface AuditAssumptions {
+  electricityTariffInr: number;
+  waterTariffInr: number;
+  gridEmissionFactorKgPerKwh: number;
+  compostDiversionTargetPct: number;
+  wetWasteSharePct: number;
+  landfillHaulEnergyKwhPerKg: number;
+  fertilizerEnergySavedKwhPerKg: number;
+  irrigationPumpEnergyKwhPerKg: number;
+  biogasSharePct: number;
+  biogasKwhPerKg: number;
+  weatherNote: string;
+  occupancyBasisNote: string;
+}
+
+export interface BeforeAfterChangeRecord {
+  id: string;
+  title: string;
+  buildingId: string;
+  resource: ResourceType;
+  baselinePeriod: string;
+  afterPeriod: string;
+  beforeValue: number;
+  afterValue: number;
+  unit: 'kWh' | 'kL' | 'kg';
+  occupancyAtBaseline: number;
+  occupancyAtAfter: number;
+  floorAreaSqm: number;
+  actionSummary: string;
+  ownerName: string;
+  departmentCode: DepartmentCode;
+  status: 'planned' | 'in_progress' | 'verified';
+  assumptionsNote: string;
+  isDemoEvidence?: boolean;
+  updatedAt: string;
+}
+
+export interface CompostEnergyImpact {
+  totalOrganicWasteKg: number;
+  divertedWetWasteKg: number;
+  compostYieldKg: number;
+  haulageEnergySavedKwh: number;
+  fertilizerEnergySavedKwh: number;
+  irrigationEnergySavedKwh: number;
+  biogasEnergyKwh: number;
+  totalEnergyEquivalentKwh: number;
+  annualEnergyEquivalentKwh: number;
+  estimatedAnnualSavingInr: number;
+  estimatedCo2AvoidedKgPerYear: number;
+}
+
 export type PlatformModule =
   | 'overview'
+  | 'audit_workflow'
   | 'buildings'
   | 'electricity'
   | 'water'
@@ -221,41 +241,5 @@ export type PlatformModule =
   | 'departments'
   | 'guidebook'
   | 'notifications'
-  | 'settings'
-  | 'general_campus';
+  | 'settings';
 
-export interface CustomCampusArea {
-  id: string;
-  name: string;
-  category:
-    | 'Academic Block'
-    | 'Library'
-    | 'Hostel'
-    | 'Cafeteria / Mess'
-    | 'Laboratories'
-    | 'Administrative'
-    | 'Auditorium'
-    | 'Sports / Outdoor'
-    | 'Other';
-  areaSqm: number;
-  occupants: number;
-  electricityKwh: number;
-  waterKl: number;
-  wasteKg: number;
-  recycledPct: number;
-}
-
-export interface CustomCampus {
-  id: string;
-  name: string;
-  location: string;
-  campusType: string;
-  academicYear: string;
-  totalStudents: number;
-  electricityTariffInr: number;
-  waterTariffInr: number;
-  gridEmissionFactorKgPerKwh: number;
-  wasteTargetPct: number;
-  updatedAt: string;
-  areas: CustomCampusArea[];
-}
