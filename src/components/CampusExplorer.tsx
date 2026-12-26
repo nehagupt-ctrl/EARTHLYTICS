@@ -116,7 +116,16 @@ export function CampusExplorer() {
       private pennant!: Phaser.GameObjects.Rectangle;
       private targetPoint: { x: number; y: number } | null = null;
       private keys!: Record<string, Phaser.Input.Keyboard.Key>;
-      private npcContainers: Array<{ npc: GuideNPC; cont: Phaser.GameObjects.Container; baseX: number; phase: number }> = [];
+      private npcContainers: Array<{
+        npc: GuideNPC;
+        cont: Phaser.GameObjects.Container;
+        helloBubble: Phaser.GameObjects.Text;
+        baseX: number;
+        baseY: number;
+        prevX: number;
+        phase: number;
+        lastSayIndex: number;
+      }> = [];
       private students: Array<{ sprite: Phaser.GameObjects.Container; y: number; minX: number; maxX: number; speed: number; dir: number }> = [];
       private butterflies: Array<{ gfx: Phaser.GameObjects.Rectangle; bx: number; by: number; phase: number }> = [];
       private clouds: Phaser.GameObjects.Ellipse[] = [];
@@ -239,7 +248,18 @@ export function CampusExplorer() {
               padding: { x: 3, y: 1 },
             })
             .setOrigin(0.5);
-          cont.add([sh, body, head, hat, tag]);
+          const helloBubble = this.add
+            .text(0, -45, `Hello! I'm ${npc.name}!`, {
+              fontFamily: 'Silkscreen, monospace',
+              fontSize: '9px',
+              color: '#10201a',
+              backgroundColor: '#fefce8',
+              padding: { x: 5, y: 2 },
+            })
+            .setOrigin(0.5);
+          helloBubble.setStroke('#10201a', 1);
+          helloBubble.setAlpha(0);
+          cont.add([sh, body, head, hat, tag, helloBubble]);
           cont.setSize(32, 36).setInteractive({ useHandCursor: true });
           cont.on('pointerover', () => {
             this.tweens.add({ targets: cont, y: cont.y - 4, duration: 120, yoyo: true });
@@ -247,7 +267,16 @@ export function CampusExplorer() {
           cont.on('pointerdown', () =>
             triggerTarget({ type: 'npc', id: npc.id, label: npc.name, x: cont.x, y: cont.y })
           );
-          this.npcContainers.push({ npc, cont, baseX: npc.x, phase: idx * 1.4 });
+          this.npcContainers.push({
+            npc,
+            cont,
+            helloBubble,
+            baseX: npc.x,
+            baseY: npc.y,
+            prevX: npc.x,
+            phase: idx * 1.4,
+            lastSayIndex: -1,
+          });
         });
 
         // Ambient strolling pixel students along sandstone walkways
@@ -410,9 +439,29 @@ export function CampusExplorer() {
           this.cameras.main.setZoom(Phaser.Math.Linear(curZoom, zoomTargetRef.current, 0.14));
         }
 
-        // NPC gentle patrol
-        this.npcContainers.forEach((n) => {
-          n.cont.x = n.baseX + Math.sin(time * 0.001 + n.phase) * n.npc.patrolRadius;
+        // NPC patrol with walking bob & periodic Hello speech prompts
+        const helloPhrases = ['Hello!', 'Hi there!', 'Welcome!', 'Say hi!'];
+        const activeSpeakerIdx = Math.floor(time / 3600) % Math.max(1, this.npcContainers.length);
+        const cycleProgress = (time % 3600) / 3600;
+        this.npcContainers.forEach((n, idx) => {
+          const nextX = n.baseX + Math.sin(time * 0.001 + n.phase) * n.npc.patrolRadius;
+          const isMoving = Math.abs(nextX - n.prevX) > 0.02;
+          n.prevX = nextX;
+          n.cont.x = nextX;
+          n.cont.y = n.baseY + (isMoving ? Math.sin(time * 0.012 + n.phase) * 2.5 : 0);
+
+          if (idx === activeSpeakerIdx) {
+            const phraseIdx = Math.floor(time / (3600 * this.npcContainers.length)) % helloPhrases.length;
+            if (n.lastSayIndex !== phraseIdx) {
+              n.lastSayIndex = phraseIdx;
+              n.helloBubble.setText(`${helloPhrases[phraseIdx]} I'm ${n.npc.name}`);
+            }
+            const alpha = cycleProgress < 0.14 ? cycleProgress / 0.14 : cycleProgress > 0.82 ? (1 - cycleProgress) / 0.18 : 1;
+            n.helloBubble.setAlpha(Phaser.Math.Clamp(alpha, 0, 1));
+            n.helloBubble.y = -45 - Math.sin(cycleProgress * Math.PI) * 3;
+          } else {
+            n.helloBubble.setAlpha(0);
+          }
         });
 
         // Ambient students walking

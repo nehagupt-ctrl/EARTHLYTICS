@@ -121,11 +121,56 @@ const PLAQUES: PlaqueConfig[] = [
   },
 ];
 
-const GUIDE_SPOTS: Array<{ id: string; x: number; y: number; label: string }> = [
-  { id: 'recy', x: 21, y: 76.5, label: 'RECY' },
-  { id: 'wattson', x: 52.5, y: 61.5, label: 'WATTSON' },
-  { id: 'eco', x: 55.5, y: 74.5, label: 'ECO' },
-  { id: 'aqua', x: 70.5, y: 61.5, label: 'AQUA' },
+const GUIDE_SPOTS: Array<{
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  dist: number;
+  dur: number;
+  dir: 'right' | 'left';
+  greetings: string[];
+}> = [
+  {
+    id: 'recy',
+    x: 21,
+    y: 76.5,
+    label: 'RECY',
+    dist: 42,
+    dur: 9.5,
+    dir: 'right',
+    greetings: ['Hello! Sort waste!', 'Hi! Reduce & reuse!'],
+  },
+  {
+    id: 'wattson',
+    x: 52.5,
+    y: 61.5,
+    label: 'WATTSON',
+    dist: 48,
+    dur: 10.5,
+    dir: 'left',
+    greetings: ['Hello! AC at 24°C!', 'Hey! Save energy!'],
+  },
+  {
+    id: 'eco',
+    x: 55.5,
+    y: 74.5,
+    label: 'ECO',
+    dist: 56,
+    dur: 11.2,
+    dir: 'right',
+    greetings: ['Hello! Welcome!', 'Hi, Explorer!'],
+  },
+  {
+    id: 'aqua',
+    x: 70.5,
+    y: 61.5,
+    label: 'AQUA',
+    dist: 40,
+    dur: 9.8,
+    dir: 'left',
+    greetings: ['Hello! Save water!', 'Hi! Refill bottle!'],
+  },
 ];
 
 const TOUR_STOPS = ['lib', 'ary', 'rat', 'adm', 'caf', 'wtk'];
@@ -157,9 +202,26 @@ export function HomeScreen() {
 
   // Interactive easter eggs
   const [ripples, setRipples] = useState<Array<{ id: number; x: number; y: number }>>([]);
+  const [leafBursts, setLeafBursts] = useState<Array<{ id: number; x: number; y: number }>>([]);
   const [catMeow, setCatMeow] = useState(false);
   const [rainbowVisible, setRainbowVisible] = useState(false);
   const [tourIndex, setTourIndex] = useState<number | null>(null);
+  const [helloTick, setHelloTick] = useState(0);
+
+  // Cycle friendly "Hello!" prompts across strolling guides
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setHelloTick((prev) => prev + 1);
+    }, 3400);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const triggerLeafBurst = (x: number, y: number) => {
+    const id = Date.now();
+    setLeafBursts((prev) => [...prev.slice(-3), { id, x, y }]);
+    soundEngine.playChime(740);
+    window.setTimeout(() => setLeafBursts((prev) => prev.filter((l) => l.id !== id)), 1200);
+  };
 
   // Live bottom-left metrics computed from campus logs
   const metrics = useMemo(() => {
@@ -304,14 +366,99 @@ export function HomeScreen() {
         </div>
       )}
 
-      {/* Diwali lanterns */}
+      {/* Soft sunlit diagonal golden sunbeams in Day / Sunset */}
+      {sky !== 'night' && weather !== 'monsoon' && (
+        <div className="fixed inset-0 pointer-events-none overflow-hidden z-[5]">
+          {[18, 46, 72].map((leftPct, i) => (
+            <div
+              key={`beam-${i}`}
+              className="absolute -top-24 h-[130vh] w-28 sm:w-40 animate-ambient"
+              style={{
+                left: `${leftPct}%`,
+                background:
+                  sky === 'sunset'
+                    ? 'linear-gradient(180deg, rgba(251,191,36,0.28) 0%, rgba(251,146,60,0.04) 70%, transparent 100%)'
+                    : 'linear-gradient(180deg, rgba(254,249,195,0.26) 0%, rgba(254,249,195,0.03) 70%, transparent 100%)',
+                animation: `sunbeamPulse ${7 + i * 2}s ease-in-out infinite`,
+                animationDelay: `${i * -1.8}s`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Floating ambient pixel sparkle motes */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-[8]">
+        {[
+          { x: 14, y: 26, c: '#fef08a', d: 0 },
+          { x: 34, y: 46, c: '#86efac', d: 0.7 },
+          { x: 58, y: 30, c: '#f9a8d4', d: 1.4 },
+          { x: 74, y: 52, c: '#7dd3fc', d: 2.1 },
+          { x: 88, y: 27, c: '#fde047', d: 1.1 },
+          { x: 24, y: 74, c: '#bbf7d0', d: 0.4 },
+          { x: 66, y: 68, c: '#fef08a', d: 1.8 },
+          { x: 48, y: 34, c: '#bae6fd', d: 2.6 },
+        ].map((sp, i) => (
+          <div
+            key={`sp-${i}`}
+            className="absolute w-1.5 h-1.5 rounded-[1px] animate-ambient"
+            style={{
+              left: `${sp.x}%`,
+              top: `${sp.y}%`,
+              backgroundColor: sp.c,
+              boxShadow: `0 0 6px ${sp.c}`,
+              animation: `sparkleFloat ${3.2 + (i % 3) * 0.9}s ease-in-out infinite`,
+              animationDelay: `${sp.d}s`,
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Diwali lanterns with gentle sway */}
       {season === 'diwali' && (
         <div className="fixed top-20 inset-x-0 flex justify-around pointer-events-none px-12 z-10">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={`lantern-${i}`} className="flex flex-col items-center">
+            <div
+              key={`lantern-${i}`}
+              className="flex flex-col items-center animate-ambient"
+              style={{
+                animation: `lanternSway ${2.6 + (i % 3) * 0.5}s ease-in-out infinite`,
+                animationDelay: `${i * -0.35}s`,
+              }}
+            >
               <div className="w-0.5 h-4 bg-[#facc15]/80" />
               <div className="w-4 h-5 bg-[#f59e0b] border border-[#10201a] shadow-[0_0_12px_rgba(250,204,21,0.85)]" />
             </div>
+          ))}
+        </div>
+      )}
+
+      {/* Breezy wind streaks & drifting neem leaves */}
+      {(weather === 'breezy' || season === 'earth_day') && (
+        <div className="fixed inset-0 pointer-events-none overflow-hidden z-10">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <div
+              key={`breeze-${i}`}
+              className="absolute h-[2px] rounded-full bg-white/45 animate-ambient"
+              style={{
+                top: `${16 + i * 11}%`,
+                width: `${56 + (i % 3) * 28}px`,
+                animation: `breezeStreak ${4.2 + (i % 3) * 1.1}s linear infinite`,
+                animationDelay: `${i * -1.4}s`,
+              }}
+            />
+          ))}
+          {Array.from({ length: 9 }).map((_, i) => (
+            <div
+              key={`fleaf-${i}`}
+              className="absolute w-2.5 h-1.5 border border-[#10201a]/60 animate-ambient"
+              style={{
+                left: `${(i * 11 + 5) % 95}%`,
+                backgroundColor: i % 2 === 0 ? '#4ade80' : '#facc15',
+                animation: `leafDriftFall ${7 + (i % 4) * 1.8}s linear infinite`,
+                animationDelay: `${i * -1.6}s`,
+              }}
+            />
           ))}
         </div>
       )}
@@ -341,24 +488,105 @@ export function HomeScreen() {
         </div>
       )}
 
-      {/* Subtle drifting pixel cloud + clickable paper plane */}
-      <button
-        type="button"
-        onClick={() => {
-          soundEngine.playChime(784);
-          showToast('Fluffy Bengaluru cloud puffed!');
-        }}
-        aria-label="Clickable pixel cloud"
-        style={{ left: '61%', top: '24%' }}
-        className="fixed z-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer opacity-80 hover:opacity-100 hidden md:block"
-      >
-        <svg width="96" height="28" viewBox="0 0 32 10" className="pixelated" shapeRendering="crispEdges">
-          <rect x="6" y="4" width="20" height="5" fill="#f1f5f9" />
-          <rect x="11" y="1" width="10" height="4" fill="#ffffff" />
-          <rect x="2" y="6" width="28" height="3" fill="#e2e8f0" />
-        </svg>
-      </button>
+      {/* Drifting fluffy pixel clouds */}
+      <div className="fixed inset-x-0 top-[76px] h-40 pointer-events-none overflow-hidden z-10 hidden md:block">
+        {[
+          { top: 18, w: 96, dur: 46, delay: -12 },
+          { top: 72, w: 74, dur: 58, delay: -34 },
+          { top: 44, w: 112, dur: 64, delay: -52 },
+        ].map((cl, i) => (
+          <button
+            key={`cloud-${i}`}
+            type="button"
+            onClick={() => {
+              soundEngine.playChime(784);
+              showToast('Fluffy Bengaluru cloud puffed!');
+            }}
+            aria-label="Clickable pixel cloud"
+            className="pointer-events-auto absolute cursor-pointer opacity-80 hover:opacity-100 transition-opacity animate-ambient"
+            style={{
+              top: `${cl.top}px`,
+              animation: `driftCloud ${cl.dur}s linear infinite`,
+              animationDelay: `${cl.delay}s`,
+            }}
+          >
+            <svg width={cl.w} height={Math.round(cl.w * 0.3)} viewBox="0 0 32 10" className="pixelated" shapeRendering="crispEdges">
+              <rect x="6" y="4" width="20" height="5" fill="#f1f5f9" />
+              <rect x="11" y="1" width="10" height="4" fill="#ffffff" />
+              <rect x="2" y="6" width="28" height="3" fill="#e2e8f0" />
+            </svg>
+          </button>
+        ))}
+      </div>
 
+      {/* Tiny gliding pixel birds across distant hills */}
+      {sky !== 'night' && (
+        <div className="fixed inset-x-0 top-[22%] h-24 pointer-events-none overflow-hidden z-10 hidden sm:block">
+          {[
+            { top: 12, dur: 32, delay: -6 },
+            { top: 32, dur: 38, delay: -19 },
+            { top: 20, dur: 42, delay: -28 },
+          ].map((b, i) => (
+            <div
+              key={`bird-${i}`}
+              className="absolute animate-ambient"
+              style={{
+                top: `${b.top}px`,
+                animation: `birdGlide ${b.dur}s linear infinite`,
+                animationDelay: `${b.delay}s`,
+              }}
+            >
+              <svg
+                width="16"
+                height="8"
+                viewBox="0 0 8 4"
+                className="pixelated animate-ambient"
+                style={{ animation: `birdFlap 0.65s ease-in-out infinite`, animationDelay: `${i * 0.2}s` }}
+                shapeRendering="crispEdges"
+              >
+                <rect x="0" y="1" width="2" height="1" fill="#1e293b" />
+                <rect x="2" y="2" width="4" height="1" fill="#1e293b" />
+                <rect x="6" y="1" width="2" height="1" fill="#1e293b" />
+              </svg>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Fluttering butterflies over courtyard & flowers */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-[15]">
+        {[
+          { left: '23%', top: '52%', color: '#facc15', dur: 6.4, delay: 0 },
+          { left: '66%', top: '58%', color: '#7dd3fc', dur: 7.2, delay: -2.4 },
+          { left: '46%', top: '70%', color: '#f9a8d4', dur: 5.8, delay: -1.1 },
+        ].map((bf, i) => (
+          <div
+            key={`bf-${i}`}
+            className="absolute animate-ambient"
+            style={{
+              left: bf.left,
+              top: bf.top,
+              animation: `butterflyPath ${bf.dur}s ease-in-out infinite`,
+              animationDelay: `${bf.delay}s`,
+            }}
+          >
+            <svg
+              width="16"
+              height="12"
+              viewBox="0 0 8 6"
+              className="pixelated animate-ambient"
+              style={{ animation: 'flutterWing 0.45s ease-in-out infinite' }}
+              shapeRendering="crispEdges"
+            >
+              <rect x="0" y="1" width="3" height="3" fill={bf.color} />
+              <rect x="5" y="1" width="3" height="3" fill={bf.color} />
+              <rect x="3" y="1" width="2" height="4" fill="#10201a" />
+            </svg>
+          </div>
+        ))}
+      </div>
+
+      {/* Soaring clickable paper plane -> opens Eco Hub Daily Mission */}
       <button
         type="button"
         onClick={() => {
@@ -367,17 +595,17 @@ export function HomeScreen() {
         }}
         title="Paper plane — open Daily Eco Mission"
         aria-label="Open Daily Mission from paper plane"
-        className="fixed left-[61.5%] top-[28.5%] z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer hover:scale-125 transition-transform hidden md:block"
+        className="fixed left-0 top-[24%] z-20 cursor-pointer hover:scale-125 transition-transform hidden md:block animate-ambient"
+        style={{ animation: 'paperPlaneFlight 26s linear infinite' }}
       >
-        <svg width="26" height="12" viewBox="0 0 13 6" className="pixelated" shapeRendering="crispEdges">
-          <rect x="0" y="2" width="13" height="1" fill="#334155" />
-          <rect x="5" y="1" width="3" height="3" fill="#f8fafc" />
-          <rect x="6" y="2" width="1" height="1" fill="#1e3a8a" />
+        <svg width="34" height="20" viewBox="0 0 18 11" className="pixelated drop-shadow-sm" shapeRendering="crispEdges">
+          <polygon points="0,5 17,0 13,10 8,6" fill="#ffffff" stroke="#10201a" strokeWidth="1" />
+          <line x1="8" y1="6" x2="17" y2="0" stroke="#1e3a8a" strokeWidth="1" />
         </svg>
       </button>
 
       {/* FLOATING ROUNDED DARK-FOREST NAVBAR */}
-      <header className="fixed top-3 inset-x-3 sm:inset-x-8 z-40">
+      <header className="fixed top-3 inset-x-3 sm:inset-x-8 z-40 animate-enter-down">
         <div className="mx-auto max-w-[1440px] flex items-center justify-between gap-4 px-4 sm:px-5 py-2.5 rounded-2xl bg-[#162922]/94 backdrop-blur-md border border-[#f5e3a3]/28 shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
           {/* Brand Logo */}
           <button
@@ -446,7 +674,7 @@ export function HomeScreen() {
       </header>
 
       {/* RIGHT-ALIGNED ATMOSPHERIC TOOLBAR CHIPS */}
-      <div className="fixed top-[78px] right-3 sm:right-8 z-30 flex items-center gap-1.5 overflow-x-auto max-w-[calc(100vw-24px)] pb-1">
+      <div className="fixed top-[78px] right-3 sm:right-8 z-30 flex items-center gap-1.5 overflow-x-auto max-w-[calc(100vw-24px)] pb-1 animate-enter-down">
         <button
           type="button"
           onClick={cycleSky}
@@ -535,7 +763,7 @@ export function HomeScreen() {
       </div>
 
       {/* LEFT FLOATING DARK-FOREST HERO CARD */}
-      <section className="fixed top-[92px] sm:top-[100px] left-3 sm:left-8 z-30 w-[calc(100vw-24px)] max-w-[408px] rounded-2xl bg-[#182c24]/92 backdrop-blur-md border border-[#f5e3a3]/24 p-5 sm:p-6 shadow-[0_14px_38px_rgba(0,0,0,0.5)]">
+      <section className="fixed top-[92px] sm:top-[100px] left-3 sm:left-8 z-30 w-[calc(100vw-24px)] max-w-[408px] rounded-2xl bg-[#182c24]/92 backdrop-blur-md border border-[#f5e3a3]/24 p-5 sm:p-6 shadow-[0_14px_38px_rgba(0,0,0,0.5)] animate-enter-hero">
         <div className="flex items-center gap-3.5">
           <EarthlyticsLogoBadge size={44} />
           <div>
@@ -575,9 +803,9 @@ export function HomeScreen() {
         </div>
       </section>
 
-      {/* FLOATING PIXEL SKY TIP PILLS */}
+      {/* FLOATING PIXEL SKY TIP PILLS (gently bobbing) */}
       <div className="hidden md:block">
-        {SKY_TIPS.map((tip) => {
+        {SKY_TIPS.map((tip, idx) => {
           const Icon = tip.icon;
           return (
             <button
@@ -587,8 +815,13 @@ export function HomeScreen() {
                 soundEngine.playChime(700);
                 openEcoHub('daily');
               }}
-              style={{ left: `${tip.x}%`, top: `${tip.y}%` }}
-              className="fixed z-20 -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#182c24]/94 border border-[#e6ad3a]/70 text-[#f7f4e8] font-pixel-ui text-[10px] shadow-[0_6px_16px_rgba(0,0,0,0.35)] hover:scale-105 hover:border-[#facc15] transition-transform whitespace-nowrap cursor-pointer"
+              style={{
+                left: `${tip.x}%`,
+                top: `${tip.y}%`,
+                animation: `tipFloat ${3.6 + idx * 0.55}s ease-in-out infinite`,
+                animationDelay: `${idx * -0.9}s`,
+              }}
+              className="fixed z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#182c24]/94 border border-[#e6ad3a]/70 text-[#f7f4e8] font-pixel-ui text-[10px] shadow-[0_6px_16px_rgba(0,0,0,0.35)] hover:border-[#facc15] transition-colors whitespace-nowrap cursor-pointer animate-ambient"
             >
               <Icon className={`w-3.5 h-3.5 ${tip.iconColor}`} />
               {tip.text}
@@ -597,14 +830,30 @@ export function HomeScreen() {
         })}
       </div>
 
-      {/* CLICKABLE POND SPLASH ZONE (aligned over the koi pond in the ABBS panorama) */}
+      {/* CLICKABLE POND SPLASH ZONE + shimmering water glints */}
       <button
         type="button"
         onClick={triggerPondSplash}
         title="Click pond for splash ripples"
         aria-label="Splash pond ripples"
-        className="fixed left-[12%] bottom-[12%] w-[16%] h-[18%] z-10 cursor-pointer rounded-full bg-transparent"
+        className="fixed left-[72%] bottom-[11%] w-[18%] h-[16%] z-10 cursor-pointer rounded-full bg-transparent"
       >
+        {[
+          { left: '28%', top: '42%', delay: '0s' },
+          { left: '62%', top: '58%', delay: '1.1s' },
+          { left: '46%', top: '72%', delay: '2.2s' },
+        ].map((g, i) => (
+          <span
+            key={`glint-${i}`}
+            className="absolute w-5 h-1 rounded-full bg-white/70 pointer-events-none animate-ambient"
+            style={{
+              left: g.left,
+              top: g.top,
+              animation: 'pondGlint 2.8s ease-in-out infinite',
+              animationDelay: g.delay,
+            }}
+          />
+        ))}
         {ripples.map((r) => (
           <span
             key={r.id}
@@ -618,8 +867,50 @@ export function HomeScreen() {
         ))}
       </button>
 
+      {/* CLICKABLE TREE CANOPY LEAF BURSTS */}
+      {[
+        { x: 20, y: 54, label: 'Neem tree canopy' },
+        { x: 42, y: 39, label: 'Courtyard tree canopy' },
+        { x: 92, y: 60, label: 'Bougainvillea tree canopy' },
+      ].map((tr, i) => (
+        <button
+          key={`tree-${i}`}
+          type="button"
+          onClick={() => triggerLeafBurst(tr.x, tr.y)}
+          title="Click tree for falling leaves"
+          aria-label={tr.label}
+          className="fixed w-16 h-16 -translate-x-1/2 -translate-y-1/2 z-10 cursor-pointer rounded-full bg-transparent"
+          style={{ left: `${tr.x}%`, top: `${tr.y}%` }}
+        />
+      ))}
+      {leafBursts.map((lb) => (
+        <div
+          key={lb.id}
+          className="fixed z-20 pointer-events-none"
+          style={{ left: `${lb.x}%`, top: `${lb.y}%` }}
+        >
+          {[
+            { tx: '-34px', ty: '42px', c: '#4ade80' },
+            { tx: '28px', ty: '48px', c: '#16a34a' },
+            { tx: '-8px', ty: '58px', c: '#facc15' },
+            { tx: '18px', ty: '28px', c: '#86efac' },
+          ].map((leaf, idx) => (
+            <span
+              key={idx}
+              className="absolute w-2.5 h-2 border border-[#10201a]"
+              style={{
+                backgroundColor: leaf.c,
+                ['--tx' as string]: leaf.tx,
+                ['--ty' as string]: leaf.ty,
+                animation: 'leafScatter 1.15s ease-out forwards',
+              }}
+            />
+          ))}
+        </div>
+      ))}
+
       {/* CAMPUS BUILDING HOTSPOT PLAQUES (styled like reference screenshot) */}
-      {PLAQUES.map((plaque) => {
+      {PLAQUES.map((plaque, idx) => {
         const Icon = plaque.icon;
         const b = buildings.find((item) => item.id === plaque.buildingId);
         if (!b) return null;
@@ -632,9 +923,14 @@ export function HomeScreen() {
               setInfoBuilding(b);
               soundEngine.playChime(600);
             }}
-            style={{ left: `${plaque.x}%`, top: `${plaque.y}%` }}
-            className={`fixed z-20 -translate-x-1/2 -translate-y-1/2 flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#162922]/94 border border-[#e6ad3a]/55 text-left transition-transform hover:scale-105 cursor-pointer ${plaque.ring} ${
-              isTourSpot ? 'scale-110 ring-4 ring-[#facc15]' : ''
+            style={{
+              left: `${plaque.x}%`,
+              top: `${plaque.y}%`,
+              animation: `plaqueBreath ${4.2 + (idx % 3) * 0.7}s ease-in-out infinite`,
+              animationDelay: `${idx * -0.65}s`,
+            }}
+            className={`fixed z-20 flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#162922]/94 border border-[#e6ad3a]/55 text-left transition-colors hover:border-[#facc15] cursor-pointer animate-ambient ${plaque.ring} ${
+              isTourSpot ? 'ring-4 ring-[#facc15]' : ''
             }`}
           >
             <div className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${plaque.iconBg}`}>
@@ -650,22 +946,57 @@ export function HomeScreen() {
         );
       })}
 
-      {/* 4 CUTE PIXEL GUIDE SPRITES STANDING IN THE DIORAMA */}
-      {GUIDE_SPOTS.map((spot) => (
-        <button
-          key={spot.id}
-          type="button"
-          onClick={() => openGuideById(spot.id)}
-          style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
-          className="fixed z-20 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer group hover:-translate-y-[58%] transition-transform"
-          aria-label={`Talk to guide ${spot.label}`}
-        >
-          <GuidePixelSprite guideId={spot.id} size={34} className="drop-shadow-[0_3px_2px_rgba(0,0,0,0.55)]" />
-          <span className="mt-0.5 px-1.5 py-0.5 rounded bg-[#162922]/92 border border-[#e6ad3a]/50 font-pixel-ui text-[9px] text-[#f7f4e8] whitespace-nowrap">
-            {spot.label}
-          </span>
-        </button>
-      ))}
+      {/* 4 CUTE PIXEL GUIDE SPRITES STROLLING & WAVING HELLO */}
+      {GUIDE_SPOTS.map((spot, idx) => {
+        const isSayingHello = helloTick % GUIDE_SPOTS.length === idx;
+        const greeting = spot.greetings[Math.floor(helloTick / GUIDE_SPOTS.length) % spot.greetings.length];
+        const patrolAnim = spot.dir === 'right' ? 'guidePatrolRight' : 'guidePatrolLeft';
+        const stepAnim = spot.dir === 'right' ? 'guideStepRight' : 'guideStepLeft';
+
+        return (
+          <button
+            key={spot.id}
+            type="button"
+            onClick={() => openGuideById(spot.id)}
+            style={{
+              left: `${spot.x}%`,
+              top: `${spot.y}%`,
+              ['--patrol-dist' as string]: `${spot.dist}px`,
+              animation: `${patrolAnim} ${spot.dur}s ease-in-out infinite`,
+              animationDelay: `${idx * -1.4}s`,
+            }}
+            className="fixed z-20 flex flex-col items-center cursor-pointer group animate-ambient"
+            aria-label={`Talk to guide ${spot.label}`}
+          >
+            {isSayingHello && (
+              <div
+                key={`hello-${helloTick}`}
+                className="pointer-events-none absolute -top-9 left-1/2 px-2.5 py-1 rounded-lg bg-[#fefce8] text-[#10201a] border-2 border-[#10201a] shadow-[0_3px_0_rgba(16,32,26,0.45)] font-pixel-ui text-[9px] font-bold whitespace-nowrap z-30"
+                style={{ animation: 'helloBubblePop 3.3s ease-in-out both' }}
+              >
+                {greeting}
+                <span className="absolute left-1/2 -bottom-1.5 -translate-x-1/2 w-2.5 h-2.5 bg-[#fefce8] border-r-2 border-b-2 border-[#10201a] rotate-45" />
+              </div>
+            )}
+            <div
+              className="animate-ambient"
+              style={{
+                animation: `${stepAnim} ${spot.dur}s ease-in-out infinite`,
+                animationDelay: `${idx * -1.4}s`,
+              }}
+            >
+              <GuidePixelSprite
+                guideId={spot.id}
+                size={34}
+                className="drop-shadow-[0_3px_2px_rgba(0,0,0,0.55)] transition-transform group-hover:scale-115 group-hover:-translate-y-1"
+              />
+            </div>
+            <span className="mt-0.5 px-1.5 py-0.5 rounded bg-[#162922]/92 border border-[#e6ad3a]/50 font-pixel-ui text-[9px] text-[#f7f4e8] whitespace-nowrap group-hover:border-[#facc15]">
+              {spot.label}
+            </span>
+          </button>
+        );
+      })}
 
       {/* WOODEN ECO NOTICE BOARD */}
       <button
@@ -693,13 +1024,13 @@ export function HomeScreen() {
         </span>
       </button>
 
-      {/* PIXEL ORANGE CAMPUS CAT */}
+      {/* STROLLING PIXEL ORANGE CAMPUS CAT */}
       <button
         type="button"
         onClick={triggerCat}
         aria-label="Pet campus pixel cat"
-        style={{ left: '28%', top: '65%' }}
-        className="fixed z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer hover:scale-110 transition-transform"
+        style={{ left: '61%', top: '72%', animation: 'catIdleWalk 14s ease-in-out infinite' }}
+        className="fixed z-20 cursor-pointer animate-ambient"
       >
         {catMeow && (
           <div className="font-pixel-ui text-[9px] bg-white text-[#10201a] px-2 py-0.5 rounded border border-[#10201a] -mt-6 mb-1 whitespace-nowrap">
@@ -740,13 +1071,13 @@ export function HomeScreen() {
               boxShadow: `0 0 12px ${orb.bg}`,
               animation: 'orbPulse 2.4s ease-in-out infinite',
             }}
-            className="fixed z-20 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-[3px] border-2 cursor-pointer hover:scale-125 transition-transform"
+            className="fixed z-20 w-3.5 h-3.5 rounded-[3px] border-2 cursor-pointer hover:scale-125 transition-transform animate-ambient"
           />
         );
       })}
 
       {/* BOTTOM BAR: LEFT METRICS STRIP + RIGHT GUIDES BAR & COMPASS */}
-      <footer className="fixed bottom-3 inset-x-3 sm:inset-x-8 z-30 flex flex-wrap items-end justify-between gap-3 pointer-events-none">
+      <footer className="fixed bottom-3 inset-x-3 sm:inset-x-8 z-30 flex flex-wrap items-end justify-between gap-3 pointer-events-none animate-enter-up">
         {/* Bottom-Left Live Metric Pills */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           <button
@@ -798,7 +1129,14 @@ export function HomeScreen() {
             <span className="absolute -top-2 font-pixel-ui text-[8px] text-[#f7e08a] drop-shadow-[0_1px_1px_#000]">
               N
             </span>
-            <svg width="26" height="26" viewBox="0 0 16 16" className="pixelated" shapeRendering="crispEdges">
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 16 16"
+              className="pixelated animate-ambient"
+              style={{ animation: 'compassSpinSlow 6s ease-in-out infinite' }}
+              shapeRendering="crispEdges"
+            >
               <polygon points="8,1 10,8 8,7 6,8" fill="#facc15" />
               <polygon points="8,15 10,8 8,9 6,8" fill="#94a3b8" />
               <polygon points="1,8 8,6 7,8 8,10" fill="#cbd5e1" />
