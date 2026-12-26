@@ -356,3 +356,105 @@ export function BuildingPortrait({
     </div>
   );
 }
+
+/**
+ * Earthlytics rounded-square pixel sprout-and-globe emblem
+ */
+export function EarthlyticsLogoBadge({ size = 36, className = '' }: { size?: number; className?: string }) {
+  return (
+    <div
+      style={{ width: size, height: size }}
+      className={`inline-flex items-center justify-center rounded-xl bg-[#224d38] border border-[#f5e3a3]/60 shadow-inner shrink-0 ${className}`}
+    >
+      <svg
+        width={Math.round(size * 0.72)}
+        height={Math.round(size * 0.72)}
+        viewBox="0 0 16 16"
+        className="pixelated"
+        shapeRendering="crispEdges"
+        aria-hidden="true"
+      >
+        {/* Outer globe ring */}
+        <rect x="4" y="2" width="8" height="12" fill="#f7f4e8" />
+        <rect x="2" y="4" width="12" height="8" fill="#f7f4e8" />
+        <rect x="3" y="3" width="10" height="10" fill="#f7f4e8" />
+        {/* Inner dark soil base */}
+        <rect x="5" y="10" width="6" height="3" fill="#5c3d1e" />
+        {/* Green sprout */}
+        <rect x="7" y="6" width="2" height="5" fill="#1b4d3a" />
+        <rect x="4" y="5" width="3" height="2" fill="#4ade80" />
+        <rect x="9" y="5" width="3" height="2" fill="#4ade80" />
+        <rect x="5" y="4" width="2" height="1" fill="#86efac" />
+        <rect x="9" y="4" width="2" height="1" fill="#86efac" />
+        {/* Sun glint */}
+        <rect x="7" y="2" width="2" height="2" fill="#facc15" />
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * Crisp 12x16 pixel-art guide sprites for Eco, Wattson, Aqua, and Recy
+ */
+export function GuidePixelSprite({
+  guideId,
+  size = 38,
+  headOnly = false,
+  className = '',
+}: {
+  guideId: 'eco' | 'wattson' | 'aqua' | 'recy' | string;
+  size?: number;
+  headOnly?: boolean;
+  className?: string;
+}) {
+  const palette: Record<string, { hat: string; hatBand: string; shirt: string; hair: string; skin: string; badge: string }> = {
+    eco: { hat: '#2f8f54', hatBand: '#86efac', shirt: '#1b4d3a', hair: '#e6b83c', skin: '#f3cfa4', badge: '#facc15' },
+    wattson: { hat: '#f5b82e', hatBand: '#fde68a', shirt: '#ea7a1f', hair: '#4a2e16', skin: '#f3cfa4', badge: '#10201a' },
+    aqua: { hat: '#22a3e8', hatBand: '#bae6fd', shirt: '#1477b8', hair: '#1e3a5f', skin: '#f3cfa4', badge: '#e0f2fe' },
+    recy: { hat: '#28a75c', hatBand: '#bbf7d0', shirt: '#166534', hair: '#2e1f14', skin: '#f0c597', badge: '#fef08a' },
+  };
+  const p = palette[guideId] || palette.eco;
+
+  return (
+    <svg
+      width={size}
+      height={headOnly ? size : Math.round(size * 1.33)}
+      viewBox={headOnly ? '1 1 10 9' : '0 0 12 16'}
+      className={`pixelated ${className}`}
+      shapeRendering="crispEdges"
+      aria-label={`${guideId} pixel guide sprite`}
+    >
+      {!headOnly && <rect x="2" y="14" width="8" height="2" fill="rgba(16,32,26,0.28)" />}
+      {/* Hat / cap */}
+      <rect x="3" y="1" width="6" height="2" fill={p.hat} />
+      <rect x="2" y="2" width="8" height="2" fill={p.hat} />
+      <rect x="3" y="3" width="6" height="1" fill={p.hatBand} />
+      {/* Tiny pixel insignia on hat */}
+      <rect x="5" y="1" width="2" height="1" fill={p.badge} />
+      {/* Hair / ears */}
+      <rect x="2" y="4" width="1" height="3" fill={p.hair} />
+      <rect x="9" y="4" width="1" height="3" fill={p.hair} />
+      {/* Face */}
+      <rect x="3" y="4" width="6" height="4" fill={p.skin} />
+      {/* Eyes */}
+      <rect x="4" y="5" width="1" height="2" fill="#10201a" />
+      <rect x="7" y="5" width="1" height="2" fill="#10201a" />
+      {/* Smile */}
+      <rect x="5" y="7" width="2" height="1" fill="#8b4d3d" />
+      {/* Torso */}
+      <rect x="2" y="8" width="8" height="4" fill={p.shirt} />
+      <rect x="5" y="9" width="2" height="2" fill={p.badge} />
+      {/* Arms */}
+      <rect x="1" y="9" width="1" height="3" fill={p.skin} />
+      <rect x="10" y="9" width="1" height="3" fill={p.skin} />
+      {/* Legs */}
+      {!headOnly && (
+        <>
+          <rect x="3" y="12" width="2" height="3" fill="#1f2937" />
+          <rect x="7" y="12" width="2" height="3" fill="#1f2937" />
+        </>
+      )}
+    </svg>
+  );
+}
+
