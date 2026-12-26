@@ -24,9 +24,9 @@ import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from '../EarthPopupFrame';
 import type { CustomCampus, CustomCampusArea } from '../../types/earthlytics';
 
-const STORAGE_KEY = 'earthlytics_custom_campuses_v1';
+export const CUSTOM_CAMPUS_STORAGE_KEY = 'earthlytics_custom_campuses_v1';
 
-const AREA_CATEGORIES: CustomCampusArea['category'][] = [
+export const AREA_CATEGORIES: CustomCampusArea['category'][] = [
   'Academic Block',
   'Library',
   'Hostel',
@@ -38,7 +38,7 @@ const AREA_CATEGORIES: CustomCampusArea['category'][] = [
   'Other',
 ];
 
-const CAMPUS_TYPES = [
+export const CAMPUS_TYPES = [
   'University Campus',
   'Engineering College',
   'Business School',
@@ -47,7 +47,7 @@ const CAMPUS_TYPES = [
   'Polytechnic / Institute',
 ];
 
-const SAMPLE_PRESET: CustomCampus = {
+export const SAMPLE_PRESET: CustomCampus = {
   id: 'sample-general-college',
   name: 'Sahyadri Institute of Technology (Sample)',
   location: 'Mysuru, Karnataka',
@@ -118,9 +118,9 @@ const SAMPLE_PRESET: CustomCampus = {
   ],
 };
 
-function loadCampuses(): CustomCampus[] {
+export function loadCustomCampuses(): CustomCampus[] {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(CUSTOM_CAMPUS_STORAGE_KEY);
     if (!raw) return [SAMPLE_PRESET];
     const parsed = JSON.parse(raw) as CustomCampus[];
     if (!Array.isArray(parsed) || parsed.length === 0) return [SAMPLE_PRESET];
@@ -213,8 +213,8 @@ export function computeCampusMetrics(campus: CustomCampus) {
 
 export function GeneralCampusView() {
   const { showToast } = useEarthlytics();
-  const [campuses, setCampuses] = useState<CustomCampus[]>(loadCampuses);
-  const [activeId, setActiveId] = useState<string>(() => loadCampuses()[0]?.id || SAMPLE_PRESET.id);
+  const [campuses, setCampuses] = useState<CustomCampus[]>(loadCustomCampuses);
+  const [activeId, setActiveId] = useState<string>(() => loadCustomCampuses()[0]?.id || SAMPLE_PRESET.id);
   const [summaryOpen, setSummaryOpen] = useState(false);
 
   const [newArea, setNewArea] = useState<Omit<CustomCampusArea, 'id'>>({
@@ -230,7 +230,7 @@ export function GeneralCampusView() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(campuses));
+      window.localStorage.setItem(CUSTOM_CAMPUS_STORAGE_KEY, JSON.stringify(campuses));
     } catch {
       // Ignore storage quota issues
     }

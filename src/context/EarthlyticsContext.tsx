@@ -212,6 +212,9 @@ function getInitialRoute(): {
 } {
   try {
     const params = new URLSearchParams(window.location.search);
+    if (params.get('page') === 'any_campus' || params.get('module') === 'general_campus') {
+      return { page: 'any_campus', module: 'overview' };
+    }
     const modParam = params.get('module') as PlatformModule | null;
     const rawBuilding = params.get('building');
     const qrBuildingCode = rawBuilding ? rawBuilding.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 10) : null;
@@ -1096,6 +1099,10 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const closeEcoHub = useCallback(() => setEcoHubOpen(false), []);
 
   const navigateToModule = useCallback((mod: PlatformModule) => {
+    if (mod === 'general_campus') {
+      setActivePage('any_campus');
+      return;
+    }
     setActiveModule(mod);
     setActivePage('platform');
   }, []);
