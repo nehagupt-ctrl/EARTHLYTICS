@@ -25,7 +25,7 @@ function EarthlyticsRouter() {
           key={toast.id}
           role="status"
           aria-live="polite"
-          className="fixed bottom-18 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-xl bg-[#10231c]/92 backdrop-blur-md text-white text-xs font-medium border border-white/15 shadow-lg whitespace-nowrap max-w-[92vw] truncate"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 bg-[#10201a] text-[#facc15] font-pixel-ui text-[11px] border-2 border-[#facc15] shadow-lg whitespace-nowrap max-w-[92vw] truncate"
         >
           {toast.message}
         </div>

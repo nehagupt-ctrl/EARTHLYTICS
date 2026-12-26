@@ -213,7 +213,7 @@ export function EcoHubModal() {
       bodyClassName="p-0 flex flex-col overflow-hidden"
     >
       {/* Tab strip */}
-      <div className="flex items-center gap-1.5 px-5 py-2.5 bg-white border-b border-[#dde5df] overflow-x-auto shrink-0">
+      <div className="flex items-center gap-1.5 px-4 py-2.5 bg-[#dfe9de] border-b border-[#b4cbb9] overflow-x-auto shrink-0">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -222,10 +222,10 @@ export function EcoHubModal() {
                 setTab(t.id);
                 soundEngine.playChime(520);
               }}
-              className={`text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+              className={`font-pixel-ui text-xs px-3 py-1.5 whitespace-nowrap shrink-0 cursor-pointer border-2 transition-colors ${
                 tab === t.id
-                  ? 'bg-[#1b4d3a] text-white border-[#1b4d3a]'
-                  : 'bg-[#f7faf8] text-[#405248] border-[#dde5df] hover:border-[#1b4d3a]/50 hover:text-[#10201a]'
+                  ? 'bg-[#1b4d3a] text-[#facc15] border-[#10201a]'
+                  : 'bg-white text-[#10201a] border-[#d9e2dc] hover:border-[#1b4d3a]'
               }`}
             >
               {t.label}
@@ -239,8 +239,8 @@ export function EcoHubModal() {
             <div className="grid md:grid-cols-2 gap-5">
               <div className="bg-white border border-[#d9e2dc] rounded-lg p-5">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#1b4d3a]">Today&apos;s Mission</span>
-                  <span className="inline-flex items-center gap-1 text-xs font-mono-tabular text-[#b87f14] font-semibold">
+                  <span className="font-pixel-ui text-xs text-[#1b4d3a]">Today&apos;s Mission</span>
+                  <span className="inline-flex items-center gap-1 text-xs font-mono-tabular text-[#d99b26] font-semibold">
                     <Flame className="w-4 h-4" />
                     {ecoProgress.streakDays} day streak
                   </span>
@@ -253,43 +253,43 @@ export function EcoHubModal() {
                     completeDailyMission();
                     soundEngine.playOrb();
                   }}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-pixel-ui border-2 border-[#10201a] cursor-pointer ${
                     ecoProgress.dailyCompletedToday
-                      ? 'bg-[#e5ece7] text-[#52635b] cursor-default'
-                      : 'bg-[#1b4d3a] text-white hover:bg-[#143b2c]'
+                      ? 'bg-[#d9e2dc] text-[#52635b] cursor-default'
+                      : 'bg-[#facc15] text-[#10201a] hover:bg-[#fde047]'
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   {ecoProgress.dailyCompletedToday ? 'Completed Today' : 'Mark Complete (+50 XP)'}
                 </button>
               </div>
-              <div className="bg-white border border-[#d9e2dc] rounded-xl p-5 flex flex-col justify-between">
+              <div className="bg-white border border-[#d9e2dc] rounded-lg p-5 flex flex-col justify-between">
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#10201a] mb-3">Explorer Progress</h3>
+                  <h3 className="font-pixel-ui text-xs text-[#10201a] mb-3">Explorer Progress</h3>
                   <div className="text-sm text-[#52635b] mb-2">
                     Rank: <strong className="text-[#10201a]">{levelInfo.title}</strong>
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-[#e8efe9] overflow-hidden mb-4">
+                  <div className="w-full h-3 bg-[#e8efe9] border border-[#10201a] overflow-hidden mb-4">
                     <div
-                      className="h-full rounded-full bg-[#1b4d3a] transition-all"
+                      className="h-full bg-[#1b4d3a] transition-all"
                       style={{ width: `${Math.round((levelInfo.currentXp / levelInfo.nextLevelXp) * 100)}%` }}
                     />
                   </div>
                   <div className="grid grid-cols-3 gap-3 text-center">
-                    <div className="bg-[#f6f8f5] rounded-lg p-3 border border-[#e3eae5]">
+                    <div className="bg-[#f6f8f5] p-3 border border-[#d9e2dc]">
                       <div className="font-mono-tabular text-lg font-bold text-[#1b4d3a]">
                         {ecoProgress.orbsFound.length}/5
                       </div>
                       <div className="text-[11px] text-[#52635b]">Orbs Found</div>
                     </div>
-                    <div className="bg-[#f6f8f5] rounded-lg p-3 border border-[#e3eae5]">
+                    <div className="bg-[#f6f8f5] p-3 border border-[#d9e2dc]">
                       <div className="font-mono-tabular text-lg font-bold text-[#145b68]">
                         {ecoProgress.visitedBuildings.length}/13
                       </div>
                       <div className="text-[11px] text-[#52635b]">Blocks Visited</div>
                     </div>
-                    <div className="bg-[#f6f8f5] rounded-lg p-3 border border-[#e3eae5]">
-                      <div className="font-mono-tabular text-lg font-bold text-[#b87f14]">
+                    <div className="bg-[#f6f8f5] p-3 border border-[#d9e2dc]">
+                      <div className="font-mono-tabular text-lg font-bold text-[#d99b26]">
                         {ecoProgress.quizBestScore}/3
                       </div>
                       <div className="text-[11px] text-[#52635b]">Quiz Best</div>
@@ -306,7 +306,7 @@ export function EcoHubModal() {
           {tab === 'quiz' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#10201a]">ABBS Sustainability Quiz (3 Questions)</h3>
+                <h3 className="font-pixel-ui text-xs text-[#10201a]">ABBS Sustainability Quiz (3 Questions)</h3>
                 <span className="text-xs font-mono-tabular text-[#1b4d3a] font-semibold">
                   Badge: {ecoProgress.quizBestScore >= 2 ? 'Unlocked' : 'Score 2/3 to unlock'}
                 </span>
@@ -350,7 +350,7 @@ export function EcoHubModal() {
                     type="button"
                     disabled={Object.keys(quizAnswers).length < ECO_QUIZ_QUESTIONS.length}
                     onClick={handleQuizSubmit}
-                    className="text-xs font-semibold px-4 py-2.5 rounded-lg bg-[#1b4d3a] text-white hover:bg-[#143b2c] disabled:opacity-40 cursor-pointer"
+                    className="font-pixel-ui text-xs px-4 py-2.5 bg-[#1b4d3a] text-[#facc15] border-2 border-[#10201a] disabled:opacity-40 cursor-pointer"
                   >
                     Submit Quiz
                   </button>
@@ -361,7 +361,7 @@ export function EcoHubModal() {
                       setQuizAnswers({});
                       setQuizSubmitted(false);
                     }}
-                    className="text-xs font-semibold px-4 py-2.5 rounded-lg bg-white text-[#10201a] border border-[#d5dfd8] hover:border-[#1b4d3a] cursor-pointer"
+                    className="font-pixel-ui text-xs px-4 py-2.5 bg-white text-[#10201a] border-2 border-[#10201a] cursor-pointer"
                   >
                     Retake Quiz
                   </button>
@@ -372,9 +372,9 @@ export function EcoHubModal() {
 
           {tab === 'avatar' && (
             <div className="grid md:grid-cols-2 gap-6 items-center">
-              <div className="flex flex-col items-center justify-center bg-[#eff5f0] border border-[#d4e2d7] rounded-xl p-8">
+              <div className="flex flex-col items-center justify-center bg-[#e8efe9] border-2 border-[#10201a] p-8">
                 <PixelAvatarSVG avatar={ecoProgress.avatar} size={128} />
-                <p className="text-xs font-bold text-[#10201a] mt-4">
+                <p className="font-pixel-ui text-xs text-[#10201a] mt-4">
                   Lv.{levelInfo.level} {levelInfo.title}
                 </p>
               </div>
@@ -438,10 +438,10 @@ export function EcoHubModal() {
                         key={acc}
                         type="button"
                         onClick={() => updateAvatar({ ...ecoProgress.avatar, accessory: acc })}
-                        className={`text-xs font-semibold px-3 py-2 rounded-lg border capitalize cursor-pointer ${
+                        className={`font-pixel-ui text-[11px] px-3 py-2 border-2 cursor-pointer ${
                           ecoProgress.avatar.accessory === acc
-                            ? 'bg-[#1b4d3a] text-white border-[#1b4d3a]'
-                            : 'bg-white text-[#10201a] border-[#d9e2dc] hover:border-[#1b4d3a]/60'
+                            ? 'bg-[#1b4d3a] text-[#facc15] border-[#10201a]'
+                            : 'bg-white text-[#10201a] border-[#d9e2dc]'
                         }`}
                       >
                         {acc.replace('_', ' ')}
@@ -456,7 +456,7 @@ export function EcoHubModal() {
           {tab === 'pledge' && (
             <div className="grid md:grid-cols-2 gap-5">
               <div className="bg-white border border-[#d9e2dc] rounded-lg p-5 space-y-3">
-                <h3 className="text-sm font-bold text-[#10201a]">Sign the Eco Pledge Wall</h3>
+                <h3 className="font-pixel-ui text-xs text-[#10201a]">Sign the Eco Pledge Wall</h3>
                 <input
                   type="text"
                   value={pledgeName}
@@ -489,16 +489,16 @@ export function EcoHubModal() {
                     addPledge(pledgeName || 'ABBS Student', pledgeDept, pledgeText);
                     setPledgeText('');
                   }}
-                  className="text-xs font-semibold px-4 py-2.5 rounded-lg bg-[#1b4d3a] text-white hover:bg-[#143b2c] disabled:opacity-40 cursor-pointer"
+                  className="font-pixel-ui text-xs px-4 py-2.5 bg-[#1b4d3a] text-[#facc15] border-2 border-[#10201a] disabled:opacity-40 cursor-pointer"
                 >
                   Sign Pledge (+25 XP)
                 </button>
 
-                <div className="pt-4 border-t border-[#e3eae5] flex flex-wrap gap-2">
+                <div className="pt-4 border-t border-[#d9e2dc] flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={handleCopySummary}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#f6f8f5] border border-[#d9e2dc] rounded hover:border-[#1b4d3a] cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     Copy Report Card
@@ -506,7 +506,7 @@ export function EcoHubModal() {
                   <button
                     type="button"
                     onClick={handleDownloadCertificate}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#e6ad3a] text-[#10201a] rounded-lg hover:bg-[#dda12e] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#d99b26] text-[#10201a] border border-[#10201a] rounded hover:brightness-105 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Download PNG Certificate
@@ -515,7 +515,7 @@ export function EcoHubModal() {
               </div>
 
               <div className="space-y-3">
-                <h3 className="text-sm font-bold text-[#10201a]">Recent Campus Pledges</h3>
+                <h3 className="font-pixel-ui text-xs text-[#10201a]">Recent Campus Pledges</h3>
                 {ecoProgress.pledges.map((p) => (
                   <div key={p.id} className="bg-white border border-[#d9e2dc] rounded-lg p-3.5">
                     <p className="text-sm text-[#10201a] leading-relaxed">&ldquo;{p.pledge}&rdquo;</p>
@@ -533,7 +533,7 @@ export function EcoHubModal() {
               <div className="bg-white border border-[#d9e2dc] rounded-lg p-5 space-y-5">
                 <div className="flex items-center gap-2 text-[#1b4d3a]">
                   <Sliders className="w-4 h-4" />
-                  <h3 className="text-sm font-bold">What-If Campus Simulator</h3>
+                  <h3 className="font-pixel-ui text-xs">What-If Campus Simulator</h3>
                 </div>
                 {[
                   { label: 'LED Lighting Rollout', val: ledPct, set: setLedPct },
@@ -557,9 +557,9 @@ export function EcoHubModal() {
                   </div>
                 ))}
               </div>
-              <div className="bg-[#122920] text-white rounded-xl border border-white/10 p-5 flex flex-col justify-between">
+              <div className="bg-[#10201a] text-white border-2 border-[#facc15] p-5 flex flex-col justify-between">
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#e6c46a] mb-4">Projected Annual Impact</h3>
+                  <h3 className="font-pixel-ui text-xs text-[#facc15] mb-4">Projected Annual Impact</h3>
                   <div className="space-y-3">
                     <div>
                       <div className="text-xs text-[#d9e2dc]">Estimated Bill Savings</div>
@@ -625,8 +625,8 @@ export function EcoHubModal() {
                 },
               ].map((card) => (
                 <div key={card.title} className="bg-white border border-[#d9e2dc] rounded-lg p-4 flex flex-col gap-3">
-                  <h3 className="text-sm font-bold text-[#10201a]">{card.title}</h3>
-                  <div className="relative h-24 rounded-lg overflow-hidden border border-[#d9e2dc] bg-[#edf1ee]">
+                  <h3 className="font-pixel-ui text-xs text-[#10201a]">{card.title}</h3>
+                  <div className="relative h-24 rounded overflow-hidden border border-[#10201a] bg-[#e5e7eb]">
                     <div className="absolute inset-0 flex items-center justify-center p-2 text-center text-xs font-semibold text-[#52635b]">
                       Before: {card.before}
                     </div>
@@ -663,17 +663,17 @@ export function EcoHubModal() {
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-[#1b4d3a] mb-2">
                 <Trophy className="w-4 h-4" />
-                <h3 className="text-sm font-bold">ABBS Department Sustainability Leaderboard</h3>
+                <h3 className="font-pixel-ui text-xs">ABBS Department Sustainability Leaderboard</h3>
               </div>
               {[...departments]
                 .sort((a, b) => b.points - a.points)
                 .map((d, idx) => (
                   <div
                     key={d.code}
-                    className="flex items-center justify-between gap-4 bg-white border border-[#d9e2dc] rounded-xl px-4 py-3"
+                    className="flex items-center justify-between gap-4 bg-white border border-[#d9e2dc] rounded-lg px-4 py-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="font-mono-tabular text-sm font-bold text-[#b87f14] w-7">#{idx + 1}</span>
+                      <span className="font-pixel-title text-xs text-[#d99b26] w-7">#{idx + 1}</span>
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-[#10201a] truncate">
                           {d.code} · {d.name}
