@@ -59,11 +59,14 @@ export function ResourceAuditWorkflow() {
     settings,
     changeRecords,
     auditAssumptions,
+    cloudSyncStatus,
+    roleMode,
     bulkImportLogs,
     addTask,
     updateTaskStatus,
     addChangeRecord,
     updateChangeRecordStatus,
+    reviewChangeRecord,
     deleteChangeRecord,
     updateAuditAssumptions,
     resetDemoState,
@@ -1040,7 +1043,12 @@ export function ResourceAuditWorkflow() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-[#1b4d3a]">
-                  Demo Evidence (Illustrative) · Indexed to Baseline (Before = 100%)
+                  Demo Evidence (Illustrative) · Indexed to Baseline (Before = 100%) · Storage:{' '}
+                  {cloudSyncStatus === 'synced'
+                    ? 'Synced to Firestore'
+                    : cloudSyncStatus === 'syncing'
+                      ? 'Syncing...'
+                      : 'Local backup'}
                 </p>
                 <h2 className="text-base font-bold text-[#10201a]">
                   Before-and-After Change Comparison
@@ -1262,23 +1270,46 @@ export function ResourceAuditWorkflow() {
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-[#edf2ee]">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1b4d3a]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#edf2ee]">
+                    <div className="text-[11px] font-semibold text-[#1b4d3a] inline-flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       {delta.estimatedAnnualCo2SavedKg.toLocaleString()} kg CO₂e/yr
-                    </span>
-                    <select
-                      aria-label={`Change status for ${rec.title}`}
-                      value={rec.status}
-                      onChange={(e) =>
-                        updateChangeRecordStatus(rec.id, e.target.value as typeof rec.status)
-                      }
-                      className="px-2 py-1 text-[11px] bg-[#f6f8f5] border border-[#d9e2dc] rounded"
-                    >
-                      <option value="planned">Planned</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="verified">Verified</option>
-                    </select>
+                      <span className="text-[#52635b] font-normal ml-1">
+                        · Review: <strong className="capitalize text-[#10201a]">{rec.approvalStatus ?? 'approved'}</strong>
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {(rec.approvalStatus === 'pending' && roleMode === 'manage') && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void reviewChangeRecord(rec.id, 'approved')}
+                            className="px-2 py-1 text-[10px] font-semibold bg-[#1b4d3a] text-white rounded cursor-pointer"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void reviewChangeRecord(rec.id, 'rejected')}
+                            className="px-2 py-1 text-[10px] font-semibold bg-[#fdf2f2] text-[#a63d32] border border-[#f5c2c0] rounded cursor-pointer"
+                          >
+                            Reject
+                          </button>
+                        </>
+                      )}
+                      <select
+                        aria-label={`Change status for ${rec.title}`}
+                        value={rec.status}
+                        onChange={(e) =>
+                          updateChangeRecordStatus(rec.id, e.target.value as typeof rec.status)
+                        }
+                        className="px-2 py-1 text-[11px] bg-[#f6f8f5] border border-[#d9e2dc] rounded"
+                      >
+                        <option value="planned">Planned</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="verified">Verified</option>
+                      </select>
+                    </div>
                   </div>
                 </article>
               );

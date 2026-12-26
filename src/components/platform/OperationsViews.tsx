@@ -11,11 +11,13 @@ import {
   CartesianGrid,
   Legend,
 } from 'recharts';
-import { AlertTriangle, Award, CheckCircle2, ExternalLink, Plus, Trophy } from 'lucide-react';
+import { AlertTriangle, Award, CheckCircle2, ExternalLink, FileCheck2, Mail, Plus, RefreshCw, Trophy } from 'lucide-react';
 import { CAMPUS_ASSETS } from '../../data/assets';
 import { GOV_REFERENCE_MAP, GOV_REFERENCE_SOURCES } from '../../data/govReferences';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { computeLevel } from '../../lib/ecoState';
+import { buildMailtoAlertHref, detectMonthlySpikes } from '../../lib/campusUpgrades';
+import { exportNaacGreenAuditPdf } from '../../lib/exports';
 import { BuildingPortrait } from '../PixelArt';
 import { CompostEnergyGuide } from './CompostEnergyGuide';
 import { SimpleReportPanel } from './SimpleReportPanel';
@@ -50,6 +52,12 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
     resetDemoState,
     auditAssumptions,
     updateAuditAssumptions,
+    runSpikeScan,
+    spikeThresholdPct,
+    setSpikeThresholdPct,
+    alertEmail,
+    setAlertEmail,
+    lastSpikeScanAt,
   } = useEarthlytics();
 
   const months = useMemo(() => [...new Set(logs.map((l) => l.month))].sort(), [logs]);
@@ -75,6 +83,10 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
 
   // Settings draft
   const [settingsDraft, setSettingsDraft] = useState(settings);
+
+  // NAAC sign-off names
+  const [naacCoordinator, setNaacCoordinator] = useState('Dr. Kavitha Nair (Audit Coordinator)');
+  const [naacPrincipal, setNaacPrincipal] = useState('Principal, ABBS Bengaluru');
 
   if (module === 'buildings') {
     return (
@@ -258,12 +270,77 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   }
 
   if (module === 'anomalies') {
+    const liveSpikes = detectMonthlySpikes(buildings, logs, spikeThresholdPct);
+    const mailtoHref = buildMailtoAlertHref({
+      recipientEmail: alertEmail || 'estate@abbs.edu.in',
+      campusName: settings.campusName,
+      spikes: liveSpikes,
+    });
+
     return (
       <div className="space-y-5">
-        <div>
-          <h1 className="text-2xl font-bold text-[#10201a]">Anomaly Detection</h1>
-          <p className="text-sm text-[#52635b]">Automated deviation checks against each building&apos;s rolling baseline</p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#10201a]">Anomaly Detection &amp; Live Spike Alerts</h1>
+            <p className="text-sm text-[#52635b]">
+              Compare the latest month against rolling baselines and notify estate staff whenever consumption spikes.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => runSpikeScan()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Run Spike Scan
+            </button>
+            {liveSpikes.length > 0 && (
+              <a
+                href={mailtoHref}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] text-[#10201a]"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#1b4d3a]" /> Draft Email Alert ({liveSpikes.length})
+              </a>
+            )}
+          </div>
         </div>
+
+        <div className="bg-white border border-[#d9e2dc] rounded-xl p-4 grid sm:grid-cols-3 gap-4 items-end text-xs">
+          <div>
+            <div className="flex justify-between font-semibold text-[#52635b] mb-1">
+              <label htmlFor="spike-threshold">Spike Threshold</label>
+              <span className="font-mono-tabular text-[#10201a]">+{spikeThresholdPct}%</span>
+            </div>
+            <input
+              id="spike-threshold"
+              type="range"
+              min={5}
+              max={60}
+              step={5}
+              value={spikeThresholdPct}
+              onChange={(e) => setSpikeThresholdPct(Number(e.target.value))}
+              className="w-full accent-[#a63d32]"
+            />
+          </div>
+          <div>
+            <label htmlFor="spike-email" className="block font-semibold text-[#52635b] mb-1">
+              Alert Recipient Email
+            </label>
+            <input
+              id="spike-email"
+              type="email"
+              value={alertEmail}
+              onChange={(e) => setAlertEmail(e.target.value)}
+              placeholder="estate@abbs.edu.in"
+              className="w-full px-3 py-1.5 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+            />
+          </div>
+          <div className="text-[11px] text-[#52635b] sm:text-right">
+            Live check: <strong className="text-[#10201a] font-mono-tabular">{liveSpikes.length}</strong> block(s) ≥ +{spikeThresholdPct}%
+            {lastSpikeScanAt ? ` · Last scanned ${lastSpikeScanAt.slice(11, 16)}` : ''}
+          </div>
+        </div>
+
         <div className="space-y-3">
           {anomalies.map((a) => {
             const b = buildings.find((x) => x.id === a.buildingId);
@@ -512,10 +589,71 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
         <div>
           <h1 className="text-2xl font-bold text-[#10201a]">Audit Reports</h1>
           <p className="text-sm text-[#52635b] mt-0.5">
-            Download plain-language PDF, printable HTML, Excel, and CSV reports — including how bio- and
-            vermi-composting help conserve energy.
+            Download plain-language PDF, printable HTML, Excel, CSV, and accreditation-ready NAAC Criterion 7 reports.
           </p>
         </div>
+
+        {/* NAAC Criterion 7 / Green Audit Pack */}
+        <section className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1b4d3a]">
+                <FileCheck2 className="w-4 h-4" /> NAAC Criterion 7 · Green Campus Submission Pack
+              </div>
+              <h2 className="text-base font-bold text-[#10201a]">
+                Green Campus, Energy &amp; Water Audit Pack (PDF)
+              </h2>
+              <p className="text-xs text-[#52635b] leading-relaxed">
+                Includes building-wise BEE EPI intensity, CPHEEO water LPCD compliance check, CPCB SWM Bulk Waste Generator assessment, clickable government portal links, and formal Principal &amp; Coordinator sign-off blocks.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                exportNaacGreenAuditPdf({
+                  buildings,
+                  logs,
+                  tasks,
+                  interventions,
+                  settings,
+                  assumptions: auditAssumptions,
+                  coordinatorName: naacCoordinator,
+                  principalName: naacPrincipal,
+                })
+              }
+              className="px-4 py-2.5 text-xs font-semibold bg-[#10201a] text-[#facc15] rounded-lg hover:bg-[#1b4d3a] cursor-pointer whitespace-nowrap"
+            >
+              Download NAAC Pack (PDF)
+            </button>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3 text-xs pt-2 border-t border-[#edf2ee]">
+            <div>
+              <label htmlFor="naac-coord" className="block font-semibold text-[#52635b] mb-1">
+                Audit Coordinator Sign-Off Name
+              </label>
+              <input
+                id="naac-coord"
+                type="text"
+                value={naacCoordinator}
+                onChange={(e) => setNaacCoordinator(e.target.value)}
+                className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+              />
+            </div>
+            <div>
+              <label htmlFor="naac-principal" className="block font-semibold text-[#52635b] mb-1">
+                Principal / Head of Institution Name
+              </label>
+              <input
+                id="naac-principal"
+                type="text"
+                value={naacPrincipal}
+                onChange={(e) => setNaacPrincipal(e.target.value)}
+                className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+              />
+            </div>
+          </div>
+        </section>
+
         <SimpleReportPanel />
         <CompostEnergyGuide
           monthlyCampusWasteKg={monthlyWasteKg}

@@ -81,7 +81,6 @@ export interface Intervention {
   afterMetric: string;
   annualSavingInr: number;
   co2SavedKg: number;
-  verificationStatus?: 'unverified' | 'pending_review' | 'verified';
 }
 
 export interface DepartmentRecord {
@@ -112,11 +111,6 @@ export interface AnomalyAlert {
   deviationPct: number;
   status: 'open' | 'investigating' | 'resolved';
   detectedAt: string;
-  month?: string;
-  unit?: 'kWh' | 'kL' | 'kg';
-  actualValue?: number;
-  baselineMean?: number;
-  reasonFlagged?: string;
 }
 
 export interface HistoryEntry {
@@ -207,7 +201,30 @@ export interface BeforeAfterChangeRecord {
   status: 'planned' | 'in_progress' | 'verified';
   assumptionsNote: string;
   isDemoEvidence?: boolean;
+  approvalStatus?: 'pending' | 'approved' | 'rejected';
+  submittedByUid?: string;
+  submittedByName?: string;
+  reviewedBy?: string;
+  reviewedNote?: string;
   updatedAt: string;
+}
+
+export interface FieldMeterReading {
+  id: string;
+  buildingId: string;
+  buildingCode: string;
+  resource: ResourceType;
+  month: string;
+  value: number;
+  unit: 'kWh' | 'kL' | 'kg';
+  notes: string;
+  hasPhotoProof: boolean;
+  photoFileName?: string;
+  source: 'qr_scan' | 'bill_scan' | 'manual';
+  approvalStatus: 'pending' | 'approved' | 'rejected';
+  submittedByUid: string;
+  submittedByName: string;
+  createdAt: string;
 }
 
 export interface CompostEnergyImpact {
@@ -224,49 +241,14 @@ export interface CompostEnergyImpact {
   estimatedCo2AvoidedKgPerYear: number;
 }
 
-export interface CustomCampusArea {
-  id: string;
-  name: string;
-  category:
-    | 'Academic Block'
-    | 'Library'
-    | 'Hostel'
-    | 'Cafeteria / Mess'
-    | 'Laboratories'
-    | 'Administrative'
-    | 'Auditorium'
-    | 'Sports / Outdoor'
-    | 'Other';
-  areaSqm: number;
-  occupants: number;
-  electricityKwh: number;
-  waterKl: number;
-  wasteKg: number;
-  recycledPct: number;
-}
-
-export interface CustomCampus {
-  id: string;
-  name: string;
-  location: string;
-  campusType: string;
-  academicYear: string;
-  totalStudents: number;
-  electricityTariffInr: number;
-  waterTariffInr: number;
-  gridEmissionFactorKgPerKwh: number;
-  wasteTargetPct: number;
-  areas: CustomCampusArea[];
-  updatedAt: string;
-}
-
 export type PlatformModule =
   | 'overview'
-  | 'impact_studio'
-  | 'campus_3d'
   | 'audit_workflow'
+  | 'bill_scanner'
+  | 'solar_rainwater'
+  | 'net_zero'
+  | 'qr_log'
   | 'buildings'
-  | 'general_campus'
   | 'electricity'
   | 'water'
   | 'waste'

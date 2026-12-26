@@ -2,18 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
-  Box,
   Building2,
   CloudRain,
   Compass,
   Droplets,
   Gamepad2,
-  Globe2,
   Leaf,
   Moon,
   Recycle,
   Shield,
-  SlidersHorizontal,
   Sparkles,
   Sun,
   Sunset,
@@ -52,7 +49,6 @@ const SKY_TIPS = [
   { id: 'paper', text: 'TIP: SAVE PAPER: PRINT 2-SIDED', x: 87, y: 33, icon: Leaf, iconColor: 'text-[#86efac]' },
 ];
 
-// Collectible glowing square pixel orbs matching the reference aesthetic
 const HIDDEN_ORBS = [
   { id: 'orb-1', label: 'Canopy Mint Orb', x: 5, y: 55, bg: '#86efac', border: '#14532d' },
   { id: 'orb-2', label: 'Horizon Green Orb', x: 44, y: 41, bg: '#4ade80', border: '#14532d' },
@@ -203,7 +199,6 @@ export function HomeScreen() {
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
 
-  // Interactive easter eggs
   const [ripples, setRipples] = useState<Array<{ id: number; x: number; y: number }>>([]);
   const [leafBursts, setLeafBursts] = useState<Array<{ id: number; x: number; y: number }>>([]);
   const [catMeow, setCatMeow] = useState(false);
@@ -211,7 +206,6 @@ export function HomeScreen() {
   const [tourIndex, setTourIndex] = useState<number | null>(null);
   const [helloTick, setHelloTick] = useState(0);
 
-  // Cycle friendly "Hello!" prompts across strolling guides
   useEffect(() => {
     const timer = window.setInterval(() => {
       setHelloTick((prev) => prev + 1);
@@ -226,7 +220,6 @@ export function HomeScreen() {
     window.setTimeout(() => setLeafBursts((prev) => prev.filter((l) => l.id !== id)), 1200);
   };
 
-  // Live bottom-left metrics computed from campus logs
   const metrics = useMemo(() => {
     const latestMonth = [...new Set(logs.map((l) => l.month))].sort().pop() || '2026-12';
     const monthLogs = logs.filter((l) => l.month === latestMonth);
@@ -429,7 +422,7 @@ export function HomeScreen() {
         ))}
       </div>
 
-      {/* Diwali lanterns with gentle sway */}
+      {/* Diwali lanterns */}
       {season === 'diwali' && (
         <div className="fixed top-20 inset-x-0 flex justify-around pointer-events-none px-12 z-10">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -549,7 +542,7 @@ export function HomeScreen() {
         ))}
       </div>
 
-      {/* Tiny gliding pixel birds across distant hills */}
+      {/* Tiny gliding pixel birds */}
       {sky !== 'night' && (
         <div className="fixed inset-x-0 top-[22%] h-24 pointer-events-none overflow-hidden z-10 hidden sm:block">
           {[
@@ -592,7 +585,7 @@ export function HomeScreen() {
         </div>
       )}
 
-      {/* Fluttering butterflies over courtyard & flowers */}
+      {/* Fluttering butterflies */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-[15]">
         {[
           { left: '23%', top: '52%', color: '#facc15', dur: 6.4, delay: 0 },
@@ -659,7 +652,6 @@ export function HomeScreen() {
       {/* FLOATING ROUNDED DARK-FOREST NAVBAR */}
       <header className="fixed top-3 inset-x-3 sm:inset-x-8 z-40 animate-enter-down">
         <div className="mx-auto max-w-[1440px] flex items-center justify-between gap-4 px-4 sm:px-5 py-2.5 rounded-2xl bg-[#162922]/94 backdrop-blur-md border border-[#f5e3a3]/28 shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
-          {/* Brand Logo */}
           <button
             type="button"
             onClick={() => setActivePage('home')}
@@ -671,7 +663,6 @@ export function HomeScreen() {
             </span>
           </button>
 
-          {/* Center Navigation Links */}
           <nav className="hidden lg:flex items-center gap-5 xl:gap-7 font-pixel-ui text-[11px] text-[#dbe3dc]">
             <button
               type="button"
@@ -692,24 +683,17 @@ export function HomeScreen() {
             </button>
             <button
               type="button"
+              onClick={() => navigateToModule('audit_workflow')}
+              className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Audit Workflow
+            </button>
+            <button
+              type="button"
               onClick={() => navigateToModule('guidebook')}
               className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              About the Game
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateToModule('overview')}
-              className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Sustainability
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateToModule('general_campus')}
-              className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Any Campus
+              Knowledge Base
             </button>
             <button
               type="button"
@@ -720,7 +704,6 @@ export function HomeScreen() {
             </button>
           </nav>
 
-          {/* Right Primary Gold CTA */}
           <button
             type="button"
             onClick={() => setAccessModalOpen(true)}
@@ -813,33 +796,6 @@ export function HomeScreen() {
 
         <button
           type="button"
-          onClick={() => navigateToModule('impact_studio')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#e6ad3a] border border-[#7d5a12] text-[#10201a] hover:bg-[#f0ba4b] font-pixel-ui text-[10px] font-bold shadow-md whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5" />
-          STUDIO
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigateToModule('campus_3d')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#145b68]/95 border border-[#7dd3fc]/65 text-[#e0f2fe] hover:bg-[#197180] font-pixel-ui text-[10px] font-bold shadow-md whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Box className="w-3.5 h-3.5 text-[#7dd3fc]" />
-          3D
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigateToModule('general_campus')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1f3b2e]/95 border border-[#e6ad3a]/70 text-[#fde68a] hover:bg-[#29503d] hover:border-[#facc15] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Globe2 className="w-3.5 h-3.5 text-[#facc15]" />
-          ANY CAMPUS
-        </button>
-
-        <button
-          type="button"
           onClick={() => setLegendOpen(true)}
           aria-label="Open campus legend"
           className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] shadow-md shrink-0 cursor-pointer"
@@ -863,7 +819,7 @@ export function HomeScreen() {
         </div>
 
         <p className="text-[13px] sm:text-sm text-[#dbe3dc] leading-relaxed mt-4">
-          An interactive pixel-art campus sustainability platform uniting building-level resource auditing, conservation tracking, and role-based institutional governance.
+          An interactive pixel-art campus sustainability platform uniting building-level resource auditing, conservation tracking, and official Indian government baselines.
         </p>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -880,16 +836,16 @@ export function HomeScreen() {
           </button>
           <button
             type="button"
-            onClick={() => setAccessModalOpen(true)}
+            onClick={() => navigateToModule('audit_workflow')}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#273d34]/85 hover:bg-[#324d42] border border-[#9db0a5]/45 text-[#f3efe0] font-pixel-ui text-xs transition-colors whitespace-nowrap cursor-pointer"
           >
-            Get Started
+            Audit Workflow
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </section>
 
-      {/* FLOATING PIXEL SKY TIP PILLS (gently bobbing) */}
+      {/* FLOATING PIXEL SKY TIP PILLS */}
       <div className="hidden md:block">
         {SKY_TIPS.map((tip, idx) => {
           const Icon = tip.icon;
@@ -919,7 +875,7 @@ export function HomeScreen() {
         })}
       </div>
 
-      {/* CLICKABLE POND SPLASH ZONE + shimmering water glints */}
+      {/* CLICKABLE POND SPLASH ZONE */}
       <button
         type="button"
         onClick={triggerPondSplash}
@@ -1200,7 +1156,6 @@ export function HomeScreen() {
 
       {/* BOTTOM BAR: LEFT METRICS STRIP + RIGHT GUIDES BAR & COMPASS */}
       <footer className="fixed bottom-3 inset-x-3 sm:inset-x-8 z-30 flex flex-wrap items-end justify-between gap-3 pointer-events-none animate-enter-up">
-        {/* Bottom-Left Live Metric Pills */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -1234,14 +1189,16 @@ export function HomeScreen() {
             <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
             {metrics.score}% Score
           </button>
-          <span className="hidden xl:inline text-[11px] text-[#e5e9e2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ml-1">
-            Synthetic demo data · ABBS reference
-          </span>
+          <button
+            type="button"
+            onClick={() => navigateToModule('guidebook')}
+            className="hidden xl:inline text-[11px] text-[#f3efe0] underline decoration-[#facc15]/60 underline-offset-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ml-1 hover:text-[#facc15] cursor-pointer"
+          >
+            Govt sources: CEA · BEE · CPHEEO · CPCB
+          </button>
         </div>
 
-        {/* Bottom-Right Guides Dock + Compass Rose */}
         <div className="pointer-events-auto flex flex-col items-end gap-2">
-          {/* Circular Pixel Compass Rose */}
           <button
             type="button"
             onClick={() => setLegendOpen(true)}
@@ -1272,7 +1229,6 @@ export function HomeScreen() {
             </svg>
           </button>
 
-          {/* Guides Dock with moving avatars & live Hello prompt */}
           {(() => {
             const dockIds = ['eco', 'wattson', 'aqua', 'recy'] as const;
             const dockActiveId = dockIds[(helloTick + 2) % dockIds.length];

@@ -15,23 +15,25 @@ import {
   Bell,
   BookOpen,
   Bot,
-  Box,
   Building2,
   CheckSquare,
+  ClipboardCheck,
   Compass,
   Droplets,
+  FileScan,
   FileSpreadsheet,
   FileText,
   Gauge,
-  Globe2,
   History,
   Home,
   LayoutDashboard,
   Menu,
+  QrCode,
   Recycle,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Sun,
   TrendingUp,
   Trophy,
   Upload,
@@ -40,15 +42,15 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
-import { computeRollingBaseline, getActiveOccupancyFactor } from '../../lib/auditMetrics';
 import { exportAuditExcel, exportAuditPdf } from '../../lib/exports';
 import { ResourceAuditView } from './ResourceAuditView';
+import { ResourceAuditWorkflow } from './ResourceAuditWorkflow';
+import { BillScannerPanel } from './BillScannerPanel';
+import { SolarRainwaterPanel } from './SolarRainwaterPanel';
+import { NetZeroSimulatorPanel } from './NetZeroSimulatorPanel';
+import { QrFieldLoggerPanel } from './QrFieldLoggerPanel';
 import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
-import { GeneralCampusView } from './GeneralCampusView';
-import { ImpactStudioView } from './ImpactStudioView';
-import { CampusTwin3DView } from './CampusTwin3DView';
-import { AuditWorkflowStepper } from './AuditWorkflowStepper';
 import type { PlatformModule } from '../../types/earthlytics';
 
 const NAV_GROUPS: Array<{
@@ -59,15 +61,15 @@ const NAV_GROUPS: Array<{
     title: 'Campus',
     items: [
       { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
-      { id: 'impact_studio', label: 'Impact Studio', icon: SlidersHorizontal },
-      { id: 'campus_3d', label: '3D Campus Twin', icon: Box },
       { id: 'buildings', label: 'Building Management', icon: Building2 },
-      { id: 'general_campus', label: 'General College Audit', icon: Globe2 },
     ],
   },
   {
     title: 'Resource Auditing',
     items: [
+      { id: 'audit_workflow', label: 'Audit Workflow', icon: ClipboardCheck },
+      { id: 'bill_scanner', label: 'Bill Scanner (OCR)', icon: FileScan },
+      { id: 'qr_log', label: 'QR Field Logging', icon: QrCode },
       { id: 'electricity', label: 'Electricity Audit', icon: Zap },
       { id: 'water', label: 'Water Audit', icon: Droplets },
       { id: 'waste', label: 'Waste Management', icon: Recycle },
@@ -80,6 +82,8 @@ const NAV_GROUPS: Array<{
     items: [
       { id: 'analytics', label: 'Resource Analytics', icon: BarChart3 },
       { id: 'normalization', label: 'Normalization', icon: Gauge },
+      { id: 'solar_rainwater', label: 'Solar & Rainwater', icon: Sun },
+      { id: 'net_zero', label: 'Net-Zero Simulator', icon: SlidersHorizontal },
       { id: 'ecomind', label: 'EcoMind AI Assistant', icon: Bot },
       { id: 'anomalies', label: 'Anomaly Detection', icon: AlertTriangle },
     ],
@@ -100,7 +104,7 @@ const NAV_GROUPS: Array<{
       { id: 'history', label: 'Data History', icon: History },
       { id: 'users', label: 'User Management', icon: ShieldCheck },
       { id: 'departments', label: 'Departments', icon: FileSpreadsheet },
-      { id: 'guidebook', label: 'Guidebook', icon: BookOpen },
+      { id: 'guidebook', label: 'Knowledge Base', icon: BookOpen },
       { id: 'notifications', label: 'Notifications', icon: Bell },
       { id: 'settings', label: 'Settings', icon: Settings },
     ],
@@ -119,8 +123,9 @@ export function PlatformShell() {
     anomalies,
     tasks,
     settings,
-    occupancyPeriods,
     notifications,
+    changeRecords,
+    auditAssumptions,
     setSelectedBuildingId,
   } = useEarthlytics();
 
@@ -129,38 +134,9 @@ export function PlatformShell() {
   const months = useMemo(() => [...new Set(logs.map((l) => l.month))].sort(), [logs]);
   const latestMonth = months[months.length - 1] || '2026-12';
   const latestLogs = useMemo(() => logs.filter((l) => l.month === latestMonth), [logs, latestMonth]);
-  const occContext = useMemo(
-    () => getActiveOccupancyFactor(latestMonth, occupancyPeriods),
-    [latestMonth, occupancyPeriods]
-  );
-  const nonConceptIds = useMemo(
-    () => new Set(buildings.filter((b) => !b.isConcept).map((b) => b.id)),
-    [buildings]
-  );
-  const totalSqm = useMemo(
-    () => buildings.filter((b) => !b.isConcept).reduce((s, b) => s + b.floorAreaSqm, 0),
-    [buildings]
-  );
-  const totalEffOcc = useMemo(
-    () =>
-      buildings
-        .filter((b) => !b.isConcept)
-        .reduce((s, b) => s + Math.max(1, Math.round(b.occupancy * occContext.factor)), 0),
-    [buildings, occContext.factor]
-  );
-
   const totalE = latestLogs.filter((l) => l.resource === 'electricity').reduce((s, l) => s + l.value, 0);
   const totalW = latestLogs.filter((l) => l.resource === 'water').reduce((s, l) => s + l.value, 0);
   const totalS = latestLogs.filter((l) => l.resource === 'waste').reduce((s, l) => s + l.value, 0);
-  const rawENonConcept = latestLogs
-    .filter((l) => l.resource === 'electricity' && nonConceptIds.has(l.buildingId))
-    .reduce((s, l) => s + l.value, 0);
-  const rawWNonConcept = latestLogs
-    .filter((l) => l.resource === 'water' && nonConceptIds.has(l.buildingId))
-    .reduce((s, l) => s + l.value, 0);
-  const rawSNonConcept = latestLogs
-    .filter((l) => l.resource === 'waste' && nonConceptIds.has(l.buildingId))
-    .reduce((s, l) => s + l.value, 0);
   const openAnomalies = anomalies.filter((a) => a.status !== 'resolved').length;
   const unreadNotifs = notifications.filter((n) => !n.read).length;
 
@@ -306,7 +282,17 @@ export function PlatformShell() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => exportAuditPdf({ buildings, logs, anomalies, tasks, settings })}
+              onClick={() =>
+                exportAuditPdf({
+                  buildings,
+                  logs,
+                  anomalies,
+                  tasks,
+                  settings,
+                  changeRecords,
+                  assumptions: auditAssumptions,
+                })
+              }
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
             >
               PDF Report
@@ -321,7 +307,7 @@ export function PlatformShell() {
           </div>
         </header>
 
-        <main className={activeModule === 'campus_3d' ? 'flex-1 p-3 sm:p-4 w-full' : 'flex-1 p-5 sm:p-7 max-w-6xl w-full mx-auto'}>
+        <main className="flex-1 p-5 sm:p-7 max-w-6xl w-full mx-auto">
           {activeModule === 'overview' && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
@@ -334,23 +320,16 @@ export function PlatformShell() {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setActiveModule('impact_studio')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#10201a] text-[#facc15] rounded-lg hover:bg-[#1b4d3a] cursor-pointer whitespace-nowrap"
+                    onClick={() => setActiveModule('audit_workflow')}
+                    className="px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
                   >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    Impact Studio
+                    Open Audit Workflow
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveModule('campus_3d')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#145b68] text-white rounded-lg hover:bg-[#0f454f] cursor-pointer whitespace-nowrap"
-                  >
-                    <Box className="w-3.5 h-3.5" />
-                    3D Twin
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => exportAuditExcel(buildings, logs, tasks)}
+                    onClick={() =>
+                      exportAuditExcel(buildings, logs, tasks, changeRecords, auditAssumptions)
+                    }
                     className="px-3 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
                   >
                     Export Excel
@@ -358,43 +337,21 @@ export function PlatformShell() {
                   <button
                     type="button"
                     onClick={() => setActivePage('explore')}
-                    className="px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
+                    className="px-3 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
                   >
                     Launch Pixel Campus
                   </button>
                 </div>
               </div>
 
-              {/* HLT-EI-15 End-to-End Workflow Stepper */}
-              <AuditWorkflowStepper currentStep={1} compact />
-
-              {/* Reporting period & normalization assumptions */}
-              <div className="bg-[#f0f6f2] border border-[#cde0d3] rounded-xl px-4 py-2.5 text-xs text-[#3b5146] flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  <strong className="text-[#10201a]">Reporting period {latestMonth}:</strong>{' '}
-                  {occContext.period?.label || 'Academic term'} · {totalSqm.toLocaleString()} m² non-concept area ·{' '}
-                  {totalEffOcc.toLocaleString()} effective occupants ({occContext.period?.operatingDays ?? 26} operating days)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveModule('normalization')}
-                  className="font-semibold text-[#1b4d3a] underline cursor-pointer shrink-0"
-                >
-                  Open normalization breakdown
-                </button>
-              </div>
-
-              {/* KPI Strip (Raw + Normalized) */}
+              {/* KPI Strip */}
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white border border-[#d9e2dc] rounded-xl p-5">
                   <div className="text-xs text-[#52635b]">Electricity ({latestMonth})</div>
                   <div className="font-mono-tabular text-2xl font-bold text-[#10201a] mt-1">
                     {totalE.toLocaleString()} <span className="text-xs font-medium text-[#52635b]">kWh</span>
                   </div>
-                  <div className="text-[11px] text-[#145b68] mt-1 font-mono-tabular">
-                    {(rawENonConcept / Math.max(1, totalSqm)).toFixed(2)} kWh/m² · {(rawENonConcept / Math.max(1, totalEffOcc)).toFixed(1)} kWh/occ
-                  </div>
-                  <div className="text-[11px] text-[#d99b26] mt-0.5 font-mono-tabular">
+                  <div className="text-[11px] text-[#d99b26] mt-1 font-mono-tabular">
                     Est. ₹{Math.round(totalE * settings.electricityTariffInr).toLocaleString()}
                   </div>
                 </div>
@@ -404,9 +361,6 @@ export function PlatformShell() {
                     {totalW.toLocaleString()} <span className="text-xs font-medium text-[#52635b]">kL</span>
                   </div>
                   <div className="text-[11px] text-[#145b68] mt-1 font-mono-tabular">
-                    {(rawWNonConcept / Math.max(1, totalEffOcc)).toFixed(2)} kL/occ
-                  </div>
-                  <div className="text-[11px] text-[#145b68] mt-0.5 font-mono-tabular">
                     Est. ₹{Math.round(totalW * settings.waterTariffInr).toLocaleString()}
                   </div>
                 </div>
@@ -415,23 +369,19 @@ export function PlatformShell() {
                   <div className="font-mono-tabular text-2xl font-bold text-[#10201a] mt-1">
                     {totalS.toLocaleString()} <span className="text-xs font-medium text-[#52635b]">kg</span>
                   </div>
-                  <div className="text-[11px] text-[#1b4d3a] mt-1 font-mono-tabular">
-                    {(rawSNonConcept / Math.max(1, totalEffOcc)).toFixed(2)} kg/occ
-                  </div>
-                  <div className="text-[11px] text-[#52635b] mt-0.5">
+                  <div className="text-[11px] text-[#1b4d3a] mt-1">
                     Target {settings.wasteRecyclingTargetPct}% diversion
                   </div>
                 </div>
                 <div className="bg-white border border-[#d9e2dc] rounded-xl p-5">
                   <div className="text-xs text-[#52635b]">Open Anomalies</div>
                   <div className="font-mono-tabular text-2xl font-bold text-[#a63d32] mt-1">{openAnomalies}</div>
-                  <div className="text-[11px] text-[#52635b] mt-1">Explained vs 5-month baseline</div>
                   <button
                     type="button"
                     onClick={() => setActiveModule('anomalies')}
-                    className="text-[11px] font-semibold text-[#1b4d3a] underline mt-0.5 cursor-pointer"
+                    className="text-[11px] font-semibold text-[#1b4d3a] underline mt-1 cursor-pointer"
                   >
-                    View diagnostics
+                    Inspect alerts
                   </button>
                 </div>
               </div>
@@ -459,38 +409,19 @@ export function PlatformShell() {
                     <div className="space-y-3">
                       {anomalies
                         .filter((a) => a.status !== 'resolved')
-                        .map((a) => {
-                          const stats = computeRollingBaseline(logs, a.buildingId, a.resource, a.month || latestMonth);
-                          const actual = stats.hasActual ? stats.actualValue : (a.actualValue ?? stats.actualValue);
-                          const base =
-                            stats.hasActual && stats.baselineMean > 0
-                              ? stats.baselineMean
-                              : (a.baselineMean ?? stats.baselineMean);
-                          const unit = a.unit ?? (a.resource === 'electricity' ? 'kWh' : a.resource === 'water' ? 'kL' : 'kg');
-                          return (
-                            <button
-                              key={a.id}
-                              type="button"
-                              onClick={() => setActiveModule('anomalies')}
-                              className="w-full text-left p-3 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc] hover:border-[#a63d32] cursor-pointer"
-                            >
-                              <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#a63d32]">
-                                <span>
-                                  {a.buildingId.toUpperCase()} · {a.resource} (+{stats.hasActual ? stats.deviationPct : a.deviationPct}%)
-                                </span>
-                                <span className="font-mono-tabular text-[10px] text-[#52635b]">
-                                  {stats.zScore >= 0 ? `+${stats.zScore}` : stats.zScore}σ
-                                </span>
-                              </div>
-                              <div className="text-[11px] font-mono-tabular text-[#10201a] mt-0.5">
-                                {actual.toLocaleString()} vs {base.toLocaleString()} {unit} baseline
-                              </div>
-                              <div className="text-[11px] text-[#52635b] mt-1 line-clamp-2">
-                                {a.reasonFlagged || a.summary}
-                              </div>
-                            </button>
-                          );
-                        })}
+                        .map((a) => (
+                          <button
+                            key={a.id}
+                            type="button"
+                            onClick={() => setSelectedBuildingId(a.buildingId)}
+                            className="w-full text-left p-3 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc] hover:border-[#a63d32] cursor-pointer"
+                          >
+                            <div className="text-xs font-bold text-[#a63d32]">
+                              {a.buildingId.toUpperCase()} · {a.resource} (+{a.deviationPct}%)
+                            </div>
+                            <div className="text-xs text-[#52635b] mt-1 line-clamp-2">{a.summary}</div>
+                          </button>
+                        ))}
                     </div>
                   </div>
                   <p className="text-[11px] text-[#52635b]">
@@ -501,28 +432,30 @@ export function PlatformShell() {
             </div>
           )}
 
+          {activeModule === 'audit_workflow' && <ResourceAuditWorkflow />}
+          {activeModule === 'bill_scanner' && <BillScannerPanel />}
+          {activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
+          {activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
+          {activeModule === 'qr_log' && <QrFieldLoggerPanel />}
+
           {(activeModule === 'electricity' ||
             activeModule === 'water' ||
             activeModule === 'waste' ||
             activeModule === 'data_manager') && <ResourceAuditView mode={activeModule} />}
 
-          {activeModule === 'impact_studio' && <ImpactStudioView />}
-
-          {activeModule === 'campus_3d' && <CampusTwin3DView />}
-
           {activeModule === 'ecomind' && <EcoMindPanel />}
 
-          {activeModule === 'general_campus' && <GeneralCampusView />}
-
           {activeModule !== 'overview' &&
-            activeModule !== 'impact_studio' &&
-            activeModule !== 'campus_3d' &&
+            activeModule !== 'audit_workflow' &&
+            activeModule !== 'bill_scanner' &&
+            activeModule !== 'solar_rainwater' &&
+            activeModule !== 'net_zero' &&
+            activeModule !== 'qr_log' &&
             activeModule !== 'electricity' &&
             activeModule !== 'water' &&
             activeModule !== 'waste' &&
             activeModule !== 'data_manager' &&
-            activeModule !== 'ecomind' &&
-            activeModule !== 'general_campus' && <OperationsViews module={activeModule} />}
+            activeModule !== 'ecomind' && <OperationsViews module={activeModule} />}
         </main>
       </div>
     </div>
