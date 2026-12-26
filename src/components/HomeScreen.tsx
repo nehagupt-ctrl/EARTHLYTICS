@@ -12,6 +12,7 @@ import {
   Moon,
   Recycle,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Sunset,
@@ -807,6 +808,15 @@ export function HomeScreen() {
         >
           <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
           ECO HUB
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigateToModule('impact_studio')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#e6ad3a] border border-[#7d5a12] text-[#10201a] hover:bg-[#f0ba4b] font-pixel-ui text-[10px] font-bold shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+          STUDIO
         </button>
 
         <button

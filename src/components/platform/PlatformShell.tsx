@@ -30,6 +30,7 @@ import {
   Recycle,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   TrendingUp,
   Trophy,
   Upload,
@@ -44,6 +45,7 @@ import { ResourceAuditView } from './ResourceAuditView';
 import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
 import { GeneralCampusView } from './GeneralCampusView';
+import { ImpactStudioView } from './ImpactStudioView';
 import { AuditWorkflowStepper } from './AuditWorkflowStepper';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -55,6 +57,7 @@ const NAV_GROUPS: Array<{
     title: 'Campus',
     items: [
       { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
+      { id: 'impact_studio', label: 'Impact Studio', icon: SlidersHorizontal },
       { id: 'buildings', label: 'Building Management', icon: Building2 },
       { id: 'general_campus', label: 'General College Audit', icon: Globe2 },
     ],
@@ -325,18 +328,26 @@ export function PlatformShell() {
                     {settings.campusName} · Latest period {latestMonth}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveModule('impact_studio')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#10201a] text-[#facc15] rounded-lg hover:bg-[#1b4d3a] cursor-pointer whitespace-nowrap"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    Impact Studio
+                  </button>
                   <button
                     type="button"
                     onClick={() => exportAuditExcel(buildings, logs, tasks)}
-                    className="px-3 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer"
+                    className="px-3 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
                   >
                     Export Excel
                   </button>
                   <button
                     type="button"
                     onClick={() => setActivePage('explore')}
-                    className="px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer"
+                    className="px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
                   >
                     Launch Pixel Campus
                   </button>
@@ -484,11 +495,14 @@ export function PlatformShell() {
             activeModule === 'waste' ||
             activeModule === 'data_manager') && <ResourceAuditView mode={activeModule} />}
 
+          {activeModule === 'impact_studio' && <ImpactStudioView />}
+
           {activeModule === 'ecomind' && <EcoMindPanel />}
 
           {activeModule === 'general_campus' && <GeneralCampusView />}
 
           {activeModule !== 'overview' &&
+            activeModule !== 'impact_studio' &&
             activeModule !== 'electricity' &&
             activeModule !== 'water' &&
             activeModule !== 'waste' &&
