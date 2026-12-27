@@ -145,7 +145,7 @@ const NAV_GROUPS: Array<{
     title: 'Management',
     items: [
       { id: 'digest', label: 'Audit Digest', icon: FileText },
-      { id: 'reports', label: 'Audit Reports', icon: FileText },
+      { id: 'reports', label: 'Compliance & Reports', icon: FileText },
       { id: 'history', label: 'Data History', icon: History },
       { id: 'users', label: 'Role Manager', icon: ShieldCheck },
       { id: 'departments', label: 'Departments', icon: FileSpreadsheet },

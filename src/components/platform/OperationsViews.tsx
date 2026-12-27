@@ -23,6 +23,7 @@ import { BuildingPortrait } from '../PixelArt';
 import { CampusSiteMap } from './CampusSiteMap';
 import { CompostEnergyGuide } from './CompostEnergyGuide';
 import { SimpleReportPanel } from './SimpleReportPanel';
+import { ComplianceEngineView } from './ComplianceEngineView';
 import type {
   AlertChannelType,
   BescomTariffCategory,
@@ -904,84 +905,13 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
       latestLogs.filter((l) => l.resource === 'waste').reduce((s, l) => s + l.value, 0)
     );
     return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-[#10201a]">Audit Reports</h1>
-          <p className="text-sm text-[#52635b] mt-0.5">
-            Download plain-language PDF, printable HTML, Excel, CSV, and turnkey NAAC Criterion 7.1 Dossier PDFs.
-          </p>
-        </div>
-
-        {/* NAAC Criterion 7.1 All-In-One Dossier PDF */}
-        <section className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1b4d3a]">
-                <FileCheck2 className="w-4 h-4" /> NAAC Criterion 7.1 · All-In-One Accreditation Dossier
-              </div>
-              <h2 className="text-base font-bold text-[#10201a]">
-                Turnkey NAAC Criterion 7.1 Green Audit Dossier (PDF)
-              </h2>
-              <p className="text-xs text-[#52635b] leading-relaxed">
-                Embeds a 3-year YoY chart snapshot (2024–25 to 2026–27), BESCOM HT/LT slab tariff summary, Scope 3 campus mobility &amp; KSPCB IT e-waste Form-6 registers, verified before-and-after interventions, geo-tagged evidence thumbnails, BEE/CPHEEO/CPCB compliance tables, and Principal sign-off blocks.
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={exportingNaac}
-              onClick={() => {
-                setExportingNaac(true);
-                void exportNaacGreenAuditPdf({
-                  buildings,
-                  logs,
-                  tasks,
-                  interventions,
-                  settings,
-                  assumptions: auditAssumptions,
-                  scope3Mobility,
-                  ewasteManifests,
-                  fieldReadings,
-                  changeRecords,
-                  coordinatorName: naacCoordinator,
-                  principalName: naacPrincipal,
-                })
-                  .then(() => showToast('Downloaded All-In-One NAAC Criterion 7.1 Dossier PDF'))
-                  .catch(() => showToast('Could not generate NAAC PDF dossier'))
-                  .finally(() => setExportingNaac(false));
-              }}
-              className="px-4 py-2.5 text-xs font-semibold bg-[#10201a] text-[#facc15] rounded-lg hover:bg-[#1b4d3a] disabled:opacity-50 cursor-pointer whitespace-nowrap"
-            >
-              {exportingNaac ? 'Building NAAC Dossier...' : 'Download All-In-One NAAC PDF'}
-            </button>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-3 text-xs pt-2 border-t border-[#edf2ee]">
-            <div>
-              <label htmlFor="naac-coord" className="block font-semibold text-[#52635b] mb-1">
-                Audit Coordinator Sign-Off Name
-              </label>
-              <input
-                id="naac-coord"
-                type="text"
-                value={naacCoordinator}
-                onChange={(e) => setNaacCoordinator(e.target.value)}
-                className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
-              />
-            </div>
-            <div>
-              <label htmlFor="naac-principal" className="block font-semibold text-[#52635b] mb-1">
-                Principal / Head of Institution Name
-              </label>
-              <input
-                id="naac-principal"
-                type="text"
-                value={naacPrincipal}
-                onChange={(e) => setNaacPrincipal(e.target.value)}
-                className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
-              />
-            </div>
-          </div>
-        </section>
-
+      <div className="space-y-8">
+        <ComplianceEngineView
+          coordinatorName={naacCoordinator}
+          principalName={naacPrincipal}
+          onCoordinatorChange={setNaacCoordinator}
+          onPrincipalChange={setNaacPrincipal}
+        />
         <SimpleReportPanel />
         <CompostEnergyGuide
           monthlyCampusWasteKg={monthlyWasteKg}
