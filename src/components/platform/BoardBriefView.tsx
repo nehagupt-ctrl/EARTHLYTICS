@@ -14,7 +14,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
-import { exportAuditPdf } from '../../lib/exports';
+import { exportAuditPdf, exportNaacGreenAuditPdf } from '../../lib/exports';
 import type { AnomalyAlert, DepartmentCode, ResourceType } from '../../types/earthlytics';
 
 interface OptimizationLever {
@@ -165,9 +165,12 @@ export function BoardBriefView() {
     logs,
     anomalies,
     tasks,
+    interventions,
     settings,
     changeRecords,
     fieldReadings,
+    scope3Mobility,
+    ewasteManifests,
     auditAssumptions,
     setActiveModule,
     addTask,
@@ -329,6 +332,26 @@ export function BoardBriefView() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" /> Print Brief
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void exportNaacGreenAuditPdf({
+                buildings,
+                logs,
+                tasks,
+                interventions,
+                settings,
+                assumptions: auditAssumptions,
+                scope3Mobility,
+                ewasteManifests,
+                fieldReadings,
+                changeRecords,
+              }).then(() => showToast('Downloaded NAAC Criterion 7 PDF Binder'));
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-[#1b4d3a]/40 text-[#1b4d3a] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" /> NAAC PDF Binder
           </button>
           <button
             type="button"

@@ -92,18 +92,61 @@ html.dark .text-\[\#145b68\] {
 }
 html.dark .text-\[\#4a3208\],
 html.dark .text-\[\#92400e\],
-html.dark .text-\[\#b47a10\] {
+html.dark .text-\[\#b47a10\],
+html.dark .text-\[\#5c4314\],
+html.dark .text-\[\#78581d\] {
   color: #fde68a !important;
+}
+html.dark .bg-\[\#fee2e2\] {
+  background-color: rgba(166, 61, 50, 0.24) !important;
+}
+html.dark .bg-\[\#fef3c7\] {
+  background-color: rgba(217, 155, 38, 0.22) !important;
+}
+html.dark .bg-\[\#dcfce7\] {
+  background-color: rgba(22, 163, 74, 0.22) !important;
+}
+html.dark .hover\:bg-\[\#f6f8f5\]:hover,
+html.dark .hover\:bg-\[\#eef6f1\]:hover {
+  background-color: #1c332a !important;
 }
 html.dark input,
 html.dark select,
 html.dark textarea {
   color: #eef5f0;
+  background-color: #0f1d17;
   border-color: #2a493c;
 }
 html.dark input::placeholder,
 html.dark textarea::placeholder {
   color: #6f8a7d;
+}
+html.dark option {
+  background-color: #13231d;
+  color: #eef5f0;
+}
+/* Recharts dark mode contrast */
+html.dark .recharts-cartesian-grid line {
+  stroke: #233c32 !important;
+}
+html.dark .recharts-cartesian-axis-tick-value,
+html.dark .recharts-polar-angle-axis-tick-value,
+html.dark .recharts-text {
+  fill: #9eb7aa !important;
+}
+html.dark .recharts-legend-item-text {
+  color: #cde0d6 !important;
+}
+html.dark .recharts-default-tooltip {
+  background-color: #10201a !important;
+  border-color: #2f4f42 !important;
+  color: #eef5f0 !important;
+}
+html.dark .recharts-tooltip-label {
+  color: #facc15 !important;
+}
+html.dark .recharts-tooltip-item {
+  color: #eef5f0 !important;
 }
 html.dark .earth-popup-shell {
   background-color: #13231d;

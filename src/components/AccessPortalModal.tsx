@@ -205,6 +205,40 @@ export function AccessPortalModal() {
         )}
       </div>
 
+      {/* First-Admin Setup Checklist */}
+      {user && !isAdminVerified && (
+        <div className="bg-[#fdf8ea] border border-[#e6ad3a]/60 rounded-xl p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold text-[#4a3208]">
+              First-Admin Cloud Setup Checklist
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-wide text-[#92400e] bg-white/80 border border-[#e6ad3a]/50 px-2 py-0.5 rounded">
+              Server-Verified Only
+            </span>
+          </div>
+          <ol className="text-[11px] text-[#5c4314] space-y-1 list-decimal list-inside leading-relaxed">
+            <li>Open your Firebase Console &rarr; Firestore Database &rarr; <span className="font-mono-tabular font-semibold">admins</span> collection.</li>
+            <li>
+              Add a document using your UID:{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(user.uid);
+                  showToast('Copied your Firebase UID');
+                }}
+                className="font-mono-tabular font-bold underline cursor-pointer"
+              >
+                {user.uid.slice(0, 18)}... (Copy)
+              </button>
+            </li>
+            <li>Deploy the updated <span className="font-mono-tabular font-semibold">firestore.rules</span> and <span className="font-mono-tabular font-semibold">storage.rules</span> files, then refresh this page.</li>
+          </ol>
+          <p className="text-[10px] text-[#78581d]">
+            Client-side email bypasses are disabled so only accounts listed in <span className="font-mono-tabular">/admins</span> can modify shared campus records.
+          </p>
+        </div>
+      )}
+
       {/* Role Mode Switcher */}
       <div>
         <div className="flex items-center justify-between mb-2.5">

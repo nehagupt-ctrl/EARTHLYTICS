@@ -89,10 +89,11 @@ export function CampusTwin3DView() {
     settings,
     setSelectedBuildingId,
     navigateToModule,
+    themeMode,
   } = useEarthlytics();
 
   const [lens, setLens] = useState<TwinLens>('architecture');
-  const [lighting, setLighting] = useState<TwinLighting>('day');
+  const [lighting, setLighting] = useState<TwinLighting>(themeMode === 'dark' ? 'night' : 'day');
   const [showFlows, setShowFlows] = useState(true);
   const [autoOrbit, setAutoOrbit] = useState(false);
   const [hudOpen, setHudOpen] = useState(true);

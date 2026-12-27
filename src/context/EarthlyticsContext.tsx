@@ -12,6 +12,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   SEED_ANOMALIES,
@@ -124,8 +125,6 @@ export interface SubmitFieldReadingInput {
   evidenceDataUrl?: string;
 }
 
-const BOOTSTRAP_OWNER_EMAIL = 'abhinavnair.sv1@gmail.com';
-
 interface EarthlyticsContextValue {
   // Navigation
   activePage: AppPage;
@@ -178,6 +177,7 @@ interface EarthlyticsContextValue {
   offlineQueue: OfflineFieldSubmission[];
   syncingOfflineQueue: boolean;
   syncOfflineQueueNow: () => Promise<number>;
+  removeOfflineQueueItem: (queueId: string) => void;
   spikeThresholdPct: number;
   alertEmail: string;
   alertChannelConfig: AlertChannelConfig;
@@ -644,16 +644,12 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       }
 
       try {
-        let verifiedAdmin =
-          Boolean(fbUser.emailVerified) &&
-          (fbUser.email || '').toLowerCase() === BOOTSTRAP_OWNER_EMAIL;
-        if (!verifiedAdmin) {
-          try {
-            const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid));
-            verifiedAdmin = Boolean(fbUser.emailVerified) && adminSnap.exists();
-          } catch {
-            verifiedAdmin = false;
-          }
+        let verifiedAdmin = false;
+        try {
+          const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid));
+          verifiedAdmin = Boolean(fbUser.emailVerified) && adminSnap.exists();
+        } catch {
+          verifiedAdmin = false;
         }
         setIsAdminVerified(verifiedAdmin);
 
@@ -670,7 +666,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
               uid: fbUser.uid,
               displayName: fbUser.displayName || 'ABBS Campus Member',
               email: fbUser.email || '',
-              role: verifiedAdmin ? 'admin' : 'student',
+              role: 'student',
               departmentCode: 'ENV',
               xp: ecoProgress.xp,
               updatedAt: serverTimestamp(),
@@ -678,24 +674,6 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           }
         } catch {
           // Non-fatal if rules deny profile creation before email verification
-        }
-
-        if (verifiedAdmin && (fbUser.email || '').toLowerCase() === BOOTSTRAP_OWNER_EMAIL) {
-          try {
-            const ownerAdminSnap = await getDoc(doc(db, 'admins', fbUser.uid));
-            if (!ownerAdminSnap.exists()) {
-              await setDoc(doc(db, 'admins', fbUser.uid), {
-                uid: fbUser.uid,
-                email: fbUser.email || BOOTSTRAP_OWNER_EMAIL,
-                displayName: (fbUser.displayName || 'Campus Administrator').slice(0, 120),
-                grantedBy: 'bootstrap',
-                grantedAt: serverTimestamp(),
-                note: 'Primary campus administrator',
-              });
-            }
-          } catch {
-            // Non-fatal if offline
-          }
         }
 
         setUserRole(assignedRole);
@@ -781,8 +759,16 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
               ? query(collection(db, 'fieldReadings'), limit(50))
               : query(collection(db, 'fieldReadings'), where('submittedByUid', '==', user!.uid), limit(50))
           ).catch(() => null),
-          getDocs(query(collection(db, 'scope3Mobility'), limit(60))).catch(() => null),
-          getDocs(query(collection(db, 'ewasteManifests'), limit(60))).catch(() => null),
+          getDocs(
+            isAdminVerified
+              ? query(collection(db, 'scope3Mobility'), limit(60))
+              : query(collection(db, 'scope3Mobility'), where('submittedByUid', '==', user!.uid), limit(60))
+          ).catch(() => null),
+          getDocs(
+            isAdminVerified
+              ? query(collection(db, 'ewasteManifests'), limit(60))
+              : query(collection(db, 'ewasteManifests'), where('submittedByUid', '==', user!.uid), limit(60))
+          ).catch(() => null),
           getDocs(query(collection(db, 'ecoCheckins'), limit(80))).catch(() => null),
         ]);
 
@@ -1110,12 +1096,41 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           updates.forEach((u) => map.set(`${u.buildingId}-${u.month}-${u.resource}`, u));
           return [...map.values()];
         });
+        if (isAdminVerified && user) {
+          try {
+            const CHUNK_SIZE = 400;
+            for (let i = 0; i < updates.length; i += CHUNK_SIZE) {
+              const batch = writeBatch(db);
+              for (const u of updates.slice(i, i + CHUNK_SIZE)) {
+                batch.set(doc(db, 'auditLogs', u.id), {
+                  id: u.id,
+                  buildingId: u.buildingId,
+                  month: u.month,
+                  resource: u.resource,
+                  value: u.value,
+                  unit: u.unit,
+                  notes: (u.notes || '').slice(0, 400),
+                  verified: Boolean(u.verified),
+                  updatedBy: (u.updatedBy || user.displayName || 'Bulk Import').slice(0, 128),
+                  updatedAt: serverTimestamp(),
+                });
+              }
+              await batch.commit();
+            }
+          } catch (err) {
+            handleFirestoreError(err, OperationType.WRITE, 'auditLogs');
+          }
+        }
         pushHistory('Bulk Data Import', 'AuditLogs', `Imported ${imported} validated resource rows via CSV/Excel.`);
-        showToast(`Imported ${imported} audit rows`);
+        showToast(
+          isAdminVerified
+            ? `Imported & synced ${imported} audit rows to cloud`
+            : `Imported ${imported} audit rows locally`
+        );
       }
       return imported;
     },
-    [buildings, pushHistory, showToast, user]
+    [buildings, isAdminVerified, pushHistory, showToast, user]
   );
 
   const addTask = useCallback(
@@ -1405,10 +1420,18 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       setChangeRecords((prev) =>
         prev.map((r) => (r.id === id ? { ...r, status, updatedAt: new Date().toISOString() } : r))
       );
+      if (isAdminVerified && user) {
+        void updateDoc(doc(db, 'changeRecords', id), {
+          status,
+          updatedAt: serverTimestamp(),
+        }).catch((err) => {
+          handleFirestoreError(err, OperationType.UPDATE, `changeRecords/${id}`);
+        });
+      }
       pushHistory('Update Change Status', id, `Marked change record as ${status.replace('_', ' ')}.`);
       showToast(`Change marked ${status.replace('_', ' ')}`);
     },
-    [pushHistory, showToast]
+    [isAdminVerified, pushHistory, showToast, user]
   );
 
   const reviewChangeRecord = useCallback(
@@ -1450,9 +1473,15 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const deleteChangeRecord = useCallback(
     (id: string) => {
       setChangeRecords((prev) => prev.filter((r) => r.id !== id));
+      if (isAdminVerified && user) {
+        void deleteDoc(doc(db, 'changeRecords', id)).catch((err) => {
+          handleFirestoreError(err, OperationType.DELETE, `changeRecords/${id}`);
+        });
+      }
+      pushHistory('Delete Change Record', id, 'Removed before-and-after change record.');
       showToast('Change record removed');
     },
-    [showToast]
+    [isAdminVerified, pushHistory, showToast, user]
   );
 
   const runSpikeScan = useCallback(
@@ -1706,6 +1735,14 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       setSyncingOfflineQueue(false);
     }
   }, [isOnline, offlineQueue, persistFieldReading, showToast]);
+
+  const removeOfflineQueueItem = useCallback(
+    (queueId: string) => {
+      setOfflineQueue((prev) => removeOfflineSubmission(prev, queueId));
+      showToast('Removed queued offline reading');
+    },
+    [showToast]
+  );
 
   // Automatically flush queued offline QR meter readings once connectivity returns
   useEffect(() => {
@@ -2261,18 +2298,13 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
             },
             { merge: true }
           );
-          if (role === 'admin') {
-            await setDoc(doc(db, 'admins', uid), {
-              uid,
-              email: (target?.email || '').slice(0, 160),
-              displayName: (target?.displayName || 'Faculty Admin').slice(0, 120),
-              grantedBy: user.uid,
-              grantedAt: serverTimestamp(),
-              note: 'Granted via Earthlytics Role Manager',
-            });
-          } else if (uid !== user.uid) {
-            await deleteDoc(doc(db, 'admins', uid)).catch(() => undefined);
+          if (role === 'admin' || (uid !== user.uid && target?.role === 'admin')) {
+            showToast(`Profile updated. Update /admins/${uid} in Firebase Console to grant or revoke cloud admin writes.`);
+          } else {
+            showToast(`Updated ${target?.displayName || 'member'} to ${role}`);
           }
+          pushHistory('Update User Role', target?.displayName || uid, `Updated role to ${role}.`);
+          return;
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
         }
@@ -2338,14 +2370,9 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
             { merge: true }
           );
           if (normalizedRole === 'admin') {
-            await setDoc(doc(db, 'admins', cleanUid), {
-              uid: cleanUid,
-              email: summary.email || '',
-              displayName: summary.displayName,
-              grantedBy: user.uid,
-              grantedAt: serverTimestamp(),
-              note: 'Granted via Earthlytics Role Manager',
-            });
+            showToast(`Profile saved. Add /admins/${cleanUid} in Firebase Console to enable cloud admin writes.`);
+            pushHistory('Grant Access', summary.displayName, `Saved ${normalizedRole} profile (${cleanUid}).`);
+            return;
           }
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, `users/${cleanUid}`);
@@ -2553,6 +2580,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       offlineQueue,
       syncingOfflineQueue,
       syncOfflineQueueNow,
+      removeOfflineQueueItem,
       spikeThresholdPct,
       alertEmail,
       alertChannelConfig,
@@ -2656,6 +2684,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       offlineQueue,
       syncingOfflineQueue,
       syncOfflineQueueNow,
+      removeOfflineQueueItem,
       spikeThresholdPct,
       alertEmail,
       alertChannelConfig,

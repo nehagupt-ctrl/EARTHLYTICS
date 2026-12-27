@@ -5,6 +5,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
+import { createEarthlyticsApp } from './src/server/app';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -524,6 +525,20 @@ app.post(
     }
   }
 );
+
+// Mount verified email-alert, webhook-dispatch, and BMS telemetry routes
+const { app: extraApiApp } = createEarthlyticsApp({ isProd });
+app.use((req, res, next) => {
+  if (
+    req.path.startsWith('/api/alerts/') ||
+    req.path.startsWith('/api/telemetry/') ||
+    req.path === '/api/ingest-meter'
+  ) {
+    extraApiApp(req, res, next);
+    return;
+  }
+  next();
+});
 
 async function startServer() {
   if (!isProd) {
