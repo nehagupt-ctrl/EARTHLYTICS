@@ -3,16 +3,19 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
+  Box,
   Building2,
   CloudRain,
   Compass,
   Droplets,
   Gamepad2,
+  Globe2,
   Leaf,
   Moon,
   Radio,
   Recycle,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Sunset,
@@ -739,7 +742,7 @@ export function HomeScreen() {
             </span>
           </button>
 
-          <nav className="hidden lg:flex items-center gap-5 xl:gap-7 font-pixel-ui text-[11px] text-[#dbe3dc]">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-6 font-pixel-ui text-[11px] text-[#dbe3dc]">
             <button
               type="button"
               onClick={() => setActivePage('home')}
@@ -773,6 +776,14 @@ export function HomeScreen() {
             </button>
             <button
               type="button"
+              onClick={() => navigateToModule('general_campus')}
+              className="inline-flex items-center gap-1.5 hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Globe2 className="w-3.5 h-3.5 text-[#7dd3fc]" />
+              Any Campus
+            </button>
+            <button
+              type="button"
               onClick={() => setAccessModalOpen(true)}
               className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
@@ -780,14 +791,31 @@ export function HomeScreen() {
             </button>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => setAccessModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-[11px] font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Get Started
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={cycleSky}
+              title={`Switch sky mood (${sky})`}
+              aria-label={`Switch sky mood, currently ${sky}`}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/8 hover:bg-white/15 border border-[#f5e3a3]/28 text-[#e2e8f0] hover:border-[#e6ad3a] transition-colors cursor-pointer"
+            >
+              {sky === 'day' ? (
+                <Moon className="w-4 h-4 text-[#cbd5e1]" />
+              ) : sky === 'sunset' ? (
+                <Sunset className="w-4 h-4 text-[#fb923c]" />
+              ) : (
+                <Sun className="w-4 h-4 text-[#facc15]" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAccessModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-[11px] font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Get Started
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -868,6 +896,30 @@ export function HomeScreen() {
         >
           <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
           ECO HUB
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playChime(660);
+            navigateToModule('impact_studio');
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#4ade80] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[#4ade80]" />
+          STUDIO
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playChime(720);
+            navigateToModule('campus_3d');
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#7dd3fc] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Box className="w-3.5 h-3.5 text-[#7dd3fc]" />
+          3D
         </button>
 
         <button
