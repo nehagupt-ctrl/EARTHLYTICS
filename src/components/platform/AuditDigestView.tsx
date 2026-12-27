@@ -6,8 +6,10 @@ import {
   ClipboardCopy,
   Download,
   Mail,
+  MessageCircle,
   Send,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 
 const DIGEST_PREFS_KEY = 'earthlytics_digest_prefs_v1';
@@ -51,6 +53,7 @@ export function AuditDigestView() {
 
   const [prefs, setPrefs] = useState<DigestPrefs>(loadPrefs);
   const [copied, setCopied] = useState(false);
+  const { t } = useTranslation();
 
   useEffect(() => {
     try {
@@ -256,6 +259,15 @@ export function AuditDigestView() {
             <Download className="w-3.5 h-3.5" />
             Download Digest
           </button>
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(emailPlainText)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#15803d] text-white hover:bg-[#166534]"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            {t('share.whatsappDigest')}
+          </a>
           <button
             type="button"
             onClick={handleOpenMailto}

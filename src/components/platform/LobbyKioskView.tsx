@@ -9,15 +9,31 @@ import {
   Minimize2,
   Pause,
   Play,
+  Trees,
   Trophy,
   Zap,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
+import { computeDepartmentRecap } from '../../lib/livingCampus';
+import { LivingTree } from '../LivingTree';
+import type { DepartmentCode } from '../../types/earthlytics';
 
 const SLIDE_DURATION_MS = 6500;
+const DEPT_CODES: DepartmentCode[] = ['ENV', 'CSE', 'SCI', 'MEC', 'ADM', 'FAC'];
 
 export function LobbyKioskView() {
-  const { buildings, logs, tasks, settings, anomalies } = useEarthlytics();
+  const {
+    buildings,
+    logs,
+    tasks,
+    interventions,
+    departmentLeaderboard,
+    changeRecords,
+    settings,
+    anomalies,
+  } = useEarthlytics();
+  const { t } = useTranslation();
   const [slide, setSlide] = useState(0);
   const [paused, setPaused] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -71,10 +87,35 @@ export function LobbyKioskView() {
       .catch(() => {});
   }, []);
 
+  const deptStandings = useMemo(() => {
+    const data = {
+      buildings,
+      logs,
+      anomalies,
+      interventions,
+      tasks,
+      departments: departmentLeaderboard,
+      changeRecords,
+      settings,
+    };
+    return DEPT_CODES.map((code) => computeDepartmentRecap(code, data)).sort(
+      (a, b) => b.livePoints - a.livePoints || b.costSavedInrSemester - a.costSavedInrSemester
+    );
+  }, [
+    anomalies,
+    buildings,
+    changeRecords,
+    departmentLeaderboard,
+    interventions,
+    logs,
+    settings,
+    tasks,
+  ]);
+
   useEffect(() => {
     if (paused) return;
     const id = window.setInterval(() => {
-      setSlide((s) => (s + 1) % 3);
+      setSlide((s) => (s + 1) % 4);
     }, SLIDE_DURATION_MS);
     return () => window.clearInterval(id);
   }, [paused]);
@@ -132,6 +173,49 @@ export function LobbyKioskView() {
             </div>
             <div className="text-sm text-[#c7d6ce] mt-2">campus action tasks completed</div>
           </div>
+        </div>
+      ),
+    },
+    {
+      kicker: t('kiosk.leaderboardKicker'),
+      title: t('kiosk.leaderboardTitle'),
+      subtitle: t('kiosk.leaderboardSub'),
+      icon: Trees,
+      body: (
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mt-7">
+          {deptStandings.map((dept, idx) => (
+            <div
+              key={dept.scope}
+              className={`rounded-2xl border p-4 flex items-center gap-3.5 ${
+                idx === 0
+                  ? 'bg-[#1b4d3a] border-[#facc15]/60'
+                  : 'bg-white/8 border-white/15'
+              }`}
+            >
+              <div className="shrink-0 flex flex-col items-center">
+                <LivingTree
+                  state={dept.treeState}
+                  size={44}
+                  variant={idx % 2 === 0 ? 'jacaranda' : 'neem'}
+                />
+                <span className="font-mono-tabular text-[10px] font-bold text-[#86efac]">
+                  {dept.verifiedBuildingsScore}%
+                </span>
+              </div>
+              <div className="min-w-0">
+                <div className="font-pixel-ui text-[10px] text-[#facc15]">
+                  #{idx + 1} · {dept.scope}
+                </div>
+                <div className="text-sm font-bold text-white truncate">{dept.name}</div>
+                <div className="font-mono-tabular text-xs text-[#d9e2dc] mt-1">
+                  ₹{dept.costSavedInrSemester.toLocaleString()} {t('kiosk.savedLabel')}
+                </div>
+                <div className="font-mono-tabular text-[11px] text-[#86efac]">
+                  {dept.livePoints.toLocaleString()} {t('kiosk.ptsLabel')}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       ),
     },

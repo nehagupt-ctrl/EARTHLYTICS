@@ -75,10 +75,22 @@
     "talkTo": "Talk to guide {{name}}",
     "openGreeting": "Open greeting from {{name}}",
     "greetings": {
-      "recy": ["Hello! Sort waste!", "Hi! Reduce & reuse!"],
-      "wattson": ["Hello! AC at 24°C!", "Hey! Save energy!"],
-      "eco": ["Hello! Welcome!", "Hi, Explorer!"],
-      "aqua": ["Hello! Save water!", "Hi! Refill bottle!"]
+      "recy": [
+        "Hello! Sort waste!",
+        "Hi! Reduce & reuse!"
+      ],
+      "wattson": [
+        "Hello! AC at 24°C!",
+        "Hey! Save energy!"
+      ],
+      "eco": [
+        "Hello! Welcome!",
+        "Hi, Explorer!"
+      ],
+      "aqua": [
+        "Hello! Save water!",
+        "Hi! Refill bottle!"
+      ]
     }
   },
   "diorama": {
@@ -269,7 +281,79 @@
     "pdfReport": "PDF Report",
     "switchRole": "Switch Role",
     "readOnlyBanner": "Viewer Oversight Mode: read-only access to verified campus metrics and exports. Editing, imports, and approvals are locked.",
-    "languageLabel": "Language"
+    "languageLabel": "Language",
+    "groups": {
+      "Campus & Executive": "Campus & Executive",
+      "Resource Auditing": "Resource Auditing",
+      "Intelligence & Finance": "Intelligence & Finance",
+      "Conservation & Community": "Conservation & Community",
+      "Management": "Management"
+    },
+    "tabs": {
+      "all": "All",
+      "Campus & Executive": "Command",
+      "Resource Auditing": "Audit",
+      "Intelligence & Finance": "Plan",
+      "Conservation & Community": "Community",
+      "Management": "Reports"
+    },
+    "sidebar": {
+      "home": "Home",
+      "explore": "Explore",
+      "mobileFieldMode": "Mobile Field-Audit Mode",
+      "switch": "Switch",
+      "viewsEnabled": "{{allowed}}/{{total}} views enabled"
+    },
+    "workflow": {
+      "title": "Resource Audit Workflow",
+      "subtitle": "Replace separate electricity, water, and waste spreadsheets with one simple 4-step workflow: standardize monthly records, normalize fairly, assign tasks, and download a plain-English before-and-after report.",
+      "downloadPdf": "Download Simple PDF",
+      "downloadHtml": "Download HTML",
+      "steps": {
+        "1": {
+          "short": "1. Standardize",
+          "subtitle": "Merge power, water & waste sheets"
+        },
+        "2": {
+          "short": "2. Normalize",
+          "subtitle": "Compare per person or per m²"
+        },
+        "3": {
+          "short": "3. Assign Tasks",
+          "subtitle": "Turn hotspots into action"
+        },
+        "4": {
+          "short": "4. Before & After",
+          "subtitle": "Assumptions, compost & downloads"
+        }
+      }
+    },
+    "qr": {
+      "title": "QR-Code Field Logging",
+      "subtitle": "Print QR stickers for meters, hostels, or compost bins so volunteers can scan on a phone, attach compressed GPS-tagged proof photos, and log even offline in basements.",
+      "stickersTab": "QR Stickers",
+      "logTab": "Quick Meter Log",
+      "stickerResource": "Sticker Resource:",
+      "printSheet": "Print Sticker Sheet",
+      "offlineNotice": "Offline logging active: meter values and compressed evidence photos are cached on this device ({{count}} queued) and sync automatically on Wi-Fi."
+    },
+    "approvals": {
+      "titleAdmin": "Approvals & Verification Queue",
+      "titleReadOnly": "My Submitted Readings & Status",
+      "pendingReadings": "Pending Field Readings",
+      "pendingChanges": "Pending Change Proposals",
+      "accessLevel": "Your Access Level",
+      "approveAll": "Approve All ({{count}})",
+      "exportCsv": "Export CSV",
+      "readingsTab": "Field Meter Readings ({{count}})",
+      "changesTab": "Change Proposals ({{count}})",
+      "zoomIn": "Zoom In",
+      "zoomOut": "Zoom Out",
+      "rotate": "Rotate",
+      "downloadPhoto": "Download Photo",
+      "closePreview": "Close photo preview",
+      "compressedTag": "Compressed proof"
+    }
   },
   "popups": {
     "guide": {
@@ -342,5 +426,27 @@
       "stripLabel": "Live Resource Strip",
       "stripBody": "The bottom-left metric pills summarize current campus demo figures and link straight into Electricity, Water, Waste, and Overview dashboards."
     }
+  },
+  "share": {
+    "whatsapp": "WhatsApp",
+    "email": "Email",
+    "whatsappDigest": "WhatsApp Digest"
+  },
+  "kiosk": {
+    "leaderboardKicker": "LIVE DEPARTMENT PODIUM · LIVING FOREST",
+    "leaderboardTitle": "Eco-House Sustainability Standings",
+    "leaderboardSub": "Auto-rotating ranking of campus savings, CO₂ avoided, and live building tree health.",
+    "savedLabel": "saved",
+    "ptsLabel": "pts"
+  },
+  "backup": {
+    "title": "Full Campus Snapshot Backup & Restore",
+    "subtitle": "Export all logs, tasks, upgrades, anomalies, departments, manifests, and settings into one JSON file for semester handoffs.",
+    "exportBtn": "Download JSON Backup",
+    "importBtn": "Restore from JSON",
+    "exportToast": "Downloaded full campus snapshot JSON",
+    "importSuccess": "Restored {{logs}} log(s), {{tasks}} task(s), {{upgrades}} upgrade(s), and updated settings.",
+    "importError": "Could not read backup JSON — please select a valid Earthlytics backup file.",
+    "snapshotMeta": "{{logs}} logs · {{tasks}} tasks · {{upgrades}} upgrades · {{manifests}} e-waste manifests"
   }
 }

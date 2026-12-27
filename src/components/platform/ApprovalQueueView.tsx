@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -7,11 +7,15 @@ import {
   Image as ImageIcon,
   Lock,
   QrCode,
+  RotateCw,
   Search,
   ShieldCheck,
   X,
   XCircle,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { ROLE_CONFIG } from '../../lib/rolePermissions';
 
@@ -35,8 +39,22 @@ export function ApprovalQueueView() {
   const [filter, setFilter] = useState<StatusFilter>(canApprove ? 'pending' : 'all');
   const [queryText, setQueryText] = useState('');
   const [notesById, setNotesById] = useState<Record<string, string>>({});
+  const { t } = useTranslation();
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [previewPhoto, setPreviewPhoto] = useState<{ src: string; title: string; subtitle: string } | null>(null);
+  const [previewPhoto, setPreviewPhoto] = useState<{ src: string; title: string; subtitle: string; fileName?: string } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(0);
+
+  useEffect(() => {
+    if (!previewPhoto) return;
+    setZoom(1);
+    setRotation(0);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewPhoto(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewPhoto]);
 
   const pendingReadingsCount = useMemo(
     () => fieldReadings.filter((r) => r.approvalStatus === 'pending').length,
@@ -138,7 +156,7 @@ export function ApprovalQueueView() {
               : 'Submission Tracker · Read-Only View'}
           </p>
           <h1 className="text-2xl font-bold text-[#10201a] mt-0.5">
-            {canApprove ? 'Approvals & Verification Queue' : 'My Submitted Readings & Status'}
+            {canApprove ? t('platform.approvals.titleAdmin') : t('platform.approvals.titleReadOnly')}
           </h1>
         </div>
 
@@ -154,7 +172,9 @@ export function ApprovalQueueView() {
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {bulkBusy
                   ? 'Approving...'
-                  : `Approve All (${tab === 'readings' ? pendingReadingsCount : pendingChangesCount})`}
+                  : t('platform.approvals.approveAll', {
+                      count: tab === 'readings' ? pendingReadingsCount : pendingChangesCount,
+                    })}
               </button>
             )}
           {canApprove && (
@@ -164,7 +184,7 @@ export function ApprovalQueueView() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-white border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Export CSV
+              {t('platform.approvals.exportCsv')}
             </button>
           )}
           {roleMode === 'explore' && (
@@ -193,17 +213,17 @@ export function ApprovalQueueView() {
       {/* Summary Strip */}
       <div className="grid sm:grid-cols-3 gap-4">
         <div className="bg-white border border-[#d9e2dc] rounded-xl p-5">
-          <div className="text-xs text-[#52635b]">Pending Field Readings</div>
+          <div className="text-xs text-[#52635b]">{t('platform.approvals.pendingReadings')}</div>
           <div className="font-mono-tabular text-2xl font-bold text-[#b45309] mt-1">{pendingReadingsCount}</div>
           <div className="text-[11px] text-[#52635b] mt-0.5">From QR logs &amp; bill scans</div>
         </div>
         <div className="bg-white border border-[#d9e2dc] rounded-xl p-5">
-          <div className="text-xs text-[#52635b]">Pending Change Proposals</div>
+          <div className="text-xs text-[#52635b]">{t('platform.approvals.pendingChanges')}</div>
           <div className="font-mono-tabular text-2xl font-bold text-[#b45309] mt-1">{pendingChangesCount}</div>
           <div className="text-[11px] text-[#52635b] mt-0.5">Before/after student records</div>
         </div>
         <div className="bg-white border border-[#d9e2dc] rounded-xl p-5">
-          <div className="text-xs text-[#52635b]">Your Access Level</div>
+          <div className="text-xs text-[#52635b]">{t('platform.approvals.accessLevel')}</div>
           <div className="text-lg font-bold text-[#10201a] mt-1">{ROLE_CONFIG[roleMode].shortLabel}</div>
           <div className="text-[11px] text-[#52635b] mt-0.5">
             {canApprove ? 'Can approve, reject & publish' : 'Cannot approve or modify records'}
@@ -230,7 +250,7 @@ export function ApprovalQueueView() {
               tab === 'readings' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
             }`}
           >
-            Field Meter Readings ({fieldReadings.length})
+            {t('platform.approvals.readingsTab', { count: fieldReadings.length })}
           </button>
           <button
             type="button"
@@ -239,7 +259,7 @@ export function ApprovalQueueView() {
               tab === 'changes' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
             }`}
           >
-            Change Proposals ({changeRecords.length})
+            {t('platform.approvals.changesTab', { count: changeRecords.length })}
           </button>
         </div>
 
@@ -287,20 +307,21 @@ export function ApprovalQueueView() {
               {visibleReadings.map((r) => (
                 <div key={r.id} className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
                   <div className="min-w-0 flex-1 flex items-start gap-3">
-                    {r.photoDataUrl ? (
+                    {(r.photoDataUrl || r.photoUrl) ? (
                       <button
                         type="button"
                         onClick={() =>
                           setPreviewPhoto({
-                            src: r.photoDataUrl!,
+                            src: (r.photoDataUrl || r.photoUrl)!,
                             title: `${r.buildingCode} · ${r.value.toLocaleString()} ${r.unit} (${r.resource})`,
                             subtitle: `Submitted by ${r.submittedByName} · Period ${r.month}`,
+                            fileName: r.photoFileName || `${r.buildingCode}_${r.month}.jpg`,
                           })
                         }
                         className="shrink-0 w-14 h-14 rounded-lg overflow-hidden border border-[#d9e2dc] hover:border-[#1b4d3a] cursor-pointer"
                         aria-label={`Inspect meter photo for ${r.buildingCode}`}
                       >
-                        <img src={r.photoDataUrl} alt={`Proof for ${r.buildingCode}`} className="w-full h-full object-cover" />
+                        <img src={(r.photoDataUrl || r.photoUrl)!} alt={`Proof for ${r.buildingCode}`} className="w-full h-full object-cover" />
                       </button>
                     ) : r.hasPhotoProof ? (
                       <div className="shrink-0 w-12 h-12 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc] flex items-center justify-center text-[#52635b]" title={r.photoFileName || 'Photo metadata logged'}>
@@ -436,32 +457,83 @@ export function ApprovalQueueView() {
 
       {previewPhoto && (
         <div
-          className="fixed inset-0 z-50 bg-[#10201a]/75 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#10201a]/82 flex items-center justify-center p-4"
           onClick={() => setPreviewPhoto(null)}
         >
           <div
-            className="bg-white rounded-2xl border border-[#d9e2dc] max-w-xl w-full overflow-hidden"
+            className="bg-white rounded-2xl border border-[#d9e2dc] max-w-2xl w-full overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3 border-b border-[#edf2ee] flex items-center justify-between gap-3">
+            <div className="px-5 py-3 border-b border-[#edf2ee] flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-sm font-bold text-[#10201a] truncate">{previewPhoto.title}</div>
-                <div className="text-xs text-[#52635b] truncate">{previewPhoto.subtitle}</div>
+                <div className="text-xs text-[#52635b] truncate">
+                  {previewPhoto.subtitle} · {t('platform.approvals.compressedTag')}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setPreviewPhoto(null)}
-                className="p-1.5 rounded-lg hover:bg-[#f6f8f5] text-[#52635b] cursor-pointer"
-                aria-label="Close photo preview"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.max(1, Number((z - 0.75).toFixed(2))))}
+                  disabled={zoom <= 1}
+                  title={t('platform.approvals.zoomOut')}
+                  aria-label={t('platform.approvals.zoomOut')}
+                  className="p-1.5 rounded-lg border border-[#d9e2dc] hover:bg-[#f6f8f5] text-[#10201a] disabled:opacity-40 cursor-pointer"
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <span className="font-mono-tabular text-[11px] font-semibold text-[#52635b] min-w-[36px] text-center">
+                  {zoom}x
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.75).toFixed(2))))}
+                  disabled={zoom >= 2.5}
+                  title={t('platform.approvals.zoomIn')}
+                  aria-label={t('platform.approvals.zoomIn')}
+                  className="p-1.5 rounded-lg border border-[#d9e2dc] hover:bg-[#f6f8f5] text-[#10201a] disabled:opacity-40 cursor-pointer"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRotation((rot) => (rot + 90) % 360)}
+                  title={t('platform.approvals.rotate')}
+                  aria-label={t('platform.approvals.rotate')}
+                  className="p-1.5 rounded-lg border border-[#d9e2dc] hover:bg-[#f6f8f5] text-[#10201a] cursor-pointer"
+                >
+                  <RotateCw className="w-4 h-4" />
+                </button>
+                <a
+                  href={previewPhoto.src}
+                  download={previewPhoto.fileName || 'meter-proof.jpg'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={t('platform.approvals.downloadPhoto')}
+                  aria-label={t('platform.approvals.downloadPhoto')}
+                  className="p-1.5 rounded-lg border border-[#d9e2dc] hover:bg-[#f6f8f5] text-[#1b4d3a]"
+                >
+                  <Download className="w-4 h-4" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewPhoto(null)}
+                  className="p-1.5 rounded-lg hover:bg-[#f6f8f5] text-[#52635b] cursor-pointer"
+                  aria-label={t('platform.approvals.closePreview')}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-            <div className="p-4 bg-[#f6f8f5] flex items-center justify-center">
+            <div className="p-4 bg-[#f6f8f5] overflow-auto max-h-[72vh] flex items-center justify-center">
               <img
                 src={previewPhoto.src}
                 alt={previewPhoto.title}
-                className="max-h-[70vh] w-auto rounded-lg border border-[#d9e2dc]"
+                style={{
+                  transform: `scale(${zoom}) rotate(${rotation}deg)`,
+                  transformOrigin: 'center center',
+                }}
+                className="max-h-[65vh] w-auto rounded-lg border border-[#d9e2dc] transition-transform duration-200"
               />
             </div>
           </div>

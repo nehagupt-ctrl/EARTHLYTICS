@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { Check, CloudOff, Loader2, MapPin, Mic, MicOff, Printer, QrCode, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { useVoiceCapture } from '../../hooks/useVoiceCapture';
 import { buildQrDeepLinkUrl } from '../../lib/campusUpgrades';
@@ -40,6 +41,7 @@ export function QrFieldLoggerPanel() {
   const [tab, setTab] = useState<'log' | 'stickers'>(qrPresetBuildingCode ? 'log' : 'stickers');
   const [stickerResource, setStickerResource] = useState<ResourceType>(qrPresetResource || 'electricity');
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
+  const { t } = useTranslation();
 
   // Mobile quick log form
   const [buildingId, setBuildingId] = useState(initialBuilding);
@@ -187,9 +189,9 @@ export function QrFieldLoggerPanel() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-[#10201a]">QR-Code Field Logging</h1>
+          <h1 className="text-2xl font-bold text-[#10201a]">{t('platform.qr.title')}</h1>
           <p className="text-sm text-[#52635b] mt-0.5">
-            Print QR stickers for meters, hostels, or compost bins so volunteers can scan on a phone, attach compressed GPS-tagged proof photos, and log even offline in basements.
+            {t('platform.qr.subtitle')}
           </p>
         </div>
 
@@ -201,7 +203,7 @@ export function QrFieldLoggerPanel() {
               tab === 'stickers' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
             }`}
           >
-            QR Stickers
+            {t('platform.qr.stickersTab')}
           </button>
           <button
             type="button"
@@ -210,7 +212,7 @@ export function QrFieldLoggerPanel() {
               tab === 'log' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
             }`}
           >
-            Quick Meter Log
+            {t('platform.qr.logTab')}
           </button>
         </div>
       </div>
@@ -218,9 +220,7 @@ export function QrFieldLoggerPanel() {
       {!isOnline && (
         <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-[#fef9e7] border border-[#e6ad3a]/70 text-xs text-[#4a3208]">
           <CloudOff className="w-4 h-4 shrink-0" />
-          <span>
-            <strong>Offline logging active:</strong> Meter values and compressed evidence photos are cached on this device ({offlineQueue.length} queued) and sync cleanly when you regain campus Wi-Fi.
-          </span>
+          <span>{t('platform.qr.offlineNotice', { count: offlineQueue.length })}</span>
         </div>
       )}
 
@@ -228,7 +228,7 @@ export function QrFieldLoggerPanel() {
         <div className="space-y-4">
           <div className="bg-white border border-[#d9e2dc] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 text-xs">
-              <span className="font-semibold text-[#52635b]">Sticker Resource:</span>
+              <span className="font-semibold text-[#52635b]">{t('platform.qr.stickerResource')}</span>
               {(['electricity', 'water', 'waste'] as ResourceType[]).map((res) => (
                 <button
                   key={res}
@@ -249,7 +249,7 @@ export function QrFieldLoggerPanel() {
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#10201a] text-white rounded-lg cursor-pointer print:hidden"
             >
-              <Printer className="w-3.5 h-3.5" /> Print Sticker Sheet
+              <Printer className="w-3.5 h-3.5" /> {t('platform.qr.printSheet')}
             </button>
           </div>
 

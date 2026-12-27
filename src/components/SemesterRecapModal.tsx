@@ -7,6 +7,8 @@ import {
   Download,
   Droplets,
   Leaf,
+  Mail,
+  MessageCircle,
   Printer,
   QrCode,
   Recycle,
@@ -566,6 +568,22 @@ export function SemesterRecapModal({
                   <Copy className="w-3.5 h-3.5" />
                   {t('recap.copyText')}
                 </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#15803d] hover:bg-[#166534] text-white border border-[#14532d] font-pixel-ui text-[10px] cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  {t('share.whatsapp')}
+                </a>
+                <a
+                  href={`mailto:?subject=${encodeURIComponent(`${recap.name} — ${t('recap.title')}`)}&body=${encodeURIComponent(shareText)}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#334155] hover:bg-[#1e293b] text-slate-100 border border-[#0f172a] font-pixel-ui text-[10px] cursor-pointer"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  {t('share.email')}
+                </a>
                 <button
                   type="button"
                   onClick={handleNativeShare}

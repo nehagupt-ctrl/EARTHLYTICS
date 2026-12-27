@@ -25,6 +25,7 @@ import { CampusSiteMap } from './CampusSiteMap';
 import { CompostEnergyGuide } from './CompostEnergyGuide';
 import { SimpleReportPanel } from './SimpleReportPanel';
 import { ComplianceEngineView } from './ComplianceEngineView';
+import { BackupRestoreCard } from './BackupRestoreCard';
 import type {
   AlertChannelType,
   BescomTariffCategory,
@@ -1714,6 +1715,7 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
             <button type="button" onClick={resetDemoState} className="px-4 py-2 text-xs font-semibold text-[#a63d32] border border-[#d9e2dc] rounded-lg cursor-pointer">Restore Baseline Demo Data</button>
           </div>
         </form>
+        <BackupRestoreCard />
       </div>
     );
   }

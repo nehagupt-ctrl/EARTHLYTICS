@@ -373,14 +373,14 @@ export function PlatformShell() {
             onClick={() => setActivePage('home')}
             className="inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-white/10 hover:bg-white/15 rounded-lg cursor-pointer"
           >
-            <Home className="w-3.5 h-3.5" /> Home
+            <Home className="w-3.5 h-3.5" /> {t('platform.sidebar.home')}
           </button>
           <button
             type="button"
             onClick={() => setActivePage('explore')}
             className="inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-[#1b4d3a] text-[#facc15] hover:bg-[#226048] rounded-lg cursor-pointer"
           >
-            <Compass className="w-3.5 h-3.5" /> Explore
+            <Compass className="w-3.5 h-3.5" /> {t('platform.sidebar.explore')}
           </button>
         </div>
         <button
@@ -389,7 +389,7 @@ export function PlatformShell() {
           className="w-full inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-white/8 hover:bg-white/15 text-[#d9f99d] border border-white/10 rounded-lg cursor-pointer"
         >
           <Smartphone className="w-3.5 h-3.5" />
-          <span>Mobile Field-Audit Mode</span>
+          <span>{t('platform.sidebar.mobileFieldMode')}</span>
           {offlineQueue.length > 0 && (
             <span className="font-mono-tabular text-[10px] font-bold text-[#10201a] bg-[#facc15] px-1.5 rounded">
               {offlineQueue.length}
@@ -414,7 +414,7 @@ export function PlatformShell() {
                     : 'bg-white/5 text-[#c7d6ce] hover:bg-white/12'
                 }`}
               >
-                {ws.label}
+                {t(`platform.tabs.${ws.id}`, { defaultValue: ws.label })}
               </button>
             );
           })}
@@ -426,7 +426,7 @@ export function PlatformShell() {
         {visibleNavGroups.map((group) => (
           <div key={group.title}>
             <div className="px-2.5 text-[10px] font-semibold tracking-wider text-[#9db0a5] mb-1.5">
-              {group.title}
+              {t(`platform.groups.${group.title}`, { defaultValue: group.title })}
             </div>
             <div className="space-y-0.5">
               {group.items.map((item) => {
@@ -497,10 +497,13 @@ export function PlatformShell() {
               )}
             </span>
             <span className="block text-[10px] text-[#c7d6ce] font-mono-tabular">
-              {roleConfig.allowedModules.length}/{ALL_PLATFORM_MODULES.length} views enabled
+              {t('platform.sidebar.viewsEnabled', {
+                allowed: roleConfig.allowedModules.length,
+                total: ALL_PLATFORM_MODULES.length,
+              })}
             </span>
           </span>
-          <span className="text-[#facc15] font-semibold shrink-0">Switch</span>
+          <span className="text-[#facc15] font-semibold shrink-0">{t('platform.sidebar.switch')}</span>
         </button>
       </div>
     </div>

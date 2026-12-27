@@ -93,7 +93,7 @@
         "buildingId": { "type": "string", "maxLength": 32 },
         "category": { "type": "string", "enum": ["energy", "water", "waste", "mobility"] },
         "status": { "type": "string", "enum": ["proposed", "active", "verified"] },
-        "verificationStatus": { "type": "string", "enum": ["unverified", "pending_review", "verified"] },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending_review", "verified", "rejected"] },
         "beforeMetric": { "type": "string", "maxLength": 100 },
         "afterMetric": { "type": "string", "maxLength": 100 },
         "annualSavingInr": { "type": "number" },

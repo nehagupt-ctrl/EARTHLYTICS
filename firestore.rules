@@ -102,7 +102,7 @@ service cloud.firestore {
         data.buildingId is string && data.buildingId.size() <= 32 &&
         data.category in ['energy', 'water', 'waste', 'mobility'] &&
         data.status in ['proposed', 'active', 'verified'] &&
-        (!('verificationStatus' in data) || data.verificationStatus in ['unverified', 'pending_review', 'verified']) &&
+        (!('verificationStatus' in data) || data.verificationStatus in ['unverified', 'pending_review', 'verified', 'rejected']) &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
