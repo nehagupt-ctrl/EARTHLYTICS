@@ -10,21 +10,20 @@ import {
 } from 'recharts';
 import {
   AlertTriangle,
+  Award,
   Bot,
   Building2,
+  CheckCircle2,
   Download,
   ExternalLink,
-  FileCheck2,
-  FileScan,
   Pencil,
+  QrCode,
   ShieldCheck,
   Sliders,
-  Smartphone,
-  X,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { CAMPUS_ASSETS } from '../data/assets';
 import { useEarthlytics } from '../context/EarthlyticsContext';
+import { computeBuildingGreenGrade, getSpotIssueMeta } from '../lib/campusExperience';
 import { exportAuditExcel, exportAuditPdf } from '../lib/exports';
 import { BuildingPortrait } from './PixelArt';
 import { EarthPopupFrame } from './EarthPopupFrame';
@@ -37,17 +36,18 @@ export function BuildingTerminal() {
     buildings,
     logs,
     anomalies,
+    spotIssues,
     tasks,
     settings,
     roleMode,
     user,
     setAccessModalOpen,
     updateBuilding,
-    setActivePage,
     navigateToModule,
     setAiFocusBuildingCode,
+    openSpotModal,
+    resolveSpotIssue,
   } = useEarthlytics();
-  const { t } = useTranslation();
 
   const building = buildings.find((b) => b.id === selectedBuildingId) ?? null;
 
@@ -72,6 +72,8 @@ export function BuildingTerminal() {
   if (!building) return null;
 
   const buildingAnomalies = anomalies.filter((a) => a.buildingId === building.id && a.status !== 'resolved');
+  const buildingOpenSpots = spotIssues.filter((s) => s.buildingId === building.id && s.status === 'open');
+  const greenGrade = computeBuildingGreenGrade({ building, logs, anomalies, spotIssues });
   const latestMonth = [...new Set(logs.map((l) => l.month))].sort().pop() || '2026-12';
   const latestE = logs.find((l) => l.buildingId === building.id && l.month === latestMonth && l.resource === 'electricity')?.value ?? building.baselineElectricityKwh;
   const latestW = logs.find((l) => l.buildingId === building.id && l.month === latestMonth && l.resource === 'water')?.value ?? building.baselineWaterKl;
@@ -100,19 +102,15 @@ export function BuildingTerminal() {
 
   return (
     <EarthPopupFrame
-      kicker={t('terminal.kicker', { code: building.code })}
+      kicker={`${building.code} · BUILDING TERMINAL`}
       title={building.name}
-      subtitle={t('terminal.subtitle', {
-        floors: building.floors,
-        area: building.floorAreaSqm.toLocaleString(),
-        occupancy: building.occupancy,
-      })}
+      subtitle={`${building.floors} floor${building.floors === 1 ? '' : 's'} · ${building.floorAreaSqm.toLocaleString()} sq m · Occupancy ${building.occupancy}`}
       icon={<Building2 className="w-5 h-5" />}
       onClose={() => {
         setSelectedBuildingId(null);
         setTab('overview');
       }}
-      closeLabel={t('terminal.closeLabel')}
+      closeLabel="Close Building Terminal"
       maxWidthClass="max-w-4xl"
       bodyClassName="p-0 flex flex-col overflow-hidden"
       headerActions={
@@ -122,7 +120,7 @@ export function BuildingTerminal() {
           rel="noreferrer"
           className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] font-semibold px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white border border-[#facc15] hover:brightness-110 whitespace-nowrap"
         >
-          {t('terminal.tour360')} <ExternalLink className="w-3.5 h-3.5" />
+          360° Tour <ExternalLink className="w-3.5 h-3.5" />
         </a>
       }
     >
@@ -139,12 +137,12 @@ export function BuildingTerminal() {
         >
           <span className="font-semibold">
             {roleMode === 'manage'
-              ? t('terminal.modeManage')
+              ? 'Manage Mode · Full edit access enabled for this building'
               : roleMode === 'monitor'
-                ? t('terminal.modeMonitor')
+                ? 'Monitor Mode · Verified read-only metrics & report downloads'
                 : user
-                  ? t('terminal.modeExplore')
-                  : t('terminal.modeGuest')}
+                  ? 'Explore Mode · Student learning & sustainability tips'
+                  : 'Guest Explore Mode · Sign in to track persistent progress or unlock role tools'}
           </span>
           <div className="flex items-center gap-2">
             {roleMode === 'manage' && (
@@ -154,7 +152,7 @@ export function BuildingTerminal() {
                   onClick={startEdit}
                   className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#1b4d3a] text-white rounded font-semibold cursor-pointer"
                 >
-                  <Pencil className="w-3 h-3" /> {t('terminal.editBuilding')}
+                  <Pencil className="w-3 h-3" /> Edit Building
                 </button>
                 <button
                   type="button"
@@ -164,7 +162,7 @@ export function BuildingTerminal() {
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-[#1b4d3a] text-[#1b4d3a] rounded font-semibold cursor-pointer"
                 >
-                  <ShieldCheck className="w-3 h-3" /> {t('terminal.adminDashboard')}
+                  <ShieldCheck className="w-3 h-3" /> Admin Dashboard
                 </button>
               </>
             )}
@@ -175,7 +173,7 @@ export function BuildingTerminal() {
                   onClick={() => exportAuditPdf({ buildings, logs, anomalies, tasks, settings })}
                   className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#145b68] text-white rounded font-semibold cursor-pointer"
                 >
-                  <Download className="w-3 h-3" /> {t('terminal.pdfReport')}
+                  <Download className="w-3 h-3" /> PDF Report
                 </button>
                 <button
                   type="button"
@@ -184,7 +182,7 @@ export function BuildingTerminal() {
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-[#145b68] text-[#145b68] rounded font-semibold cursor-pointer"
                 >
-                  {t('terminal.excel')}
+                  Excel
                 </button>
               </>
             )}
@@ -194,7 +192,7 @@ export function BuildingTerminal() {
                 onClick={() => setAccessModalOpen(true)}
                 className="px-2.5 py-1 bg-[#10201a] text-[#facc15] rounded font-semibold cursor-pointer"
               >
-                {t('terminal.signIn')}
+                Sign In
               </button>
             )}
           </div>
@@ -205,12 +203,12 @@ export function BuildingTerminal() {
           {/* Concept / Near-Campus disclaimers */}
           {building.isConcept && (
             <div className="px-4 py-2.5 rounded-lg bg-[#fef3c7] border border-[#d99b26] text-xs text-[#10201a]">
-              <strong>{t('terminal.conceptTitle')}</strong> {t('terminal.conceptBody')}
+              <strong>Proposed Concept Station:</strong> This lawn kiosk is an illustrative sustainability proposal, not verified installed campus hardware.
             </div>
           )}
           {building.isNearCampusRef && (
             <div className="px-4 py-2.5 rounded-lg bg-[#e0f2fe] border border-[#145b68]/40 text-xs text-[#10201a]">
-              <strong>{t('terminal.nearRefTitle')}</strong> {t('terminal.nearRefBody')}
+              <strong>Near-Campus Residential Reference:</strong> Tracked alongside main ABBS blocks for residential water, power, and waste benchmarking.
             </div>
           )}
           {buildingAnomalies.map((a) => (
@@ -220,11 +218,27 @@ export function BuildingTerminal() {
             >
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#a63d32]" />
               <div>
-                <strong className="uppercase">
-                  {t('terminal.anomalyPrefix', { severity: a.severity, resource: t(`terminal.${a.resource}`), pct: a.deviationPct })}
-                </strong>{' '}
-                {a.summary}
+                <strong className="uppercase">{a.severity} Anomaly · {a.resource} (+{a.deviationPct}%):</strong> {a.summary}
               </div>
+            </div>
+          ))}
+
+          {buildingOpenSpots.map((spot) => (
+            <div
+              key={spot.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-lg bg-[#fef3c7] border border-[#d99b26]/60 text-xs text-[#10201a]"
+            >
+              <div>
+                <strong>Spotted Issue · {getSpotIssueMeta(spot.issueType).label}:</strong>{' '}
+                {spot.locationHint || 'Needs quick check'}
+              </div>
+              <button
+                type="button"
+                onClick={() => void resolveSpotIssue(spot.id)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#1b4d3a] text-white text-[11px] font-semibold cursor-pointer"
+              >
+                <CheckCircle2 className="w-3 h-3 text-[#86efac]" /> Mark Fixed
+              </button>
             </div>
           ))}
 
@@ -235,79 +249,40 @@ export function BuildingTerminal() {
             </div>
             <div className="flex flex-col justify-between gap-4">
               <div>
-                <div className="text-xs text-[#52635b] mb-1">
-                  {building.category.replace('_', ' ')} · {building.floors} floor{building.floors > 1 ? 's' : ''} ·{' '}
-                  <span className="font-mono-tabular">{building.floorAreaSqm.toLocaleString()}</span> m² ·{' '}
-                  <span className="font-mono-tabular">{building.occupancy}</span> occupants
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <div className="text-xs text-[#52635b]">
+                    {building.category.replace('_', ' ')} · {building.floors} floor{building.floors > 1 ? 's' : ''} ·{' '}
+                    <span className="font-mono-tabular">{building.floorAreaSqm.toLocaleString()}</span> m² ·{' '}
+                    <span className="font-mono-tabular">{building.occupancy}</span> occupants
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#eef6f1] border border-[#1b4d3a]/30 text-xs font-bold text-[#1b4d3a]">
+                    <Award className="w-3.5 h-3.5 text-[#d99b26]" />
+                    Green Grade {greenGrade.grade} ({greenGrade.score}/100)
+                  </div>
                 </div>
                 <p className="text-sm text-[#10201a] leading-relaxed">{building.description}</p>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="bg-white border border-[#d9e2dc] rounded-lg p-3">
-                  <div className="text-[11px] text-[#52635b]">{t('terminal.electricity')} ({latestMonth})</div>
+                  <div className="text-[11px] text-[#52635b]">Electricity ({latestMonth})</div>
                   <div className="font-mono-tabular text-base font-bold text-[#d99b26] mt-0.5">
                     {latestE.toLocaleString()} kWh
                   </div>
                 </div>
                 <div className="bg-white border border-[#d9e2dc] rounded-lg p-3">
-                  <div className="text-[11px] text-[#52635b]">{t('terminal.water')} ({latestMonth})</div>
+                  <div className="text-[11px] text-[#52635b]">Water ({latestMonth})</div>
                   <div className="font-mono-tabular text-base font-bold text-[#145b68] mt-0.5">
                     {latestW.toLocaleString()} kL
                   </div>
                 </div>
                 <div className="bg-white border border-[#d9e2dc] rounded-lg p-3">
-                  <div className="text-[11px] text-[#52635b]">{t('terminal.waste')} ({latestMonth})</div>
+                  <div className="text-[11px] text-[#52635b]">Waste ({latestMonth})</div>
                   <div className="font-mono-tabular text-base font-bold text-[#1b4d3a] mt-0.5">
                     {latestS.toLocaleString()} kg
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-
-          {/* Direct Operations Strip */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedBuildingId(null);
-                setActivePage('field_mode');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#1b4d3a] text-[#facc15] hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
-            >
-              <Smartphone className="w-3.5 h-3.5" /> {t('terminal.logMeter')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedBuildingId(null);
-                navigateToModule('bill_scanner');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
-            >
-              <FileScan className="w-3.5 h-3.5" /> {t('terminal.scanBill')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAiFocusBuildingCode(building.code);
-                setSelectedBuildingId(null);
-                navigateToModule('ecomind');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
-            >
-              <Bot className="w-3.5 h-3.5" /> {t('terminal.askEcoMind')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedBuildingId(null);
-                navigateToModule('reports');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
-            >
-              <FileCheck2 className="w-3.5 h-3.5" /> {t('terminal.complianceStatus')}
-            </button>
           </div>
 
           {/* Sub-navigation tabs */}
@@ -319,7 +294,7 @@ export function BuildingTerminal() {
                 tab === 'overview' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
               }`}
             >
-              {t('terminal.tabOverview')}
+              Trends & Metrics
             </button>
             <button
               type="button"
@@ -328,7 +303,7 @@ export function BuildingTerminal() {
                 tab === 'rooms' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
               }`}
             >
-              {t('terminal.tabRooms')}
+              Interior Spaces & Tips
             </button>
             {building.isConcept && (
               <button
@@ -338,7 +313,7 @@ export function BuildingTerminal() {
                   tab === 'simulator' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
                 }`}
               >
-                <Sliders className="w-3.5 h-3.5" /> {t('terminal.tabSimulator')}
+                <Sliders className="w-3.5 h-3.5" /> Eco Simulator
               </button>
             )}
             {roleMode === 'manage' && (
@@ -349,7 +324,7 @@ export function BuildingTerminal() {
                   tab === 'edit' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
                 }`}
               >
-                {t('terminal.tabEdit')}
+                Edit Building
               </button>
             )}
           </div>
@@ -357,7 +332,7 @@ export function BuildingTerminal() {
           {tab === 'overview' && (
             <div className="bg-white border border-[#d9e2dc] rounded-lg p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <h3 className="text-sm font-bold text-[#10201a]">{t('terminal.trendTitle')}</h3>
+                <h3 className="text-sm font-bold text-[#10201a]">6-Month Resource Trend</h3>
                 <div className="flex gap-1 bg-[#f6f8f5] p-1 rounded border border-[#d9e2dc]">
                   {(['electricity', 'water', 'waste'] as const).map((res) => (
                     <button
@@ -368,7 +343,7 @@ export function BuildingTerminal() {
                         resourceView === res ? 'bg-[#10201a] text-white' : 'text-[#52635b]'
                       }`}
                     >
-                      {t(`terminal.${res}`)}
+                      {res}
                     </button>
                   ))}
                 </div>
@@ -401,7 +376,7 @@ export function BuildingTerminal() {
               <div className="bg-white border border-[#d9e2dc] rounded-lg p-4">
                 <div className="flex items-center gap-2 text-[#10201a] font-bold text-sm mb-3">
                   <Building2 className="w-4 h-4 text-[#1b4d3a]" />
-                  {t('terminal.interiorSpaces')}
+                  Key Interior Spaces
                 </div>
                 <ul className="space-y-2 text-xs text-[#52635b]">
                   {building.interiorRooms.map((room) => (
@@ -412,7 +387,7 @@ export function BuildingTerminal() {
                 </ul>
               </div>
               <div className="bg-white border border-[#d9e2dc] rounded-lg p-4">
-                <h3 className="text-sm font-bold text-[#10201a] mb-3">{t('terminal.conservationGuidance')}</h3>
+                <h3 className="text-sm font-bold text-[#10201a] mb-3">Conservation Guidance</h3>
                 <ul className="space-y-2.5 text-xs text-[#52635b] leading-relaxed">
                   {building.tips.map((tip) => (
                     <li key={tip} className="bg-[#f6f8f5] p-3 rounded border border-[#d9e2dc]">
@@ -427,11 +402,11 @@ export function BuildingTerminal() {
           {tab === 'simulator' && building.isConcept && (
             <div className="bg-white border border-[#d9e2dc] rounded-lg p-5 space-y-4">
               <h3 className="text-sm font-bold text-[#10201a]">
-                {t('terminal.simulatorTitle', { name: building.name })}
+                {building.name} — Interactive Sizing Simulator
               </h3>
               <div>
                 <div className="flex justify-between text-xs font-semibold mb-1.5">
-                  <span>{t('terminal.deploymentScale', { pct: simScale })}</span>
+                  <span>Deployment Scale ({simScale}% capacity)</span>
                   <span className="font-mono-tabular text-[#1b4d3a]">{simScale}%</span>
                 </div>
                 <input
@@ -512,7 +487,7 @@ export function BuildingTerminal() {
                 )}
               </div>
               <p className="text-xs text-[#52635b]">
-                {t('terminal.simulatorNote')}
+                Illustrative concept estimates only. Verify site engineering before capital procurement.
               </p>
             </div>
           )}
@@ -521,7 +496,7 @@ export function BuildingTerminal() {
             <form onSubmit={handleSaveEdit} className="bg-white border border-[#d9e2dc] rounded-lg p-5 space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#52635b] mb-1">{t('terminal.buildingName')}</label>
+                  <label className="block text-xs font-semibold text-[#52635b] mb-1">Building Name</label>
                   <input
                     type="text"
                     required
@@ -532,7 +507,7 @@ export function BuildingTerminal() {
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#52635b] mb-1">{t('terminal.floors')}</label>
+                    <label className="block text-xs font-semibold text-[#52635b] mb-1">Floors</label>
                     <input
                       type="number"
                       min={1}
@@ -543,7 +518,7 @@ export function BuildingTerminal() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#52635b] mb-1">{t('terminal.areaSqm')}</label>
+                    <label className="block text-xs font-semibold text-[#52635b] mb-1">Area m²</label>
                     <input
                       type="number"
                       min={10}
@@ -553,7 +528,7 @@ export function BuildingTerminal() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#52635b] mb-1">{t('terminal.occ')}</label>
+                    <label className="block text-xs font-semibold text-[#52635b] mb-1">Occ.</label>
                     <input
                       type="number"
                       min={1}
@@ -565,7 +540,7 @@ export function BuildingTerminal() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#52635b] mb-1">{t('terminal.description')}</label>
+                <label className="block text-xs font-semibold text-[#52635b] mb-1">Description</label>
                 <textarea
                   rows={3}
                   value={editDraft.description ?? ''}
@@ -579,13 +554,13 @@ export function BuildingTerminal() {
                   onClick={() => setTab('overview')}
                   className="px-4 py-2 text-xs font-semibold border border-[#d9e2dc] rounded cursor-pointer"
                 >
-                  {t('terminal.cancel')}
+                  Cancel
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded cursor-pointer"
                 >
-                  {t('terminal.saveChanges')}
+                  Save Changes
                 </button>
               </div>
             </form>
@@ -602,7 +577,7 @@ export function BuildingTerminal() {
                 }}
                 className="text-xs font-semibold px-3 py-1.5 bg-white border border-[#d9e2dc] rounded hover:border-[#d99b26] cursor-pointer"
               >
-                {t('terminal.electricityAudit')}
+                Electricity Audit
               </button>
               <button
                 type="button"
@@ -612,7 +587,7 @@ export function BuildingTerminal() {
                 }}
                 className="text-xs font-semibold px-3 py-1.5 bg-white border border-[#d9e2dc] rounded hover:border-[#145b68] cursor-pointer"
               >
-                {t('terminal.waterAudit')}
+                Water Audit
               </button>
               <button
                 type="button"
@@ -622,7 +597,29 @@ export function BuildingTerminal() {
                 }}
                 className="text-xs font-semibold px-3 py-1.5 bg-white border border-[#d9e2dc] rounded hover:border-[#1b4d3a] cursor-pointer"
               >
-                {t('terminal.wasteManagement')}
+                Waste Management
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedBuildingId(null);
+                  navigateToModule('green_grades');
+                }}
+                className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 bg-white border border-[#d9e2dc] rounded hover:border-[#1b4d3a] cursor-pointer"
+              >
+                <QrCode className="w-3.5 h-3.5 text-[#1b4d3a]" />
+                Door Poster ({building.code})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = building.id;
+                  setSelectedBuildingId(null);
+                  openSpotModal(id);
+                }}
+                className="text-xs font-semibold px-3 py-1.5 bg-[#fdf2f2] border border-[#f5c2c0] text-[#a63d32] rounded hover:border-[#a63d32] cursor-pointer"
+              >
+                Spot Leak / AC
               </button>
             </div>
             <button
@@ -635,7 +632,7 @@ export function BuildingTerminal() {
               className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-1.5 bg-[#1b4d3a] text-[#facc15] rounded hover:bg-[#143b2c] cursor-pointer"
             >
               <Bot className="w-3.5 h-3.5" />
-              {t('terminal.askEcoMindCode', { code: building.code })}
+              Ask EcoMind AI about {building.code}
             </button>
           </div>
         </div>

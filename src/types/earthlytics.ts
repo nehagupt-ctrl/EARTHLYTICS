@@ -81,7 +81,6 @@ export interface Intervention {
   afterMetric: string;
   annualSavingInr: number;
   co2SavedKg: number;
-  verificationStatus?: 'pending_review' | 'verified' | 'rejected';
 }
 
 export interface DepartmentRecord {
@@ -164,7 +163,28 @@ export interface AvatarConfig {
   accessory: 'none' | 'leaf_cap' | 'backpack' | 'tote';
 }
 
-export type AppPage = 'home' | 'explore' | 'platform' | 'field_mode';
+export type AppPage = 'home' | 'explore' | 'platform' | 'kiosk';
+
+export type SpotIssueType =
+  | 'ac_left_on'
+  | 'water_leak'
+  | 'lights_empty_room'
+  | 'waste_overflow';
+
+export interface SpotIssue {
+  id: string;
+  buildingId: string;
+  buildingCode: string;
+  issueType: SpotIssueType;
+  locationHint: string;
+  status: 'open' | 'fixed';
+  photoDataUrl?: string;
+  reportedByUid: string;
+  reportedByName: string;
+  fixedByName?: string;
+  createdAt: string;
+  fixedAt?: string;
+}
 
 export type NormalizationBasis = 'occupancy' | 'floor_area';
 
@@ -238,7 +258,6 @@ export interface FieldMeterReading {
   photoFileName?: string;
   photoMimeType?: string;
   photoUrl?: string;
-  photoDataUrl?: string;
   storagePath?: string;
   geoTag?: GeoTag;
   geofenceDistanceMeters?: number;
@@ -379,80 +398,21 @@ export interface EcoMindExecutedAction {
   payload: Record<string, unknown>;
 }
 
-export interface CustomCampusArea {
-  id: string;
-  name: string;
-  category:
-    | 'Academic Block'
-    | 'Library'
-    | 'Hostel'
-    | 'Cafeteria / Mess'
-    | 'Laboratories'
-    | 'Administrative'
-    | 'Auditorium'
-    | 'Sports / Outdoor'
-    | 'Other';
-  areaSqm: number;
-  occupants: number;
-  electricityKwh: number;
-  waterKl: number;
-  wasteKg: number;
-  recycledPct: number;
-}
-
-export interface CustomCampus {
-  id: string;
-  name: string;
-  location: string;
-  campusType: string;
-  academicYear: string;
-  totalStudents: number;
-  electricityTariffInr: number;
-  waterTariffInr: number;
-  gridEmissionFactorKgPerKwh: number;
-  wasteTargetPct: number;
-  updatedAt: string;
-  areas: CustomCampusArea[];
-}
-
 export type PlatformModule =
   | 'overview'
-  | 'board_brief'
-  | 'war_room'
-  | 'approvals'
-  | 'heatmap'
-  | 'digest'
-  | 'campaigns'
-  | 'power_down'
-  | 'eco_rewards'
-  | 'carbon_ledger'
-  | 'tariff_optimizer'
-  | 'calendar_tariff'
-  | 'water_simulator'
-  | 'kiosk'
-  | 'public_scorecard'
-  | 'capex_planner'
-  | 'impact_studio'
-  | 'campus_3d'
-  | 'general_campus'
-  | 'multi_campus_bench'
+  | 'green_grades'
   | 'audit_workflow'
   | 'review_inbox'
   | 'bill_scanner'
-  | 'bill_reconciliation'
   | 'solar_rainwater'
-  | 'solar_battery'
   | 'net_zero'
   | 'qr_log'
-  | 'qr_signage'
   | 'bms_telemetry'
   | 'scope3'
-  | 'mobility_planner'
   | 'buildings'
   | 'electricity'
   | 'water'
   | 'waste'
-  | 'canteen_waste'
   | 'data_manager'
   | 'occupancy'
   | 'analytics'
@@ -470,4 +430,5 @@ export type PlatformModule =
   | 'guidebook'
   | 'notifications'
   | 'settings';
+
 

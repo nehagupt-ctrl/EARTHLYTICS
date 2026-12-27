@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Phaser from 'phaser';
 import {
+  AlertCircle,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -12,14 +13,15 @@ import {
   LayoutDashboard,
   Map as MapIcon,
   Minus,
+  Moon,
   Plus,
-  X,
+  Sun,
+  Sunset,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { CAMPUS_ASSETS } from '../data/assets';
 import { useEarthlytics } from '../context/EarthlyticsContext';
+import { resolveCampusSkyPhase, type SkyTimePhase } from '../lib/campusExperience';
 import { computeLevel } from '../lib/ecoState';
-import { computeAllBuildingHealth, type BuildingHealthResult, type TreeBloomState } from '../lib/livingCampus';
 import { soundEngine } from '../lib/sound';
 import { EcoMascotSVG } from './PixelArt';
 import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from './EarthPopupFrame';
@@ -41,10 +43,8 @@ export function CampusExplorer() {
   const {
     buildings,
     guides,
-    logs,
-    interventions,
-    tasks,
     anomalies,
+    spotIssues,
     roleMode,
     ecoProgress,
     setActivePage,
@@ -53,9 +53,10 @@ export function CampusExplorer() {
     markBuildingVisited,
     user,
     openEcoHub,
+    openSpotModal,
     showToast,
+    t,
   } = useEarthlytics();
-  const { t } = useTranslation();
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
@@ -68,11 +69,14 @@ export function CampusExplorer() {
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [playerCoords, setPlayerCoords] = useState<{ x: number; y: number }>({ x: 800, y: 735 });
   const [zoomPct, setZoomPct] = useState(100);
+  const [skyMode, setSkyMode] = useState<'auto' | SkyTimePhase>('auto');
   const [welcomeOpen, setWelcomeOpen] = useState(true);
   const [visitInfo, setVisitInfo] = useState<{ count: number; isReturning: boolean }>({
     count: 1,
     isReturning: false,
   });
+
+  const activeSkyPhase = resolveCampusSkyPhase(skyMode);
 
   useEffect(() => {
     let nextCount = 1;
@@ -90,14 +94,13 @@ export function CampusExplorer() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const healthMap = computeAllBuildingHealth(buildings, logs, anomalies, interventions, tasks);
-
   // Latest refs for Phaser scene access without tearing down engine
   const stateRef = useRef({
     buildings,
     guides,
     anomalies,
-    healthMap: {} as Record<string, BuildingHealthResult>,
+    spotIssues,
+    skyPhase: activeSkyPhase,
     roleMode,
     outfitColor: ecoProgress.avatar.outfitColor,
     skinTone: ecoProgress.avatar.skinTone,
@@ -106,7 +109,8 @@ export function CampusExplorer() {
     buildings,
     guides,
     anomalies,
-    healthMap,
+    spotIssues,
+    skyPhase: activeSkyPhase,
     roleMode,
     outfitColor: ecoProgress.avatar.outfitColor,
     skinTone: ecoProgress.avatar.skinTone,
@@ -165,15 +169,13 @@ export function CampusExplorer() {
       private clouds: Phaser.GameObjects.Ellipse[] = [];
       private badgeTexts: Array<{
         bId: string;
-        shortName: string;
-        nameTxt: Phaser.GameObjects.Text;
         txt: Phaser.GameObjects.Text;
         alertDot: Phaser.GameObjects.Container;
-        treeCrown: Phaser.GameObjects.Rectangle;
-        treeHighlight: Phaser.GameObjects.Rectangle;
-        treeBlossoms: Phaser.GameObjects.Rectangle[];
-        lastTreeState: TreeBloomState | null;
+        beacon: Phaser.GameObjects.Arc;
+        windowGlow: Phaser.GameObjects.Rectangle;
       }> = [];
+      private skyOverlay!: Phaser.GameObjects.Rectangle;
+      private nightFireflies: Array<{ gfx: Phaser.GameObjects.Arc; bx: number; by: number; phase: number }> = [];
       private lastCoordPush = 0;
 
       constructor() {
@@ -242,7 +244,7 @@ export function CampusExplorer() {
           );
 
           // Building name plaque
-          const nameTxt = this.add
+          this.add
             .text(b.mapX, b.mapY - b.mapHeight / 2 + 10, b.shortName, {
               fontFamily: 'Silkscreen, monospace',
               fontSize: '10px',
@@ -251,16 +253,6 @@ export function CampusExplorer() {
               padding: { x: 4, y: 2 },
             })
             .setOrigin(0.5);
-
-          // Living pixel tree marker beside building plaque (blooms or wilts with live score)
-          const tx = b.mapX - b.mapWidth / 2 + 16;
-          const ty = b.mapY - b.mapHeight / 2 + 14;
-          this.add.rectangle(tx, ty + 7, 4, 10, 0x5d3a1f).setStrokeStyle(1, 0x10201a);
-          const treeCrown = this.add.rectangle(tx, ty - 1, 16, 12, 0x2ea043).setStrokeStyle(1, 0x10201a);
-          const treeHighlight = this.add.rectangle(tx - 3, ty - 4, 6, 4, 0x86efac);
-          const b1 = this.add.rectangle(tx - 4, ty - 2, 3, 3, 0xf472b6);
-          const b2 = this.add.rectangle(tx + 4, ty - 4, 3, 3, 0xfef08a);
-          const b3 = this.add.rectangle(tx + 2, ty + 2, 3, 3, 0xf472b6);
 
           // Role-aware badge
           const roleBadge = this.add
@@ -273,27 +265,29 @@ export function CampusExplorer() {
             })
             .setOrigin(0.5);
 
-          // Bouncing red anomaly alert badge
-          const alertCont = this.add.container(b.mapX + b.mapWidth / 2 - 14, b.mapY - b.mapHeight / 2 + 6);
+          // Subtle night warm window glow & pulsing alert beacon
+          const windowGlow = this.add
+            .rectangle(b.mapX, b.mapY + 6, Math.max(24, b.mapWidth * 0.45), 14, 0xfde047, 0)
+            .setDepth(44);
+          const alertBeacon = this.add
+            .circle(b.mapX, b.mapY, Math.max(b.mapWidth, b.mapHeight) * 0.46, 0xef4444, 0)
+            .setStrokeStyle(3, 0xf87171, 0)
+            .setDepth(45);
+
+          // Bouncing red anomaly/spot alert badge
+          const alertCont = this.add.container(b.mapX + b.mapWidth / 2 - 14, b.mapY - b.mapHeight / 2 + 6).setDepth(48);
           const alertCircle = this.add.circle(0, 0, 10, 0xa63d32).setStrokeStyle(2, 0xffffff);
           const alertBang = this.add
             .text(0, 0, '!', { fontFamily: 'Press Start 2P, monospace', fontSize: '10px', color: '#ffffff' })
             .setOrigin(0.5);
           alertCont.add([alertCircle, alertBang]);
           this.tweens.add({ targets: alertCont, y: alertCont.y - 6, duration: 550, yoyo: true, repeat: -1 });
-          alertCont.setVisible(stateRef.current.anomalies.some((a) => a.buildingId === b.id && a.status !== 'resolved'));
+          const hasIssue =
+            stateRef.current.anomalies.some((a) => a.buildingId === b.id && a.status !== 'resolved') ||
+            stateRef.current.spotIssues.some((s) => s.buildingId === b.id && s.status === 'open');
+          alertCont.setVisible(hasIssue);
 
-          this.badgeTexts.push({
-            bId: b.id,
-            shortName: b.shortName,
-            nameTxt,
-            txt: roleBadge,
-            alertDot: alertCont,
-            treeCrown,
-            treeHighlight,
-            treeBlossoms: [b1, b2, b3],
-            lastTreeState: null,
-          });
+          this.badgeTexts.push({ bId: b.id, txt: roleBadge, alertDot: alertCont, beacon: alertBeacon, windowGlow });
         });
 
         // 4 Animated Guide NPCs strolling walkways
@@ -379,6 +373,15 @@ export function CampusExplorer() {
         ].forEach((c) => {
           this.clouds.push(this.add.ellipse(c.x, c.y, c.w, c.h, 0x10201a, 0.08));
         });
+
+        // Dynamic Day / Sunset / Night atmospheric layer + night fireflies
+        this.skyOverlay = this.add.rectangle(WORLD_W / 2, WORLD_H / 2, WORLD_W, WORLD_H, 0x0c1938, 0).setDepth(42);
+        for (let i = 0; i < 18; i++) {
+          const fx = 140 + ((i * 193) % (WORLD_W - 280));
+          const fy = 150 + ((i * 127) % (WORLD_H - 260));
+          const dot = this.add.circle(fx, fy, 3.5, 0xfde047, 0).setDepth(46);
+          this.nightFireflies.push({ gfx: dot, bx: fx, by: fy, phase: i * 0.9 });
+        }
 
         // Player sprite (spawns inside gate at entrance plaza!)
         this.player = this.add.container(800, 735);
@@ -547,44 +550,52 @@ export function CampusExplorer() {
           if (cl.x > WORLD_W + 200) cl.x = -200;
         });
 
-        // Sync role-aware badges, pulsing anomaly visibility & Living Campus tree state
-        this.badgeTexts.forEach((item, idx) => {
+        // Sync real-time Day / Sunset / Night atmosphere & fireflies
+        const phase = stateRef.current.skyPhase;
+        if (phase === 'night') {
+          this.skyOverlay.setFillStyle(0x0b1633, 0.44);
+        } else if (phase === 'sunset') {
+          this.skyOverlay.setFillStyle(0x9a3412, 0.22);
+        } else {
+          this.skyOverlay.setFillStyle(0x0b1633, 0);
+        }
+
+        this.nightFireflies.forEach((ff, i) => {
+          if (phase === 'night') {
+            ff.gfx.x = ff.bx + Math.sin(time * 0.0014 + ff.phase) * 18;
+            ff.gfx.y = ff.by + Math.cos(time * 0.0019 + ff.phase) * 12;
+            ff.gfx.setAlpha(0.45 + Math.abs(Math.sin(time * 0.003 + i)) * 0.5);
+          } else {
+            ff.gfx.setAlpha(0);
+          }
+        });
+
+        // Sync role-aware badges, anomaly/spot visibility & night beacons
+        this.badgeTexts.forEach((item) => {
           const b = stateRef.current.buildings.find((x) => x.id === item.bId);
           if (!b) return;
           const wanted = this.getBadgeLabel(b);
           if (item.txt.text !== wanted) item.txt.setText(wanted);
-          const h = stateRef.current.healthMap[b.id];
-          if (h) {
-            const label = `${item.shortName} · ${h.score}%`;
-            if (item.nameTxt.text !== label) item.nameTxt.setText(label);
-            if (item.lastTreeState !== h.state) {
-              item.lastTreeState = h.state;
-              if (h.state === 'blooming') {
-                item.treeCrown.setFillStyle(0x22c55e).setScale(1.08, 1.05);
-                item.treeHighlight.setFillStyle(0x86efac);
-                item.treeBlossoms.forEach((dot) => dot.setVisible(true));
-              } else if (h.state === 'healthy') {
-                item.treeCrown.setFillStyle(0x2ea043).setScale(1, 1);
-                item.treeHighlight.setFillStyle(0x86efac);
-                item.treeBlossoms.forEach((dot) => dot.setVisible(false));
-              } else if (h.state === 'stressed') {
-                item.treeCrown.setFillStyle(0xca8a04).setScale(0.95, 0.88);
-                item.treeHighlight.setFillStyle(0xfacc15);
-                item.treeBlossoms.forEach((dot) => dot.setVisible(false));
-              } else {
-                item.treeCrown.setFillStyle(0x7c5329).setScale(0.84, 0.72);
-                item.treeHighlight.setFillStyle(0xa17342);
-                item.treeBlossoms.forEach((dot) => dot.setVisible(false));
-              }
-            }
-          }
           const hasAnomaly = stateRef.current.anomalies.some((a) => a.buildingId === b.id && a.status !== 'resolved');
-          item.alertDot.setVisible(hasAnomaly);
-          if (hasAnomaly) {
-            const pulse = 1 + Math.sin(time * 0.008 + idx) * 0.16;
-            item.alertDot.setScale(pulse);
+          const hasSpot = stateRef.current.spotIssues.some((s) => s.buildingId === b.id && s.status === 'open');
+          const hasIssue = hasAnomaly || hasSpot;
+          item.alertDot.setVisible(hasIssue);
+
+          if (phase === 'night' && !b.isConcept) {
+            item.windowGlow.setAlpha(0.32 + Math.sin(time * 0.002) * 0.06);
+          } else if (phase === 'sunset' && !b.isConcept) {
+            item.windowGlow.setAlpha(0.18);
           } else {
-            item.alertDot.setScale(1);
+            item.windowGlow.setAlpha(0);
+          }
+
+          if (hasIssue && (phase === 'night' || phase === 'sunset')) {
+            const pulse = 0.35 + Math.abs(Math.sin(time * 0.004)) * 0.55;
+            item.beacon.setStrokeStyle(3, 0xf87171, pulse);
+            item.beacon.setFillStyle(0xef4444, pulse * 0.16);
+          } else {
+            item.beacon.setStrokeStyle(3, 0xf87171, 0);
+            item.beacon.setFillStyle(0xef4444, 0);
           }
         });
 
@@ -675,11 +686,11 @@ export function CampusExplorer() {
             onClick={() => setActivePage('home')}
             className="inline-flex items-center gap-1 font-pixel-ui text-[10px] hover:text-[#facc15] cursor-pointer"
           >
-            <Home className="w-3.5 h-3.5" /> {t('explorer.home')}
+            <Home className="w-3.5 h-3.5" /> Home
           </button>
           <span className="text-white/30">|</span>
           <span className="font-pixel-ui text-[10px] text-[#facc15] whitespace-nowrap">
-            LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 {t('explorer.blocksLabel')}
+            LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 Blocks
           </span>
           <div className="hidden sm:block w-20 h-2 bg-white/15 border border-white/40 overflow-hidden">
             <div
@@ -689,34 +700,72 @@ export function CampusExplorer() {
           </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+          {/* Live Auto / Day / Sunset / Night sky selector */}
+          <div
+            role="group"
+            aria-label="Campus sky lighting mode"
+            className="inline-flex items-center p-0.5 bg-[#10201a]/92 border-2 border-[#facc15] text-white"
+          >
+            {(
+              [
+                { mode: 'auto', label: t('sky.auto'), icon: Compass },
+                { mode: 'day', label: t('sky.day'), icon: Sun },
+                { mode: 'sunset', label: t('sky.sunset'), icon: Sunset },
+                { mode: 'night', label: t('sky.night'), icon: Moon },
+              ] as const
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const active = skyMode === opt.mode;
+              return (
+                <button
+                  key={opt.mode}
+                  type="button"
+                  onClick={() => setSkyMode(opt.mode)}
+                  className={`inline-flex items-center gap-1 px-2 py-1 font-pixel-ui text-[9px] cursor-pointer whitespace-nowrap ${
+                    active ? 'bg-[#facc15] text-[#10201a] font-bold' : 'text-white hover:text-[#facc15]'
+                  }`}
+                >
+                  <Icon className="w-3 h-3" />
+                  <span className="hidden md:inline">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => openSpotModal()}
+            className="inline-flex items-center gap-1 font-pixel-ui text-[10px] px-2.5 py-2 bg-[#7f1d1d] text-[#fee2e2] border-2 border-[#fca5a5] cursor-pointer hover:brightness-110 whitespace-nowrap"
+          >
+            <AlertCircle className="w-3.5 h-3.5" /> Spot
+          </button>
           <button
             type="button"
             onClick={() => setAtlasOpen(true)}
             className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] px-3 py-2 bg-[#1e3a8a] text-white border-2 border-[#facc15] cursor-pointer hover:brightness-110"
           >
-            <MapIcon className="w-3.5 h-3.5" /> {t('explorer.atlas')}
+            <MapIcon className="w-3.5 h-3.5" /> Atlas
           </button>
           <button
             type="button"
             onClick={() => openEcoHub('daily')}
             className="font-pixel-ui text-[10px] px-3 py-2 bg-[#facc15] text-[#10201a] border-2 border-[#10201a] cursor-pointer hover:brightness-105"
           >
-            {t('explorer.ecoHub')}
+            Eco Hub
           </button>
           <button
             type="button"
             onClick={() => navigateToModule('overview')}
             className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] px-3 py-2 bg-[#1b4d3a] text-white border-2 border-[#10201a] cursor-pointer hover:bg-[#143b2c]"
           >
-            <LayoutDashboard className="w-3.5 h-3.5" /> {t('explorer.dashboard')}
+            <LayoutDashboard className="w-3.5 h-3.5" /> Dashboard
           </button>
         </div>
       </div>
 
-      {/* Role Mode Indicator Chip */}
+      {/* Role Mode & Sky Indicator Chip */}
       <div className="fixed top-16 left-3 z-20 font-pixel-ui text-[9px] px-2.5 py-1 bg-[#10201a]/88 text-[#86efac] border border-[#86efac]/60 pointer-events-none">
-        {t('explorer.modeChip', { mode: roleMode.toUpperCase() })}
+        Mode: {roleMode.toUpperCase()} · Sky: {activeSkyPhase.toUpperCase()} · WASD / Click to walk
       </div>
 
       {/* Welcome Back / Campus Entry Banner */}
@@ -725,39 +774,39 @@ export function CampusExplorer() {
           <div className="pointer-events-auto w-full max-w-[520px]">
             <EarthPopupFrame
               inline
-              kicker={visitInfo.isReturning ? t('explorer.visitN', { count: visitInfo.count }) : t('explorer.firstVisit')}
+              kicker={visitInfo.isReturning ? `VISIT #${visitInfo.count}` : 'FIRST VISIT'}
               title={
                 visitInfo.isReturning
-                  ? t('explorer.welcomeBack', { name: user?.displayName ? `, ${user.displayName.split(' ')[0]}` : '' })
-                  : t('explorer.welcomeFirst', { name: user?.displayName ? `, ${user.displayName.split(' ')[0]}` : '' })
+                  ? `Welcome back${user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ', Explorer'}!`
+                  : `Welcome to ABBS${user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}!`
               }
-              subtitle={t('explorer.welcomeSub', { mode: roleMode.toUpperCase() })}
+              subtitle={`Active Mode: ${roleMode.toUpperCase()} · Acharya Bangalore B-School`}
               icon={<EcoMascotSVG size={28} className="pixelated" />}
               onClose={() => setWelcomeOpen(false)}
-              closeLabel={t('explorer.dismissWelcome')}
+              closeLabel="Dismiss welcome message"
               maxWidthClass="max-w-[520px]"
               bodyClassName="p-4 sm:p-5 space-y-3"
               footer={
                 <>
                   <span className="font-mono-tabular text-[11px] font-semibold text-[#1b4d3a]">
-                    LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 {t('explorer.blocksLabel')} · {ecoProgress.orbsFound.length}/5 orbs
+                    LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 blocks · {ecoProgress.orbsFound.length}/5 orbs
                   </span>
                   <button
                     type="button"
                     onClick={() => setWelcomeOpen(false)}
                     className="font-pixel-ui text-[10px] px-3.5 py-1.5 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
                   >
-                    {t('explorer.letsExplore')}
+                    Let&apos;s Explore!
                   </button>
                 </>
               }
             >
               <EarthPopupCheckGrid
                 items={[
-                  t('explorer.tipWalk'),
-                  t('explorer.tipInteract'),
-                  t('explorer.tipAtlas'),
-                  t('explorer.tipGuides'),
+                  'WASD / Arrow keys or click to walk',
+                  'Press E near buildings or guides',
+                  'Visit Atlas to fast-travel anywhere',
+                  'Chat with strolling campus guides',
                 ]}
               />
             </EarthPopupFrame>
@@ -774,7 +823,7 @@ export function CampusExplorer() {
             className="inline-flex items-center gap-2 font-pixel-ui text-xs px-4 py-2.5 bg-[#facc15] text-[#10201a] border-2 border-[#10201a] pixel-box cursor-pointer hover:scale-105 transition-transform"
           >
             {nearby.type === 'ecomind' && <Bot className="w-4 h-4" />}
-            <span>{t('explorer.openTarget', { label: nearby.label })}</span>
+            <span>[E] Open {nearby.label}</span>
           </button>
         </div>
       )}
@@ -784,7 +833,7 @@ export function CampusExplorer() {
         <button
           type="button"
           onClick={() => adjustZoom(0.15)}
-          aria-label={t('explorer.zoomIn')}
+          aria-label="Zoom in"
           className="p-2 bg-[#10201a]/92 text-white border-2 border-[#facc15] cursor-pointer hover:bg-[#1b4d3a]"
         >
           <Plus className="w-4 h-4" />
@@ -795,7 +844,7 @@ export function CampusExplorer() {
         <button
           type="button"
           onClick={() => adjustZoom(-0.15)}
-          aria-label={t('explorer.zoomOut')}
+          aria-label="Zoom out"
           className="p-2 bg-[#10201a]/92 text-white border-2 border-[#facc15] cursor-pointer hover:bg-[#1b4d3a]"
         >
           <Minus className="w-4 h-4" />
@@ -810,7 +859,7 @@ export function CampusExplorer() {
           onPointerDown={() => setDir(0, -1)}
           onPointerUp={() => setDir(0, 0)}
           onPointerLeave={() => setDir(0, 0)}
-          aria-label={t('explorer.moveUp')}
+          aria-label="Move up"
           className="p-2 bg-[#10201a]/88 text-white border border-[#facc15] flex items-center justify-center active:bg-[#facc15] active:text-[#10201a]"
         >
           <ArrowUp className="w-4 h-4" />
@@ -821,7 +870,7 @@ export function CampusExplorer() {
           onPointerDown={() => setDir(-1, 0)}
           onPointerUp={() => setDir(0, 0)}
           onPointerLeave={() => setDir(0, 0)}
-          aria-label={t('explorer.moveLeft')}
+          aria-label="Move left"
           className="p-2 bg-[#10201a]/88 text-white border border-[#facc15] flex items-center justify-center active:bg-[#facc15] active:text-[#10201a]"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -831,7 +880,7 @@ export function CampusExplorer() {
           onPointerDown={() => setDir(0, 1)}
           onPointerUp={() => setDir(0, 0)}
           onPointerLeave={() => setDir(0, 0)}
-          aria-label={t('explorer.moveDown')}
+          aria-label="Move down"
           className="p-2 bg-[#10201a]/88 text-white border border-[#facc15] flex items-center justify-center active:bg-[#facc15] active:text-[#10201a]"
         >
           <ArrowDown className="w-4 h-4" />
@@ -841,7 +890,7 @@ export function CampusExplorer() {
           onPointerDown={() => setDir(1, 0)}
           onPointerUp={() => setDir(0, 0)}
           onPointerLeave={() => setDir(0, 0)}
-          aria-label={t('explorer.moveRight')}
+          aria-label="Move right"
           className="p-2 bg-[#10201a]/88 text-white border border-[#facc15] flex items-center justify-center active:bg-[#facc15] active:text-[#10201a]"
         >
           <ArrowRight className="w-4 h-4" />
@@ -854,12 +903,12 @@ export function CampusExplorer() {
           <div className="pointer-events-auto w-full max-w-lg">
             <EarthPopupFrame
               inline
-              kicker={t('explorer.guideKicker')}
+              kicker="CAMPUS GUIDE"
               title={activeNpc.name}
               subtitle={activeNpc.title}
               icon={<Compass className="w-5 h-5" />}
               onClose={() => setActiveNpc(null)}
-              closeLabel={t('explorer.closeDialogue')}
+              closeLabel="Close dialogue"
               maxWidthClass="max-w-lg"
               bodyClassName="p-5 space-y-3"
               footer={
@@ -873,23 +922,23 @@ export function CampusExplorer() {
                     }}
                     className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#1b4d3a] text-[#facc15] border border-[#10201a] cursor-pointer"
                   >
-                    {t('explorer.inspectStation')}
+                    Inspect Nearby Station
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setActiveNpc(null);
-                      showToast(t('explorer.thanksChat', { name: activeNpc.name }));
+                      showToast(`Thanks for chatting with ${activeNpc.name}!`);
                     }}
                     className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#f4faf3] text-[#1e2f26] border border-[#9db4a4] hover:border-[#1b4d3a] cursor-pointer"
                   >
-                    {t('explorer.gotIt')}
+                    Got it
                   </button>
                 </>
               }
             >
               <p className="text-[14px] text-[#1e2f26] leading-relaxed">{activeNpc.greeting}</p>
-              <EarthPopupFocusBox label={t('explorer.quickTip')}>{activeNpc.tips[0]}</EarthPopupFocusBox>
+              <EarthPopupFocusBox label="Quick Eco Tip">{activeNpc.tips[0]}</EarthPopupFocusBox>
             </EarthPopupFrame>
           </div>
         </div>
@@ -898,12 +947,12 @@ export function CampusExplorer() {
       {/* Fast-Travel Campus Atlas Overlay */}
       {atlasOpen && (
         <EarthPopupFrame
-          kicker={t('explorer.atlasKicker')}
-          title={t('explorer.atlasTitle')}
-          subtitle={t('explorer.atlasSub')}
+          kicker="FAST-TRAVEL MAP"
+          title="ABBS Fast-Travel Atlas"
+          subtitle="Click any campus pin or guide dot to teleport instantly"
           icon={<Compass className="w-5 h-5" />}
           onClose={() => setAtlasOpen(false)}
-          closeLabel={t('explorer.closeAtlas')}
+          closeLabel="Close Atlas"
           maxWidthClass="max-w-5xl"
           bodyClassName="p-4 sm:p-5 space-y-3"
           headerActions={
@@ -913,18 +962,18 @@ export function CampusExplorer() {
               rel="noreferrer"
               className="inline-flex items-center gap-1 font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white border border-[#facc15] whitespace-nowrap"
             >
-              {t('explorer.realTour')} <ExternalLink className="w-3 h-3" />
+              Real 360° Tour <ExternalLink className="w-3 h-3" />
             </a>
           }
           footer={
             <>
               <div className="flex flex-wrap items-center gap-4 text-xs text-[#273830]">
-                <span><strong className="text-[#8f6a1e]">{t('explorer.pinYellow')}</strong> {t('explorer.pinYellowDesc')}</span>
-                <span><strong className="text-[#1b6b46]">{t('explorer.pinGreen')}</strong> {t('explorer.pinGreenDesc')}</span>
-                <span><strong className="text-[#0c4a6e]">{t('explorer.dotBlue')}</strong> {t('explorer.dotBlueDesc')}</span>
-                <span><strong className="text-rose-700">{t('explorer.dotRed')}</strong> {t('explorer.dotRedDesc')}</span>
+                <span><strong className="text-[#8f6a1e]">Yellow Pin:</strong> Campus Block</span>
+                <span><strong className="text-[#1b6b46]">Green Pin:</strong> Concept Kiosk</span>
+                <span><strong className="text-[#0c4a6e]">Blue Dot:</strong> Guide NPC</span>
+                <span><strong className="text-rose-700">Red Dot:</strong> Player</span>
               </div>
-              <span className="text-xs text-[#4b5f54]">{t('explorer.atlasFooterHint')}</span>
+              <span className="text-xs text-[#4b5f54]">Click any pin to fast-travel</span>
             </>
           }
         >

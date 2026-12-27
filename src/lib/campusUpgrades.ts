@@ -320,23 +320,6 @@ export function buildMailtoAlertHref(params: {
   return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
 }
 
-export function buildWhatsAppAlertHref(params: {
-  campusName: string;
-  spikes: DetectedSpike[];
-}): string {
-  const lines = [
-    `*Earthlytics Spike Alert — ${params.campusName}*`,
-    `${params.spikes.length} resource spike(s) detected above baseline:`,
-    '',
-    ...params.spikes.slice(0, 6).map(
-      (s, i) => `${i + 1}. [${s.severity.toUpperCase()}] ${s.buildingCode} (${s.resource}): +${s.deviationPct}% (${s.latestValue.toLocaleString()} ${s.unit})`
-    ),
-    '',
-    'Please inspect affected meters and update status in Earthlytics.',
-  ];
-  return `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
-}
-
 export interface NaacBlockRow {
   code: string;
   name: string;
