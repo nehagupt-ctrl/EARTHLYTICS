@@ -5,424 +5,1541 @@
       "description": "Authenticated user profile with assigned institutional role and department.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "displayName": { "type": "string", "maxLength": 120 },
-        "email": { "type": "string", "format": "email", "maxLength": 160 },
-        "role": { "type": "string", "enum": ["admin", "viewer", "student"] },
-        "departmentCode": { "type": "string", "enum": ["CSE", "ENV", "SCI", "MEC", "ADM", "FAC"] },
-        "xp": { "type": "number" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin",
+            "viewer",
+            "student"
+          ]
+        },
+        "departmentCode": {
+          "type": "string",
+          "enum": [
+            "CSE",
+            "ENV",
+            "SCI",
+            "MEC",
+            "ADM",
+            "FAC"
+          ]
+        },
+        "xp": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["uid", "displayName", "role", "departmentCode"]
+      "required": [
+        "uid",
+        "displayName",
+        "role",
+        "departmentCode"
+      ]
     },
     "AdminRecord": {
       "title": "Admin Allowlist Record",
       "description": "Server/admin-controlled allowlist entry granting Admin Manage Mode privileges.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "grantedAt": { "type": "string", "format": "date-time" },
-        "note": { "type": "string", "maxLength": 200 }
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        }
       },
-      "required": ["uid"]
+      "required": [
+        "uid"
+      ]
     },
     "Building": {
       "title": "Campus Building",
       "description": "ABBS Bengaluru campus building or proposed sustainability concept station.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "code": { "type": "string", "maxLength": 10 },
-        "name": { "type": "string", "maxLength": 120 },
-        "category": { "type": "string", "maxLength": 40 },
-        "floors": { "type": "number" },
-        "floorAreaSqm": { "type": "number" },
-        "occupancy": { "type": "number" },
-        "baselineElectricityKwh": { "type": "number" },
-        "baselineWaterKl": { "type": "number" },
-        "baselineWasteKg": { "type": "number" },
-        "description": { "type": "string", "maxLength": 600 },
-        "isConcept": { "type": "boolean" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "floors": {
+          "type": "number"
+        },
+        "floorAreaSqm": {
+          "type": "number"
+        },
+        "occupancy": {
+          "type": "number"
+        },
+        "baselineElectricityKwh": {
+          "type": "number"
+        },
+        "baselineWaterKl": {
+          "type": "number"
+        },
+        "baselineWasteKg": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "isConcept": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "code", "name", "category", "floorAreaSqm", "occupancy"]
+      "required": [
+        "id",
+        "code",
+        "name",
+        "category",
+        "floorAreaSqm",
+        "occupancy"
+      ]
     },
     "AuditLog": {
       "title": "Resource Audit Log",
       "description": "Monthly electricity, water, or waste reading for a campus building.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "buildingId": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "month": { "type": "string", "maxLength": 20, "pattern": "^[0-9]{4}-[0-9]{2}$" },
-        "resource": { "type": "string", "enum": ["electricity", "water", "waste"] },
-        "value": { "type": "number" },
-        "unit": { "type": "string", "enum": ["kWh", "kL", "kg"] },
-        "notes": { "type": "string", "maxLength": 400 },
-        "verified": { "type": "boolean" },
-        "updatedBy": { "type": "string", "maxLength": 128 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buildingId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "month": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "resource": {
+          "type": "string",
+          "enum": [
+            "electricity",
+            "water",
+            "waste"
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "kWh",
+            "kL",
+            "kg"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "buildingId", "month", "resource", "value", "unit"]
+      "required": [
+        "id",
+        "buildingId",
+        "month",
+        "resource",
+        "value",
+        "unit"
+      ]
     },
     "ConservationTask": {
       "title": "Conservation Task",
       "description": "Campus sustainability action item assigned to a building or department.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "title": { "type": "string", "maxLength": 160 },
-        "buildingId": { "type": "string", "maxLength": 32 },
-        "departmentCode": { "type": "string", "enum": ["CSE", "ENV", "SCI", "MEC", "ADM", "FAC"] },
-        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
-        "status": { "type": "string", "enum": ["planned", "in_progress", "completed"] },
-        "ownerName": { "type": "string", "maxLength": 100 },
-        "estimatedSavings": { "type": "string", "maxLength": 120 },
-        "dueDate": { "type": "string", "maxLength": 20 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "buildingId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "departmentCode": {
+          "type": "string",
+          "enum": [
+            "CSE",
+            "ENV",
+            "SCI",
+            "MEC",
+            "ADM",
+            "FAC"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "planned",
+            "in_progress",
+            "completed"
+          ]
+        },
+        "ownerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "estimatedSavings": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "title", "buildingId", "departmentCode", "priority", "status"]
+      "required": [
+        "id",
+        "title",
+        "buildingId",
+        "departmentCode",
+        "priority",
+        "status"
+      ]
     },
     "Intervention": {
       "title": "Sustainability Intervention",
       "description": "Completed or active campus conservation upgrade with measured impact.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "title": { "type": "string", "maxLength": 160 },
-        "buildingId": { "type": "string", "maxLength": 32 },
-        "category": { "type": "string", "enum": ["energy", "water", "waste", "mobility"] },
-        "status": { "type": "string", "enum": ["proposed", "active", "verified"] },
-        "verificationStatus": { "type": "string", "enum": ["unverified", "pending_review", "verified", "rejected"] },
-        "beforeMetric": { "type": "string", "maxLength": 100 },
-        "afterMetric": { "type": "string", "maxLength": 100 },
-        "annualSavingInr": { "type": "number" },
-        "co2SavedKg": { "type": "number" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "buildingId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "energy",
+            "water",
+            "waste",
+            "mobility"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "active",
+            "verified"
+          ]
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": [
+            "unverified",
+            "pending_review",
+            "verified",
+            "rejected"
+          ]
+        },
+        "beforeMetric": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "afterMetric": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "annualSavingInr": {
+          "type": "number"
+        },
+        "co2SavedKg": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "title", "buildingId", "category", "status"]
+      "required": [
+        "id",
+        "title",
+        "buildingId",
+        "category",
+        "status"
+      ]
     },
     "Department": {
       "title": "Department",
       "description": "Academic or operational department participating in campus sustainability.",
       "type": "object",
       "properties": {
-        "code": { "type": "string", "maxLength": 10, "pattern": "^[A-Z]+$" },
-        "name": { "type": "string", "maxLength": 120 },
-        "head": { "type": "string", "maxLength": 120 },
-        "membersCount": { "type": "number" },
-        "points": { "type": "number" },
-        "focusArea": { "type": "string", "maxLength": 240 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "code": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[A-Z]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "head": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "membersCount": {
+          "type": "number"
+        },
+        "points": {
+          "type": "number"
+        },
+        "focusArea": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["code", "name", "membersCount", "points"]
+      "required": [
+        "code",
+        "name",
+        "membersCount",
+        "points"
+      ]
     },
     "AnomalyAlert": {
       "title": "Anomaly Alert",
       "description": "Detected resource consumption spike or audit discrepancy.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "buildingId": { "type": "string", "maxLength": 32 },
-        "resource": { "type": "string", "enum": ["electricity", "water", "waste"] },
-        "severity": { "type": "string", "enum": ["low", "medium", "high"] },
-        "summary": { "type": "string", "maxLength": 300 },
-        "deviationPct": { "type": "number" },
-        "status": { "type": "string", "enum": ["open", "investigating", "resolved"] },
-        "detectedAt": { "type": "string", "maxLength": 30 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buildingId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "resource": {
+          "type": "string",
+          "enum": [
+            "electricity",
+            "water",
+            "waste"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "deviationPct": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "investigating",
+            "resolved"
+          ]
+        },
+        "detectedAt": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "buildingId", "resource", "severity", "summary", "status"]
+      "required": [
+        "id",
+        "buildingId",
+        "resource",
+        "severity",
+        "summary",
+        "status"
+      ]
     },
     "HistoryEntry": {
       "title": "Audit Trail Entry",
       "description": "Immutable history record of data changes and imports.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "actorUid": { "type": "string", "maxLength": 128 },
-        "actorName": { "type": "string", "maxLength": 120 },
-        "action": { "type": "string", "maxLength": 120 },
-        "entity": { "type": "string", "maxLength": 80 },
-        "summary": { "type": "string", "maxLength": 400 },
-        "timestamp": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actorName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "entity": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "actorUid", "action", "entity", "summary"]
+      "required": [
+        "id",
+        "actorUid",
+        "action",
+        "entity",
+        "summary"
+      ]
     },
     "OccupancyPeriod": {
       "title": "Occupancy Period",
       "description": "Academic calendar occupancy profile for normalization metrics.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "label": { "type": "string", "maxLength": 100 },
-        "dateRange": { "type": "string", "maxLength": 80 },
-        "activeStudents": { "type": "number" },
-        "activeStaff": { "type": "number" },
-        "operatingDays": { "type": "number" }
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "dateRange": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "activeStudents": {
+          "type": "number"
+        },
+        "activeStaff": {
+          "type": "number"
+        },
+        "operatingDays": {
+          "type": "number"
+        }
       },
-      "required": ["id", "label", "activeStudents", "activeStaff", "operatingDays"]
+      "required": [
+        "id",
+        "label",
+        "activeStudents",
+        "activeStaff",
+        "operatingDays"
+      ]
     },
     "CampusSettings": {
       "title": "Campus Settings",
       "description": "Institutional tariff and emission factor parameters.",
       "type": "object",
       "properties": {
-        "electricityTariffInr": { "type": "number" },
-        "waterTariffInr": { "type": "number" },
-        "gridEmissionFactorKgPerKwh": { "type": "number" },
-        "academicYear": { "type": "string", "maxLength": 30 },
-        "campusName": { "type": "string", "maxLength": 160 },
-        "location": { "type": "string", "maxLength": 160 },
-        "wasteRecyclingTargetPct": { "type": "number" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "electricityTariffInr": {
+          "type": "number"
+        },
+        "waterTariffInr": {
+          "type": "number"
+        },
+        "gridEmissionFactorKgPerKwh": {
+          "type": "number"
+        },
+        "academicYear": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "campusName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "wasteRecyclingTargetPct": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["electricityTariffInr", "waterTariffInr", "gridEmissionFactorKgPerKwh"]
+      "required": [
+        "electricityTariffInr",
+        "waterTariffInr",
+        "gridEmissionFactorKgPerKwh"
+      ]
     },
     "AuditAssumptions": {
       "title": "Audit Workflow Assumptions",
       "description": "Shared tariff, emission factor, and bio/vermi-compost energy parameters.",
       "type": "object",
       "properties": {
-        "electricityTariffInr": { "type": "number" },
-        "waterTariffInr": { "type": "number" },
-        "gridEmissionFactorKgPerKwh": { "type": "number" },
-        "tariffCategory": { "type": "string", "maxLength": 60 },
-        "contractDemandKva": { "type": "number" },
-        "powerFactor": { "type": "number" },
-        "peakSharePct": { "type": "number" },
-        "offPeakSharePct": { "type": "number" },
-        "ceaPresetId": { "type": "string", "maxLength": 60 },
-        "compostDiversionTargetPct": { "type": "number" },
-        "wetWasteSharePct": { "type": "number" },
-        "landfillHaulEnergyKwhPerKg": { "type": "number" },
-        "fertilizerEnergySavedKwhPerKg": { "type": "number" },
-        "irrigationPumpEnergyKwhPerKg": { "type": "number" },
-        "biogasSharePct": { "type": "number" },
-        "biogasKwhPerKg": { "type": "number" },
-        "weatherNote": { "type": "string", "maxLength": 400 },
-        "occupancyBasisNote": { "type": "string", "maxLength": 400 },
-        "updatedBy": { "type": "string", "maxLength": 128 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "electricityTariffInr": {
+          "type": "number"
+        },
+        "waterTariffInr": {
+          "type": "number"
+        },
+        "gridEmissionFactorKgPerKwh": {
+          "type": "number"
+        },
+        "tariffCategory": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "contractDemandKva": {
+          "type": "number"
+        },
+        "powerFactor": {
+          "type": "number"
+        },
+        "peakSharePct": {
+          "type": "number"
+        },
+        "offPeakSharePct": {
+          "type": "number"
+        },
+        "ceaPresetId": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "compostDiversionTargetPct": {
+          "type": "number"
+        },
+        "wetWasteSharePct": {
+          "type": "number"
+        },
+        "landfillHaulEnergyKwhPerKg": {
+          "type": "number"
+        },
+        "fertilizerEnergySavedKwhPerKg": {
+          "type": "number"
+        },
+        "irrigationPumpEnergyKwhPerKg": {
+          "type": "number"
+        },
+        "biogasSharePct": {
+          "type": "number"
+        },
+        "biogasKwhPerKg": {
+          "type": "number"
+        },
+        "weatherNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "occupancyBasisNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["electricityTariffInr", "waterTariffInr", "gridEmissionFactorKgPerKwh"]
+      "required": [
+        "electricityTariffInr",
+        "waterTariffInr",
+        "gridEmissionFactorKgPerKwh"
+      ]
     },
     "BeforeAfterChangeRecord": {
       "title": "Before-and-After Change Record",
       "description": "Auditable conservation change record with faculty approval status.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "title": { "type": "string", "maxLength": 160 },
-        "buildingId": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "resource": { "type": "string", "enum": ["electricity", "water", "waste"] },
-        "baselinePeriod": { "type": "string", "maxLength": 60 },
-        "afterPeriod": { "type": "string", "maxLength": 60 },
-        "beforeValue": { "type": "number" },
-        "afterValue": { "type": "number" },
-        "unit": { "type": "string", "enum": ["kWh", "kL", "kg"] },
-        "occupancyAtBaseline": { "type": "number" },
-        "occupancyAtAfter": { "type": "number" },
-        "floorAreaSqm": { "type": "number" },
-        "actionSummary": { "type": "string", "maxLength": 500 },
-        "ownerName": { "type": "string", "maxLength": 100 },
-        "departmentCode": { "type": "string", "enum": ["CSE", "ENV", "SCI", "MEC", "ADM", "FAC"] },
-        "status": { "type": "string", "enum": ["planned", "in_progress", "verified"] },
-        "assumptionsNote": { "type": "string", "maxLength": 500 },
-        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
-        "submittedByUid": { "type": "string", "maxLength": 128 },
-        "submittedByName": { "type": "string", "maxLength": 120 },
-        "reviewedBy": { "type": "string", "maxLength": 120 },
-        "reviewedNote": { "type": "string", "maxLength": 300 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "buildingId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resource": {
+          "type": "string",
+          "enum": [
+            "electricity",
+            "water",
+            "waste"
+          ]
+        },
+        "baselinePeriod": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "afterPeriod": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "beforeValue": {
+          "type": "number"
+        },
+        "afterValue": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "kWh",
+            "kL",
+            "kg"
+          ]
+        },
+        "occupancyAtBaseline": {
+          "type": "number"
+        },
+        "occupancyAtAfter": {
+          "type": "number"
+        },
+        "floorAreaSqm": {
+          "type": "number"
+        },
+        "actionSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "ownerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "departmentCode": {
+          "type": "string",
+          "enum": [
+            "CSE",
+            "ENV",
+            "SCI",
+            "MEC",
+            "ADM",
+            "FAC"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "planned",
+            "in_progress",
+            "verified"
+          ]
+        },
+        "assumptionsNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "submittedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "submittedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reviewedNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "title", "buildingId", "resource", "beforeValue", "afterValue", "unit", "approvalStatus", "submittedByUid"]
+      "required": [
+        "id",
+        "title",
+        "buildingId",
+        "resource",
+        "beforeValue",
+        "afterValue",
+        "unit",
+        "approvalStatus",
+        "submittedByUid"
+      ]
     },
     "FieldMeterReading": {
       "title": "Field Meter Reading",
       "description": "Mobile QR or scanned-bill submission pending faculty verification before entering audit logs.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "buildingId": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "buildingCode": { "type": "string", "maxLength": 10 },
-        "resource": { "type": "string", "enum": ["electricity", "water", "waste"] },
-        "month": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
-        "value": { "type": "number" },
-        "unit": { "type": "string", "enum": ["kWh", "kL", "kg"] },
-        "notes": { "type": "string", "maxLength": 400 },
-        "hasPhotoProof": { "type": "boolean" },
-        "photoFileName": { "type": "string", "maxLength": 120 },
-        "photoMimeType": { "type": "string", "maxLength": 80 },
-        "photoUrl": { "type": "string", "maxLength": 1000 },
-        "storagePath": { "type": "string", "maxLength": 300 },
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buildingId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buildingCode": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "resource": {
+          "type": "string",
+          "enum": [
+            "electricity",
+            "water",
+            "waste"
+          ]
+        },
+        "month": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "kWh",
+            "kL",
+            "kg"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "hasPhotoProof": {
+          "type": "boolean"
+        },
+        "photoFileName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoMimeType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 300
+        },
         "geoTag": {
           "type": "object",
           "properties": {
-            "lat": { "type": "number" },
-            "lng": { "type": "number" },
-            "accuracyMeters": { "type": "number" }
+            "lat": {
+              "type": "number"
+            },
+            "lng": {
+              "type": "number"
+            },
+            "accuracyMeters": {
+              "type": "number"
+            }
           }
         },
-        "geofenceDistanceMeters": { "type": "number" },
-        "geofenceStatus": { "type": "string", "enum": ["verified_on_site", "off_site", "unverified"] },
-        "capturedAt": { "type": "string", "maxLength": 40 },
-        "reviewedBy": { "type": "string", "maxLength": 120 },
-        "reviewedNote": { "type": "string", "maxLength": 300 },
-        "source": { "type": "string", "enum": ["qr_scan", "bill_scan", "manual"] },
-        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
-        "submittedByUid": { "type": "string", "maxLength": 128 },
-        "submittedByName": { "type": "string", "maxLength": 120 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "geofenceDistanceMeters": {
+          "type": "number"
+        },
+        "geofenceStatus": {
+          "type": "string",
+          "enum": [
+            "verified_on_site",
+            "off_site",
+            "unverified"
+          ]
+        },
+        "capturedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reviewedNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "qr_scan",
+            "bill_scan",
+            "manual"
+          ]
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "submittedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "submittedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "buildingId", "buildingCode", "resource", "month", "value", "unit", "source", "approvalStatus", "submittedByUid"]
+      "required": [
+        "id",
+        "buildingId",
+        "buildingCode",
+        "resource",
+        "month",
+        "value",
+        "unit",
+        "source",
+        "approvalStatus",
+        "submittedByUid"
+      ]
     },
     "TelemetryDevice": {
       "title": "Telemetry BMS Device",
       "description": "Admin-issued telemetry API device metadata and revocation state.",
       "type": "object",
       "properties": {
-        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "label": { "type": "string", "maxLength": 120 },
-        "buildingCode": { "type": "string", "maxLength": 10 },
-        "status": { "type": "string", "enum": ["active", "revoked"] },
-        "tokenId": { "type": "string", "maxLength": 128 },
-        "issuedByUid": { "type": "string", "maxLength": 128 },
-        "issuedAt": { "type": "string", "maxLength": 40 },
-        "expiresAt": { "type": "string", "maxLength": 40 },
-        "revokedAt": { "type": "string", "maxLength": 40 },
-        "lastSeenAt": { "type": "string", "maxLength": 40 },
-        "lastReadingSummary": { "type": "string", "maxLength": 160 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "deviceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "buildingCode": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "tokenId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "issuedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "issuedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "revokedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastReadingSummary": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["deviceId", "label", "status", "tokenId", "issuedByUid", "issuedAt", "expiresAt"]
+      "required": [
+        "deviceId",
+        "label",
+        "status",
+        "tokenId",
+        "issuedByUid",
+        "issuedAt",
+        "expiresAt"
+      ]
     },
     "EcoCheckin": {
       "title": "Eco-Drive Check-In",
       "description": "Verified student or faculty sustainability action logged for department points.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "departmentCode": { "type": "string", "enum": ["CSE", "ENV", "SCI", "MEC", "ADM", "FAC"] },
-        "activityType": { "type": "string", "enum": ["bicycle_commute", "ev_commute", "ewaste_drop", "qr_audit_walk", "lights_off_pledge"] },
-        "points": { "type": "number" },
-        "note": { "type": "string", "maxLength": 240 },
-        "submittedByUid": { "type": "string", "maxLength": 128 },
-        "submittedByName": { "type": "string", "maxLength": 120 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "departmentCode": {
+          "type": "string",
+          "enum": [
+            "CSE",
+            "ENV",
+            "SCI",
+            "MEC",
+            "ADM",
+            "FAC"
+          ]
+        },
+        "activityType": {
+          "type": "string",
+          "enum": [
+            "bicycle_commute",
+            "ev_commute",
+            "ewaste_drop",
+            "qr_audit_walk",
+            "lights_off_pledge"
+          ]
+        },
+        "points": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "submittedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "submittedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "departmentCode", "activityType", "points", "submittedByUid"]
+      "required": [
+        "id",
+        "departmentCode",
+        "activityType",
+        "points",
+        "submittedByUid"
+      ]
     },
     "Scope3MobilityLog": {
       "title": "Scope 3 Commute Log",
       "description": "Monthly commuting cohort record for Scope 3 emissions tracking.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "month": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
-        "mode": { "type": "string", "enum": ["bicycle", "ev_shuttle", "campus_bus", "carpool", "petrol_two_wheeler", "solo_car"] },
-        "participants": { "type": "number" },
-        "tripsPerWeek": { "type": "number" },
-        "avgDistanceKm": { "type": "number" },
-        "notes": { "type": "string", "maxLength": 300 },
-        "submittedByUid": { "type": "string", "maxLength": 128 },
-        "submittedByName": { "type": "string", "maxLength": 120 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "month": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "bicycle",
+            "ev_shuttle",
+            "campus_bus",
+            "carpool",
+            "petrol_two_wheeler",
+            "solo_car"
+          ]
+        },
+        "participants": {
+          "type": "number"
+        },
+        "tripsPerWeek": {
+          "type": "number"
+        },
+        "avgDistanceKm": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "submittedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "submittedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "month", "mode", "participants", "tripsPerWeek", "avgDistanceKm", "submittedByUid"]
+      "required": [
+        "id",
+        "month",
+        "mode",
+        "participants",
+        "tripsPerWeek",
+        "avgDistanceKm",
+        "submittedByUid"
+      ]
     },
     "EwasteManifest": {
       "title": "E-Waste Form-6 Manifest",
       "description": "Hazardous e-waste disposal manifest and recycling compliance record.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "manifestCode": { "type": "string", "maxLength": 40 },
-        "buildingId": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "category": { "type": "string", "enum": ["desktops_monitors", "batteries_ups", "lab_pcb_network", "printers_toner"] },
-        "weightKg": { "type": "number" },
-        "recyclerName": { "type": "string", "maxLength": 160 },
-        "form6Status": { "type": "string", "enum": ["logged", "manifest_issued", "recycled_certified"] },
-        "disposalDate": { "type": "string", "maxLength": 20 },
-        "hazardousRecoveryNote": { "type": "string", "maxLength": 400 },
-        "submittedByUid": { "type": "string", "maxLength": 128 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "manifestCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "buildingId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "desktops_monitors",
+            "batteries_ups",
+            "lab_pcb_network",
+            "printers_toner"
+          ]
+        },
+        "weightKg": {
+          "type": "number"
+        },
+        "recyclerName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "form6Status": {
+          "type": "string",
+          "enum": [
+            "logged",
+            "manifest_issued",
+            "recycled_certified"
+          ]
+        },
+        "disposalDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "hazardousRecoveryNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "submittedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "manifestCode", "buildingId", "category", "weightKg", "recyclerName", "form6Status", "disposalDate", "submittedByUid"]
+      "required": [
+        "id",
+        "manifestCode",
+        "buildingId",
+        "category",
+        "weightKg",
+        "recyclerName",
+        "form6Status",
+        "disposalDate",
+        "submittedByUid"
+      ]
+    },
+    "FloorAuditRecord": {
+      "title": "Floor Audit Record",
+      "description": "Room-by-room conservation checklist progress per campus block.",
+      "type": "object",
+      "properties": {
+        "buildingId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "checkedKeys": {
+          "type": "array",
+          "description": "Bounded list of checked room:item keys (max 120)."
+        },
+        "completedCount": {
+          "type": "number"
+        },
+        "totalCount": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "buildingId",
+        "checkedKeys",
+        "completedCount",
+        "totalCount",
+        "isPublic",
+        "updatedByUid"
+      ]
+    },
+    "WasteScanRecord": {
+      "title": "Waste Scan Record",
+      "description": "User-scoped Snap-to-Sort AI waste classification history.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "stream": {
+          "type": "string",
+          "enum": [
+            "wet_compost",
+            "dry_recyclable",
+            "e_waste",
+            "hazardous_reject"
+          ]
+        },
+        "binLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "prepTip": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "whyItMatters": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "xpAwarded": {
+          "type": "number"
+        },
+        "scannedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "submittedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "itemName",
+        "stream",
+        "binLabel",
+        "confidence",
+        "xpAwarded",
+        "scannedAt",
+        "submittedByUid"
+      ]
+    },
+    "ZeroWasteEvent": {
+      "title": "Zero-Waste Event",
+      "description": "Campus event sustainability record tracking cutlery, bottles avoided, diversion, and surges.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Fest",
+            "Placements",
+            "NAAC Visit",
+            "Seminar",
+            "Sports"
+          ]
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "attendees": {
+          "type": "number"
+        },
+        "steelCutleryPct": {
+          "type": "number"
+        },
+        "plasticBottlesAvoided": {
+          "type": "number"
+        },
+        "wetDivertedKg": {
+          "type": "number"
+        },
+        "dryDivertedKg": {
+          "type": "number"
+        },
+        "rejectWasteKg": {
+          "type": "number"
+        },
+        "dgSurgeKwh": {
+          "type": "number"
+        },
+        "chillerSurgeKwh": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "date",
+        "attendees",
+        "steelCutleryPct",
+        "plasticBottlesAvoided",
+        "wetDivertedKg",
+        "dryDivertedKg",
+        "rejectWasteKg",
+        "dgSurgeKwh",
+        "chillerSurgeKwh",
+        "isPublic",
+        "updatedByUid"
+      ]
+    },
+    "NightSweepRecord": {
+      "title": "Night Sweep Record",
+      "description": "Daily after-hours 8 PM campus shutdown sweep checklist progress.",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "checkedTokens": {
+          "type": "array",
+          "description": "Bounded list of building:check tokens (max 150)."
+        },
+        "completedCount": {
+          "type": "number"
+        },
+        "totalCount": {
+          "type": "number"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "dateKey",
+        "checkedTokens",
+        "completedCount",
+        "totalCount",
+        "updatedByUid"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
-      "schema": { "$ref": "UserProfile" },
+      "schema": {
+        "$ref": "UserProfile"
+      },
       "description": "User profile documents containing private email; readable only by owner or admin."
     },
     "/admins/{userId}": {
-      "schema": { "$ref": "AdminRecord" },
+      "schema": {
+        "$ref": "AdminRecord"
+      },
       "description": "Trusted admin allowlist checked by firestore.rules."
     },
     "/buildings/{buildingId}": {
-      "schema": { "$ref": "Building" },
+      "schema": {
+        "$ref": "Building"
+      },
       "description": "ABBS Bengaluru buildings and concept kiosks."
     },
     "/auditLogs/{logId}": {
-      "schema": { "$ref": "AuditLog" },
+      "schema": {
+        "$ref": "AuditLog"
+      },
       "description": "Monthly electricity, water, and waste audit records."
     },
     "/tasks/{taskId}": {
-      "schema": { "$ref": "ConservationTask" },
+      "schema": {
+        "$ref": "ConservationTask"
+      },
       "description": "Conservation action items."
     },
     "/interventions/{interventionId}": {
-      "schema": { "$ref": "Intervention" },
+      "schema": {
+        "$ref": "Intervention"
+      },
       "description": "Tracked sustainability upgrades."
     },
     "/departments/{deptCode}": {
-      "schema": { "$ref": "Department" },
+      "schema": {
+        "$ref": "Department"
+      },
       "description": "Academic and facility department records."
     },
     "/anomalies/{anomalyId}": {
-      "schema": { "$ref": "AnomalyAlert" },
+      "schema": {
+        "$ref": "AnomalyAlert"
+      },
       "description": "Anomaly detection alerts."
     },
     "/history/{historyId}": {
-      "schema": { "$ref": "HistoryEntry" },
+      "schema": {
+        "$ref": "HistoryEntry"
+      },
       "description": "Admin audit trail history."
     },
     "/occupancyPeriods/{periodId}": {
-      "schema": { "$ref": "OccupancyPeriod" },
+      "schema": {
+        "$ref": "OccupancyPeriod"
+      },
       "description": "Occupancy windows for normalized metrics."
     },
     "/settings/{settingId}": {
-      "schema": { "$ref": "CampusSettings" },
+      "schema": {
+        "$ref": "CampusSettings"
+      },
       "description": "Campus tariff and emission factor configuration."
     },
     "/auditAssumptions/{docId}": {
-      "schema": { "$ref": "AuditAssumptions" },
+      "schema": {
+        "$ref": "AuditAssumptions"
+      },
       "description": "Shared audit workflow assumptions synced to Firestore."
     },
     "/changeRecords/{recordId}": {
-      "schema": { "$ref": "BeforeAfterChangeRecord" },
+      "schema": {
+        "$ref": "BeforeAfterChangeRecord"
+      },
       "description": "Before-and-after conservation records with faculty approval workflow."
     },
     "/fieldReadings/{readingId}": {
-      "schema": { "$ref": "FieldMeterReading" },
+      "schema": {
+        "$ref": "FieldMeterReading"
+      },
       "description": "QR and bill-scan field meter submissions pending faculty verification."
     },
     "/telemetryDevices/{deviceId}": {
-      "schema": { "$ref": "TelemetryDevice" },
+      "schema": {
+        "$ref": "TelemetryDevice"
+      },
       "description": "Admin-managed BMS telemetry device registrations."
     },
     "/ecoCheckins/{checkinId}": {
-      "schema": { "$ref": "EcoCheckin" },
+      "schema": {
+        "$ref": "EcoCheckin"
+      },
       "description": "Department Eco-Drive check-in submissions."
     },
     "/scope3Mobility/{logId}": {
-      "schema": { "$ref": "Scope3MobilityLog" },
+      "schema": {
+        "$ref": "Scope3MobilityLog"
+      },
       "description": "Monthly campus commuting cohorts for Scope 3 tracking."
     },
     "/ewasteManifests/{manifestId}": {
-      "schema": { "$ref": "EwasteManifest" },
+      "schema": {
+        "$ref": "EwasteManifest"
+      },
       "description": "E-waste disposal and Form-6 certification manifests."
+    },
+    "/floorAudits/{buildingId}": {
+      "schema": {
+        "$ref": "FloorAuditRecord"
+      },
+      "description": "Per-block room-by-room floor audit checklists."
+    },
+    "/wasteScans/{scanId}": {
+      "schema": {
+        "$ref": "WasteScanRecord"
+      },
+      "description": "User-scoped Snap-to-Sort waste scans."
+    },
+    "/zeroWasteEvents/{eventId}": {
+      "schema": {
+        "$ref": "ZeroWasteEvent"
+      },
+      "description": "Publicly shareable campus zero-waste events."
+    },
+    "/nightSweeps/{dateKey}": {
+      "schema": {
+        "$ref": "NightSweepRecord"
+      },
+      "description": "Daily IST evening shutdown sweep status."
     }
   }
 }

@@ -34,6 +34,8 @@ export function BuildingTerminal() {
   const {
     selectedBuildingId,
     setSelectedBuildingId,
+    buildingTerminalTab,
+    setBuildingTerminalTab,
     buildings,
     logs,
     anomalies,
@@ -52,7 +54,8 @@ export function BuildingTerminal() {
 
   const building = buildings.find((b) => b.id === selectedBuildingId) ?? null;
 
-  const [tab, setTab] = useState<'overview' | 'rooms' | 'simulator' | 'edit'>('overview');
+  const tab = buildingTerminalTab;
+  const setTab = setBuildingTerminalTab;
   const [resourceView, setResourceView] = useState<'electricity' | 'water' | 'waste'>('electricity');
 
   // Concept kiosk simulator slider

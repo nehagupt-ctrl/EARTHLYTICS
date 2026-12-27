@@ -1,14 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   CheckCircle2,
   Clock,
+  Cloud,
   Moon,
   Power,
   ShieldCheck,
   Zap,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
+import { saveNightSweepCloud, subscribeNightSweep } from '../../lib/cloudSync';
+import { auth } from '../../lib/firebase';
 
 interface BlockSweepState {
   lights: boolean;
@@ -76,8 +80,43 @@ function saveSweepState(dateKey: string, data: Record<string, BlockSweepState>):
   }
 }
 
+function encodeSweepTokens(data: Record<string, BlockSweepState>): string[] {
+  const tokens: string[] = [];
+  for (const [bId, state] of Object.entries(data)) {
+    for (const item of SWEEP_ITEMS) {
+      if (state[item.key]) {
+        tokens.push(`${bId}:${item.key}`);
+      }
+    }
+  }
+  return tokens;
+}
+
+function decodeSweepTokens(tokens: string[]): Record<string, BlockSweepState> {
+  const next: Record<string, BlockSweepState> = {};
+  for (const tok of tokens) {
+    const sep = tok.indexOf(':');
+    if (sep <= 0) continue;
+    const bId = tok.slice(0, sep);
+    const key = tok.slice(sep + 1) as keyof BlockSweepState;
+    if (!SWEEP_ITEMS.some((it) => it.key === key)) continue;
+    if (!next[bId]) {
+      next[bId] = {
+        lights: false,
+        acs: false,
+        labPcs: false,
+        corridors: false,
+        waterHeaters: false,
+      };
+    }
+    next[bId][key] = true;
+  }
+  return next;
+}
+
 export function ShutdownSweepView() {
-  const { buildings, logs, settings, showToast } = useEarthlytics();
+  const { buildings, logs, settings, alertEmail, alertChannelConfig, user, showToast } =
+    useEarthlytics();
   const dateKey = useMemo(() => getTodayIstKey(), []);
   const istMins = useMemo(() => getCurrentIstMinutes(), []);
   const isAfterHoursNow = istMins >= 18 * 60 + 30 || istMins < 6 * 60;
@@ -85,6 +124,22 @@ export function ShutdownSweepView() {
   const [sweepMap, setSweepMap] = useState<Record<string, BlockSweepState>>(() =>
     loadSweepState(dateKey)
   );
+  const [cloudSynced, setCloudSynced] = useState(false);
+  const [sendingAlert, setSendingAlert] = useState(false);
+
+  useEffect(() => {
+    const unsub = subscribeNightSweep(dateKey, (tokens) => {
+      if (tokens.length > 0) {
+        const decoded = decodeSweepTokens(tokens);
+        setSweepMap(decoded);
+        saveSweepState(dateKey, decoded);
+      }
+      setCloudSynced(true);
+    });
+    return () => {
+      if (unsub) unsub();
+    };
+  }, [dateKey, user?.uid]);
 
   const activeBlocks = useMemo(
     () => buildings.filter((b) => !b.isConcept && b.category !== 'sports'),
@@ -123,7 +178,8 @@ export function ShutdownSweepView() {
   }, [activeBlocks, latestMonth, logs, sweepMap]);
 
   const summary = useMemo(() => {
-    const flaggedCount = blockLoads.filter((b) => b.isFlagged && !b.fullySwept).length;
+    const flaggedBlocks = blockLoads.filter((b) => b.isFlagged && !b.fullySwept);
+    const flaggedCount = flaggedBlocks.length;
     const sweptBlocks = blockLoads.filter((b) => b.fullySwept).length;
     const savedTonightKwh = blockLoads.reduce((sum, b) => {
       return (
@@ -135,16 +191,35 @@ export function ShutdownSweepView() {
       );
     }, 0);
     const savedInr = Math.round(savedTonightKwh * settings.electricityTariffInr);
-    return { flaggedCount, sweptBlocks, savedTonightKwh: Math.round(savedTonightKwh), savedInr };
+    return {
+      flaggedBlocks,
+      flaggedCount,
+      sweptBlocks,
+      savedTonightKwh: Math.round(savedTonightKwh),
+      savedInr,
+    };
   }, [blockLoads, settings.electricityTariffInr]);
+
+  const persistSweep = (updated: Record<string, BlockSweepState>) => {
+    setSweepMap(updated);
+    saveSweepState(dateKey, updated);
+    const tokens = encodeSweepTokens(updated);
+    const totalCount = Math.max(1, activeBlocks.length * SWEEP_ITEMS.length);
+    void saveNightSweepCloud({ dateKey, checkedTokens: tokens, totalCount })
+      .then((ok) => {
+        if (ok) setCloudSynced(true);
+      })
+      .catch((err) => {
+        console.warn('Night sweep cloud sync failed:', err);
+      });
+  };
 
   const toggleItem = (buildingId: string, curState: BlockSweepState, key: keyof BlockSweepState) => {
     const updated = {
       ...sweepMap,
       [buildingId]: { ...curState, [key]: !curState[key] },
     };
-    setSweepMap(updated);
-    saveSweepState(dateKey, updated);
+    persistSweep(updated);
   };
 
   const markBlockSwept = (buildingId: string, name: string) => {
@@ -158,29 +233,135 @@ export function ShutdownSweepView() {
         waterHeaters: true,
       },
     };
-    setSweepMap(updated);
-    saveSweepState(dateKey, updated);
+    persistSweep(updated);
     showToast(`Night guard sweep verified for ${name}`);
+  };
+
+  const handleSendEveningAlert = async () => {
+    const fbUser = auth.currentUser;
+    if (!fbUser) {
+      showToast('Sign in with Google first to send live evening alerts.');
+      return;
+    }
+    const targetEmail = (alertEmail || fbUser.email || '').trim();
+    const webhookUrl = (alertChannelConfig.webhookUrl || '').trim();
+    if (!targetEmail && !webhookUrl) {
+      showToast('Configure an alert email or webhook in Integrations & Alerts first.');
+      return;
+    }
+
+    const spikes = (summary.flaggedBlocks.length > 0 ? summary.flaggedBlocks : blockLoads.slice(0, 1)).map(
+      (b) => ({
+        buildingId: b.building.id,
+        buildingCode: b.building.code,
+        buildingName: b.building.name,
+        resource: 'electricity' as const,
+        month: latestMonth,
+        currentValue: Math.round(b.estAfterHoursKw * 10),
+        baselineAvg: 25,
+        deviationPct: Math.max(15, Math.round((b.estAfterHoursKw / 3.2 - 1) * 100) + 20),
+        unit: 'kWh' as const,
+        severity: b.estAfterHoursKw >= 5 ? ('high' as const) : ('medium' as const),
+      })
+    );
+
+    setSendingAlert(true);
+    try {
+      const idToken = await fbUser.getIdToken();
+      const useWebhook = Boolean(webhookUrl);
+      const endpoint = useWebhook ? '/api/alerts/dispatch' : '/api/alerts/email';
+      const body = useWebhook
+        ? {
+            channelType: alertChannelConfig.channelType,
+            webhookUrl,
+            campusName: settings.campusName,
+            channelLabel: `${alertChannelConfig.channelLabel || 'Night Guard'} · 8 PM Sweep`,
+            thresholdPct: 20,
+            recipientEmail: targetEmail || undefined,
+            spikes,
+          }
+        : {
+            to: targetEmail,
+            campusName: settings.campusName,
+            reportType: 'spike_alert',
+            thresholdPct: 20,
+            spikes,
+            summaryStats: {
+              totalElectricityKwh: summary.savedTonightKwh,
+              totalWaterKl: 0,
+              totalWasteKg: 0,
+              activeAlertCount: summary.flaggedCount,
+            },
+          };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify(body),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string; ok?: boolean };
+      if (!res.ok) {
+        showToast(json.error || `Alert service returned ${res.status}. Configure SMTP/Webhook in Settings.`);
+        return;
+      }
+      showToast(
+        useWebhook
+          ? `Evening sweep alert dispatched to ${alertChannelConfig.channelLabel || 'webhook'}`
+          : `Evening phantom-load alert sent to ${targetEmail}`
+      );
+    } catch {
+      showToast('Could not reach alert server right now.');
+    } finally {
+      setSendingAlert(false);
+    }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#10201a]">After-Hours &ldquo;8 PM Shutdown Sweep&rdquo;</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-[#10201a]">After-Hours &ldquo;8 PM Shutdown Sweep&rdquo;</h1>
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                cloudSynced
+                  ? 'bg-[#f1f7f3] border-[#b7d6c2] text-[#1b4d3a]'
+                  : 'bg-[#f6f8f5] border-[#d9e2dc] text-[#52635b]'
+              }`}
+            >
+              <Cloud className="w-3 h-3" />
+              {cloudSynced ? 'Cloud Synced' : 'Local Mode'}
+            </span>
+          </div>
           <p className="text-xs text-[#52635b] mt-1">
             Evening phantom-load monitor flagging blocks still drawing high baseline power after 6:30 PM IST, paired with a one-tap night guard sweep checklist.
           </p>
         </div>
-        <div
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold ${
-            isAfterHoursNow
-              ? 'bg-[#10201a] border-[#facc15] text-[#facc15]'
-              : 'bg-[#fef9e7] border-[#f5e3a3] text-[#9a6700]'
-          }`}
-        >
-          {isAfterHoursNow ? <Moon className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
-          {isAfterHoursNow ? 'Evening Sweep Window ACTIVE (IST)' : 'Preview Mode · Live window starts 6:30 PM IST'}
+        <div className="flex flex-wrap items-center gap-2">
+          {summary.flaggedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void handleSendEveningAlert()}
+              disabled={sendingAlert}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#a63d32] text-white text-xs font-bold hover:bg-[#8d332a] disabled:opacity-60 cursor-pointer"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              {sendingAlert ? 'Sending Alert...' : 'Send Evening Alert'}
+            </button>
+          )}
+          <div
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold ${
+              isAfterHoursNow
+                ? 'bg-[#10201a] border-[#facc15] text-[#facc15]'
+                : 'bg-[#fef9e7] border-[#f5e3a3] text-[#9a6700]'
+            }`}
+          >
+            {isAfterHoursNow ? <Moon className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
+            {isAfterHoursNow ? 'Evening Sweep Window ACTIVE (IST)' : 'Preview Mode · Live window starts 6:30 PM IST'}
+          </div>
         </div>
       </div>
 

@@ -224,6 +224,26 @@ export function PublicScorecardView({
     };
   }, [publicUrl]);
 
+  useEffect(() => {
+    if (!readOnlyPublic || typeof document === 'undefined') return;
+    const prevTitle = document.title;
+    const descEl = document.querySelector('meta[name="description"]');
+    const prevDesc = descEl?.getAttribute('content') ?? null;
+    document.title = `${settings.campusName} — Public Green Report Card | Earthlytics`;
+    if (descEl) {
+      descEl.setAttribute(
+        'content',
+        `Verified read-only sustainability scorecard for ${settings.campusName}: Green Grades, solar offset, rainwater harvest, and Scope 3 savings.`
+      );
+    }
+    return () => {
+      document.title = prevTitle;
+      if (descEl && prevDesc !== null) {
+        descEl.setAttribute('content', prevDesc);
+      }
+    };
+  }, [readOnlyPublic, settings.campusName]);
+
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(publicUrl);

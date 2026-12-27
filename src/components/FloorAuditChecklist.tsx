@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Award, CheckCircle2, Droplets, RotateCcw, Zap } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Award, CheckCircle2, Cloud, Droplets, RotateCcw, Zap } from 'lucide-react';
 import {
   FLOOR_CHECK_ITEMS,
   computeBuildingFloorAuditSummary,
@@ -11,6 +11,7 @@ import {
   type FloorAuditState,
   type FloorCheckKey,
 } from '../lib/floorAudit';
+import { saveBuildingFloorAuditCloud, subscribeBuildingFloorAudit } from '../lib/cloudSync';
 import type { CampusBuilding } from '../types/earthlytics';
 
 export function FloorAuditChecklist({
@@ -24,11 +25,72 @@ export function FloorAuditChecklist({
 }) {
   const [auditState, setAuditState] = useState<FloorAuditState>(() => loadFloorAuditState());
   const [selectedFloor, setSelectedFloor] = useState(0);
+  const [cloudSynced, setCloudSynced] = useState(false);
 
   const summary = useMemo(
     () => computeBuildingFloorAuditSummary(building, auditState),
     [auditState, building]
   );
+
+  const serializeCheckedKeys = (state: FloorAuditState): string[] => {
+    const keys: string[] = [];
+    for (const fl of summary.floors) {
+      for (const room of fl.rooms) {
+        const roomState = getRoomCheckState(state, building, room.id);
+        for (const item of FLOOR_CHECK_ITEMS) {
+          if (roomState[item.key]) {
+            keys.push(`${room.id}:${item.key}`);
+          }
+        }
+      }
+    }
+    return keys;
+  };
+
+  useEffect(() => {
+    const unsub = subscribeBuildingFloorAudit(building.id, (checkedKeys) => {
+      const checkedSet = new Set(checkedKeys);
+      setAuditState((prev) => {
+        const next: FloorAuditState = { ...prev };
+        for (const fl of summary.floors) {
+          for (const room of fl.rooms) {
+            next[makeRoomAuditKey(building.id, room.id)] = {
+              led: checkedSet.has(`${room.id}:led`),
+              bldc: checkedSet.has(`${room.id}:bldc`),
+              ac24: checkedSet.has(`${room.id}:ac24`),
+              aerators: checkedSet.has(`${room.id}:aerators`),
+              powerStrips: checkedSet.has(`${room.id}:powerStrips`),
+            };
+          }
+        }
+        saveFloorAuditState(next);
+        return next;
+      });
+      setCloudSynced(true);
+    });
+    return () => {
+      unsub?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [building.id]);
+
+  const persistAndNotify = (nextState: FloorAuditState) => {
+    setAuditState(nextState);
+    saveFloorAuditState(nextState);
+    const nextSummary = computeBuildingFloorAuditSummary(building, nextState);
+    onStateChange?.(nextSummary.gradeBoostPoints, nextSummary.completionPct);
+    void saveBuildingFloorAuditCloud({
+      buildingId: building.id,
+      checkedKeys: serializeCheckedKeys(nextState),
+      totalCount: nextSummary.totalChecks,
+    })
+      .then((ok) => {
+        if (ok) setCloudSynced(true);
+      })
+      .catch(() => {
+        // Keep local state intact when offline or unverified
+      });
+  };
 
   const activeFloor =
     summary.floors.find((f) => f.floorNumber === selectedFloor) ?? summary.floors[0];
@@ -43,10 +105,7 @@ export function FloorAuditChecklist({
       ...auditState,
       [makeRoomAuditKey(building.id, roomId)]: updatedRoom,
     };
-    setAuditState(nextState);
-    saveFloorAuditState(nextState);
-    const nextSummary = computeBuildingFloorAuditSummary(building, nextState);
-    onStateChange?.(nextSummary.gradeBoostPoints, nextSummary.completionPct);
+    persistAndNotify(nextState);
   };
 
   const resetBuildingChecks = () => {
@@ -62,10 +121,7 @@ export function FloorAuditChecklist({
         };
       }
     }
-    setAuditState(nextState);
-    saveFloorAuditState(nextState);
-    const nextSummary = computeBuildingFloorAuditSummary(building, nextState);
-    onStateChange?.(nextSummary.gradeBoostPoints, nextSummary.completionPct);
+    persistAndNotify(nextState);
   };
 
   const markFloorComplete = (floorNumber: number) => {
@@ -81,10 +137,7 @@ export function FloorAuditChecklist({
         powerStrips: true,
       };
     }
-    setAuditState(nextState);
-    saveFloorAuditState(nextState);
-    const nextSummary = computeBuildingFloorAuditSummary(building, nextState);
-    onStateChange?.(nextSummary.gradeBoostPoints, nextSummary.completionPct);
+    persistAndNotify(nextState);
   };
 
   return (
@@ -92,8 +145,13 @@ export function FloorAuditChecklist({
       {/* Summary & Rolled-Up Green Grade Banner */}
       <div className="rounded-xl bg-[#10201a] text-white p-4 flex flex-wrap items-center justify-between gap-4 border border-[#facc15]/35">
         <div className="space-y-1">
-          <div className="text-[10px] font-pixel-ui text-[#facc15] tracking-wider uppercase">
-            Live Floor Audit Roll-Up
+          <div className="flex items-center gap-2 text-[10px] font-pixel-ui text-[#facc15] tracking-wider uppercase">
+            <span>Live Floor Audit Roll-Up</span>
+            {cloudSynced && (
+              <span className="inline-flex items-center gap-1 text-[#86efac] normal-case font-sans font-semibold">
+                <Cloud className="w-3 h-3" /> Cloud Synced
+              </span>
+            )}
           </div>
           <div className="text-sm font-bold">
             {summary.completedChecks} / {summary.totalChecks} checks verified ({summary.completionPct}%)

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   CheckCircle2,
   Cloud,
   CloudRain,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { useBengaluruWeather } from '../../hooks/useBengaluruWeather';
+import { auth } from '../../lib/firebase';
 import { computeSolarAndRainAutopilot } from '../../lib/impactReceipts';
 
 function WeatherGlyph({ code, className }: { code: number; className?: string }) {
@@ -21,14 +23,92 @@ function WeatherGlyph({ code, className }: { code: number; className?: string })
 }
 
 export function BengaluruWeatherWidget() {
-  const { buildings, showToast } = useEarthlytics();
+  const { buildings, settings, alertEmail, alertChannelConfig, showToast } = useEarthlytics();
   const { data, loading, error, refresh } = useBengaluruWeather();
   const [flushConfirmed, setFlushConfirmed] = useState(false);
+  const [notifying, setNotifying] = useState(false);
 
   const autopilot = useMemo(() => {
     if (!data) return null;
     return computeSolarAndRainAutopilot(data, buildings, 50);
   }, [buildings, data]);
+
+  const handleNotifyFacilities = async () => {
+    const fbUser = auth.currentUser;
+    if (!fbUser) {
+      showToast('Sign in with Google first to send live RWH reminders.');
+      return;
+    }
+    const targetEmail = (alertEmail || fbUser.email || '').trim();
+    const webhookUrl = (alertChannelConfig.webhookUrl || '').trim();
+    if (!targetEmail && !webhookUrl) {
+      showToast('Configure an alert email or webhook in Integrations & Alerts first.');
+      return;
+    }
+
+    const primaryBlock = buildings.find((b) => !b.isConcept) || buildings[0];
+    const spikes = [
+      {
+        buildingId: primaryBlock?.id || 'adm',
+        buildingCode: primaryBlock?.code || 'RWH',
+        buildingName: `${primaryBlock?.name || 'ABBS Campus'} · RWH First-Flush Valve`,
+        resource: 'water' as const,
+        month: new Date().toISOString().slice(0, 7),
+        currentValue: Math.max(1, Math.round((data?.todayRainMm ?? 5) * 10)),
+        baselineAvg: 10,
+        deviationPct: Math.max(25, Math.round(data?.todayRainMm ?? 10) * 5),
+        unit: 'kL' as const,
+        severity: 'high' as const,
+      },
+    ];
+
+    setNotifying(true);
+    try {
+      const idToken = await fbUser.getIdToken();
+      const useWebhook = Boolean(webhookUrl);
+      const endpoint = useWebhook ? '/api/alerts/dispatch' : '/api/alerts/email';
+      const body = useWebhook
+        ? {
+            channelType: alertChannelConfig.channelType,
+            webhookUrl,
+            campusName: settings.campusName,
+            channelLabel: `${alertChannelConfig.channelLabel || 'Facilities'} · RWH First-Flush`,
+            thresholdPct: 20,
+            recipientEmail: targetEmail || undefined,
+            spikes,
+          }
+        : {
+            to: targetEmail,
+            campusName: settings.campusName,
+            reportType: 'spike_alert',
+            thresholdPct: 20,
+            spikes,
+          };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify(body),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        showToast(json.error || `Alert service returned ${res.status}. Configure SMTP/Webhook in Settings.`);
+        return;
+      }
+      showToast(
+        useWebhook
+          ? 'RWH first-flush reminder sent to Facilities channel'
+          : `RWH first-flush reminder emailed to ${targetEmail}`
+      );
+    } catch {
+      showToast('Could not reach alert server right now.');
+    } finally {
+      setNotifying(false);
+    }
+  };
 
   const cooling = useMemo(() => {
     if (!data) return null;
@@ -120,16 +200,27 @@ export function BengaluruWeatherWidget() {
             </div>
           </div>
           {!flushConfirmed && (
-            <button
-              type="button"
-              onClick={() => {
-                setFlushConfirmed(true);
-                showToast('Logged RWH first-flush valve inspection');
-              }}
-              className="px-3 py-1.5 rounded-lg bg-[#1b4d3a] text-[#facc15] text-xs font-bold hover:bg-[#143b2c] whitespace-nowrap cursor-pointer"
-            >
-              Mark Valve Open
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleNotifyFacilities()}
+                disabled={notifying}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[#e6ad3a] text-[#78350f] text-xs font-bold hover:bg-[#fffdf5] whitespace-nowrap cursor-pointer disabled:opacity-60"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                {notifying ? 'Sending...' : 'Send RWH Reminder'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFlushConfirmed(true);
+                  showToast('Logged RWH first-flush valve inspection');
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#1b4d3a] text-[#facc15] text-xs font-bold hover:bg-[#143b2c] whitespace-nowrap cursor-pointer"
+              >
+                Mark Valve Open
+              </button>
+            </div>
           )}
         </div>
       )}

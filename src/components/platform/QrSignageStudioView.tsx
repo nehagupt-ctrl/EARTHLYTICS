@@ -1,19 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  Camera,
+  ClipboardCheck,
   Download,
   Droplets,
   Gauge,
+  Moon,
   Printer,
   QrCode,
   Recycle,
+  Sparkles,
   Zap,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { buildQrDeepLinkUrl } from '../../lib/campusUpgrades';
 import type { ResourceType } from '../../types/earthlytics';
 
-type PosterThemeId = 'energy' | 'water' | 'waste' | 'meter';
+type PosterThemeId =
+  | 'energy'
+  | 'water'
+  | 'waste'
+  | 'meter'
+  | 'floor_audit'
+  | 'waste_sorter'
+  | 'zero_waste_events'
+  | 'shutdown_sweep';
 type SheetLayout = 'a4_single' | 'a5_pair' | 'sticker_quad';
 
 interface PosterTheme {
@@ -27,6 +39,7 @@ interface PosterTheme {
   callout: string;
   steps: string[];
   icon: typeof Zap;
+  customPath?: (buildingCode: string) => string;
 }
 
 const POSTER_THEMES: Record<PosterThemeId, PosterTheme> = {
@@ -94,6 +107,74 @@ const POSTER_THEMES: Record<PosterThemeId, PosterTheme> = {
     ],
     icon: Gauge,
   },
+  floor_audit: {
+    id: 'floor_audit',
+    label: 'Floor Audit Checklist',
+    resource: 'electricity',
+    accentHex: '#22c55e',
+    headerBg: '#10201a',
+    kicker: 'ROOM-BY-ROOM AUDIT',
+    headline: 'Walk this floor. Tick every retrofit.',
+    callout: 'Checks LED lights, BLDC fans, 24°C AC setpoint, tap aerators & standby strips.',
+    steps: [
+      'Scan to launch this block directly on its Floor Audit tab.',
+      'Walk each room/lab and check off verified efficiency items.',
+      'Progress rolls straight into this block’s live Green Grade.',
+    ],
+    icon: ClipboardCheck,
+    customPath: (code) => `/?building=${encodeURIComponent(code)}&tab=audit`,
+  },
+  waste_sorter: {
+    id: 'waste_sorter',
+    label: 'Which Bin? AI Sorter',
+    resource: 'waste',
+    accentHex: '#4ade80',
+    headerBg: '#123628',
+    kicker: 'SNAP-TO-SORT BIN HELPER',
+    headline: 'Not sure which bin? Snap it.',
+    callout: 'Instant sorting across Wet Compost, Dry Recyclable, E-Waste & Hazardous.',
+    steps: [
+      'Scan to open the camera-based Which Bin? identifier.',
+      'Snap a photo of your cup, wrapper, battery, or lab item.',
+      'Follow the prep tip, drop it right, and earn EcoHub XP.',
+    ],
+    icon: Camera,
+    customPath: () => '/?module=waste_sorter',
+  },
+  zero_waste_events: {
+    id: 'zero_waste_events',
+    label: 'Zero-Waste Events',
+    resource: 'waste',
+    accentHex: '#f59e0b',
+    headerBg: '#10201a',
+    kicker: 'FEST & EVENT TRACKER',
+    headline: 'Keep this event plastic-free.',
+    callout: 'Tracks steel cutlery %, bottles avoided, wet/dry diversion & DG/chiller surge.',
+    steps: [
+      'Scan to log fest, placement drive, or NAAC visit metrics.',
+      'Record diverted compost/dry waste and avoided single-use plastic.',
+      'Issue a downloadable Green Event Certificate after wrap-up.',
+    ],
+    icon: Sparkles,
+    customPath: () => '/?module=zero_waste_events',
+  },
+  shutdown_sweep: {
+    id: 'shutdown_sweep',
+    label: '8 PM Shutdown Sweep',
+    resource: 'electricity',
+    accentHex: '#facc15',
+    headerBg: '#0b1914',
+    kicker: 'AFTER-HOURS NIGHT SWEEP',
+    headline: '6:30 PM+ Sweep: Shut it down.',
+    callout: 'Night guards & eco leads clear phantom loads from ACs, lab PCs & corridor plugs.',
+    steps: [
+      'Scan to open tonight’s live 8 PM Shutdown Sweep checklist.',
+      'Verify lights, ACs, projectors & aux pumps are off in this block.',
+      'Tap Sweep All to clear the block and sync with campus cloud.',
+    ],
+    icon: Moon,
+    customPath: () => '/?module=shutdown_sweep',
+  },
 };
 
 export function QrSignageStudioView() {
@@ -117,8 +198,12 @@ export function QrSignageStudioView() {
   const deepLinkUrl = useMemo(() => {
     const origin =
       typeof window !== 'undefined' ? window.location.origin : 'https://earthlytics.app';
-    return buildQrDeepLinkUrl(origin, building?.code || 'ADM', theme.resource);
-  }, [building?.code, theme.resource]);
+    const code = building?.code || 'ADM';
+    if (theme.customPath) {
+      return `${origin}${theme.customPath(code)}`;
+    }
+    return buildQrDeepLinkUrl(origin, code, theme.resource);
+  }, [building?.code, theme]);
 
   useEffect(() => {
     let active = true;

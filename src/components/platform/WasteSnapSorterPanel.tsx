@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Cloud,
   Cpu,
   Leaf,
   Loader2,
@@ -11,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
+import { saveWasteScanCloud, subscribeUserWasteScans } from '../../lib/cloudSync';
 
 type WasteStreamId = 'wet_compost' | 'dry_recyclable' | 'e_waste' | 'hazardous_reject';
 
@@ -89,7 +91,7 @@ function loadHistory(): ScanHistoryEntry[] {
 }
 
 export function WasteSnapSorterPanel() {
-  const { showToast } = useEarthlytics();
+  const { showToast, user } = useEarthlytics();
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -99,6 +101,28 @@ export function WasteSnapSorterPanel() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<WasteClassificationResult | null>(null);
   const [history, setHistory] = useState<ScanHistoryEntry[]>(() => loadHistory());
+  const [cloudSynced, setCloudSynced] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      setCloudSynced(false);
+      return;
+    }
+    const unsub = subscribeUserWasteScans((scans) => {
+      if (scans.length > 0) {
+        setHistory(scans);
+        try {
+          window.localStorage.setItem(HISTORY_KEY, JSON.stringify(scans));
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      setCloudSynced(true);
+    });
+    return () => {
+      unsub?.();
+    };
+  }, [user]);
 
   const totalSorterXp = history.reduce((sum, item) => sum + item.xpAwarded, 0);
 
@@ -165,6 +189,13 @@ export function WasteSnapSorterPanel() {
       } catch {
         // Ignore storage errors
       }
+      void saveWasteScanCloud(entry)
+        .then((ok) => {
+          if (ok) setCloudSynced(true);
+        })
+        .catch(() => {
+          // Local copy remains saved when offline/unverified
+        });
       showToast(`Sorted into ${json.result.binLabel}! +${xp} EcoHub XP`);
     } catch {
       setError('Network error reaching Snap-to-Sort AI. Please check your connection.');
@@ -299,7 +330,8 @@ export function WasteSnapSorterPanel() {
 
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1b4d3a]">
                 <CheckCircle2 className="w-4 h-4 text-[#16a34a]" />
-                +15 EcoHub XP logged locally
+                +15 EcoHub XP {cloudSynced ? 'synced to cloud' : 'saved on device'}
+                {cloudSynced && <Cloud className="w-3.5 h-3.5 text-[#1b4d3a]" />}
               </div>
             </div>
           ) : (

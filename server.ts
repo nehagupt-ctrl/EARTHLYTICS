@@ -20,7 +20,7 @@ app.use((_req, res, next) => {
 
 const defaultJsonParser = express.json({ limit: '1mb' });
 app.use((req, res, next) => {
-  if (req.path === '/api/scan-bill' || req.path === '/api/classify-waste') {
+  if (req.path === '/api/scan-bill' || req.path === '/api/classify-waste' || req.path === '/api/transcribe-audio') {
     next();
     return;
   }
@@ -213,7 +213,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
     status: 'ok',
     service: 'earthlytics-api',
     aiConfigured: aiReady,
-    endpoints: ['/api/health', '/api/ecomind', '/api/scan-bill'],
+    endpoints: ['/api/health', '/api/ecomind', '/api/scan-bill', '/api/classify-waste', '/api/transcribe-audio', '/api/alerts/email', '/api/alerts/dispatch'],
   });
 });
 
@@ -653,7 +653,7 @@ app.use((req, res, next) => {
   if (
     req.path.startsWith('/api/alerts/') ||
     req.path.startsWith('/api/telemetry/') ||
-    req.path === '/api/ingest-meter'
+    req.path === '/api/ingest-meter' || req.path === '/api/transcribe-audio'
   ) {
     extraApiApp(req, res, next);
     return;

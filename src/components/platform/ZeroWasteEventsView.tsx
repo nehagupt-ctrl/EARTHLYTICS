@@ -1,8 +1,13 @@
-import { useMemo, useState } from 'react';
-import { Award, CalendarDays, Download, Leaf, Plus, Recycle, Trash2, Zap } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Award, CalendarDays, Cloud, Download, Leaf, Plus, Recycle, Trash2, Zap } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { ImpactReceiptsStrip } from '../ImpactReceiptsStrip';
 import { buildCampusImpactReceipts } from '../../lib/impactReceipts';
+import {
+  deleteZeroWasteEventCloud,
+  saveZeroWasteEventCloud,
+  subscribeZeroWasteEvents,
+} from '../../lib/cloudSync';
 
 interface ZeroWasteEvent {
   id: string;
@@ -105,6 +110,18 @@ export function ZeroWasteEventsView() {
   const { buildings, logs, interventions, showToast } = useEarthlytics();
   const [events, setEvents] = useState<ZeroWasteEvent[]>(() => loadEvents());
   const [showForm, setShowForm] = useState(false);
+  const [cloudSynced, setCloudSynced] = useState(false);
+
+  useEffect(() => {
+    const unsub = subscribeZeroWasteEvents((cloudEvents) => {
+      setEvents(cloudEvents);
+      saveEvents(cloudEvents);
+      setCloudSynced(true);
+    });
+    return () => {
+      unsub?.();
+    };
+  }, []);
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState<ZeroWasteEvent['category']>('Fest');
@@ -159,6 +176,13 @@ export function ZeroWasteEventsView() {
     const updated = [next, ...events];
     setEvents(updated);
     saveEvents(updated);
+    void saveZeroWasteEventCloud(next)
+      .then((ok) => {
+        if (ok) setCloudSynced(true);
+      })
+      .catch(() => {
+        // Offline / unverified stays in localStorage
+      });
     setName('');
     setShowForm(false);
     showToast(`Logged Zero-Waste Event: ${next.name}`);
@@ -168,6 +192,9 @@ export function ZeroWasteEventsView() {
     const updated = events.filter((ev) => ev.id !== id);
     setEvents(updated);
     saveEvents(updated);
+    void deleteZeroWasteEventCloud(id).catch(() => {
+      // Offline / unverified delete stays local
+    });
   };
 
   const downloadCertificate = async (ev: ZeroWasteEvent) => {
@@ -253,8 +280,13 @@ export function ZeroWasteEventsView() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#10201a]">Campus Event &amp; Fest &ldquo;Zero-Waste Mode&rdquo;</h1>
-          <p className="text-xs text-[#52635b] mt-1">
-            Track steel cutlery vs. single-use plastic avoided, wet/dry diversion, and DG/chiller surges for fests, placements, and NAAC visits.
+          <p className="text-xs text-[#52635b] mt-1 flex flex-wrap items-center gap-2">
+            <span>Track steel cutlery vs. single-use plastic avoided, wet/dry diversion, and DG/chiller surges for fests, placements, and NAAC visits.</span>
+            {cloudSynced && (
+              <span className="inline-flex items-center gap-1 text-[#1b4d3a] font-semibold">
+                <Cloud className="w-3.5 h-3.5" /> Cloud Synced
+              </span>
+            )}
           </p>
         </div>
         <button

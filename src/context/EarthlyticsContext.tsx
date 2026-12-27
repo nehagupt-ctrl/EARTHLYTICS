@@ -270,6 +270,8 @@ interface EarthlyticsContextValue {
   setAccessModalOpen: (open: boolean) => void;
   selectedBuildingId: string | null;
   setSelectedBuildingId: (id: string | null) => void;
+  buildingTerminalTab: 'overview' | 'rooms' | 'simulator' | 'edit';
+  setBuildingTerminalTab: (tab: 'overview' | 'rooms' | 'simulator' | 'edit') => void;
   aiFocusBuildingCode: string | undefined;
   setAiFocusBuildingCode: (code: string | undefined) => void;
 
@@ -380,6 +382,7 @@ function getInitialRoute(): {
   qrBuildingCode: string | null;
   qrResource: ResourceType | null;
   openSpotOnLoad: boolean;
+  openAuditOnLoad: boolean;
 } {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -390,23 +393,31 @@ function getInitialRoute(): {
     const qrResource: ResourceType | null =
       rawRes === 'electricity' || rawRes === 'water' || rawRes === 'waste' ? rawRes : null;
     const openSpotOnLoad = params.get('spot') === '1';
+    const openAuditOnLoad = params.get('tab') === 'audit' || params.get('audit') === '1';
     if (params.get('kiosk') === '1') {
-      return { page: 'kiosk', module: 'overview', qrBuildingCode, qrResource, openSpotOnLoad: false };
+      return { page: 'kiosk', module: 'overview', qrBuildingCode, qrResource, openSpotOnLoad: false, openAuditOnLoad: false };
     }
     if (params.get('scorecard') === '1' || params.get('public') === '1') {
-      return { page: 'platform', module: 'public_scorecard', qrBuildingCode, qrResource, openSpotOnLoad: false };
+      return { page: 'platform', module: 'public_scorecard', qrBuildingCode, qrResource, openSpotOnLoad: false, openAuditOnLoad: false };
     }
     if (modParam && VALID_MODULES.has(modParam)) {
-      return { page: 'platform', module: modParam, qrBuildingCode, qrResource, openSpotOnLoad };
+      return { page: 'platform', module: modParam, qrBuildingCode, qrResource, openSpotOnLoad, openAuditOnLoad };
     }
     if (params.get('autostart') === '1') {
-      return { page: 'platform', module: 'audit_workflow', qrBuildingCode, qrResource, openSpotOnLoad };
+      return { page: 'platform', module: 'audit_workflow', qrBuildingCode, qrResource, openSpotOnLoad, openAuditOnLoad };
     }
-    return { page: 'home', module: 'overview', qrBuildingCode, qrResource, openSpotOnLoad };
+    return { page: 'home', module: 'overview', qrBuildingCode, qrResource, openSpotOnLoad, openAuditOnLoad };
   } catch {
     // Ignore URL parsing errors
   }
-  return { page: 'home', module: 'overview', qrBuildingCode: null, qrResource: null, openSpotOnLoad: false };
+  return {
+    page: 'home',
+    module: 'overview',
+    qrBuildingCode: null,
+    qrResource: null,
+    openSpotOnLoad: false,
+    openAuditOnLoad: false,
+  };
 }
 
 export function EarthlyticsProvider({ children }: { children: React.ReactNode }) {
@@ -687,7 +698,14 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const [ecoHubOpen, setEcoHubOpen] = useState(false);
   const [ecoHubInitialTab, setEcoHubInitialTab] = useState('daily');
   const [accessModalOpen, setAccessModalOpen] = useState(false);
-  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(null);
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(() => {
+    if (!initialRoute.openAuditOnLoad || !initialRoute.qrBuildingCode) return null;
+    const matched = SEED_BUILDINGS.find((b) => b.code.toUpperCase() === initialRoute.qrBuildingCode);
+    return matched?.id ?? SEED_BUILDINGS[0]?.id ?? null;
+  });
+  const [buildingTerminalTab, setBuildingTerminalTab] = useState<
+    'overview' | 'rooms' | 'simulator' | 'edit'
+  >(() => (initialRoute.openAuditOnLoad ? 'rooms' : 'overview'));
   const [aiFocusBuildingCode, setAiFocusBuildingCode] = useState<string | undefined>(undefined);
   const [spotModalOpen, setSpotModalOpen] = useState(initialRoute.openSpotOnLoad);
   const [spotPresetBuildingId, setSpotPresetBuildingId] = useState<string | null>(() => {
@@ -2792,6 +2810,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       setAccessModalOpen,
       selectedBuildingId,
       setSelectedBuildingId,
+      buildingTerminalTab,
+      setBuildingTerminalTab,
       aiFocusBuildingCode,
       setAiFocusBuildingCode,
       lang,
@@ -2903,6 +2923,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       closeEcoHub,
       accessModalOpen,
       selectedBuildingId,
+      buildingTerminalTab,
       aiFocusBuildingCode,
       lang,
       setLang,
