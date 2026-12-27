@@ -8,6 +8,7 @@ import {
   Compass,
   Droplets,
   Gamepad2,
+  Globe2,
   Leaf,
   Moon,
   Recycle,
@@ -706,6 +707,14 @@ export function HomeScreen() {
             </button>
             <button
               type="button"
+              onClick={() => navigateToModule('general_campus')}
+              className="inline-flex items-center gap-1.5 hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Globe2 className="w-3.5 h-3.5 text-[#7dd3fc]" />
+              {t('nav.anyCampus')}
+            </button>
+            <button
+              type="button"
               onClick={() => setAccessModalOpen(true)}
               className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
@@ -891,6 +900,14 @@ export function HomeScreen() {
                 ({spotIssues.filter((s) => s.status === 'open').length})
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToModule('general_campus')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#133b45]/90 hover:bg-[#1a4e5b] border border-[#7dd3fc]/45 text-[#e0f2fe] font-pixel-ui text-[11px] transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Globe2 className="w-3.5 h-3.5 text-[#7dd3fc]" />
+            {t('nav.anyCampus')}
           </button>
         </div>
       </section>

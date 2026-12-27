@@ -362,7 +362,7 @@ const DEFAULT_ALERT_CHANNEL: AlertChannelConfig = {
 };
 
 const VALID_MODULES = new Set<PlatformModule>([
-  'overview', 'green_grades', 'audit_workflow', 'bill_scanner', 'solar_rainwater', 'net_zero', 'qr_log', 'review_inbox',
+  'overview', 'general_campus', 'green_grades', 'audit_workflow', 'bill_scanner', 'solar_rainwater', 'net_zero', 'qr_log', 'review_inbox',
   'bms_telemetry', 'scope3', 'buildings', 'electricity', 'water', 'waste', 'data_manager', 'occupancy', 'analytics',
   'normalization', 'ecomind', 'anomalies', 'tasks', 'interventions', 'gamification',
   'achievements', 'reports', 'history', 'users', 'departments', 'guidebook', 'notifications', 'settings',
