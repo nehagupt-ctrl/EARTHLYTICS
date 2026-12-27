@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  CheckCircle2,
   Cloud,
   CloudRain,
   Droplets,
@@ -10,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { useBengaluruWeather } from '../../hooks/useBengaluruWeather';
+import { computeSolarAndRainAutopilot } from '../../lib/impactReceipts';
 
 function WeatherGlyph({ code, className }: { code: number; className?: string }) {
   if (code >= 51) return <CloudRain className={className} />;
@@ -18,70 +21,57 @@ function WeatherGlyph({ code, className }: { code: number; className?: string })
 }
 
 export function BengaluruWeatherWidget() {
-  const { buildings } = useEarthlytics();
+  const { buildings, showToast } = useEarthlytics();
   const { data, loading, error, refresh } = useBengaluruWeather();
+  const [flushConfirmed, setFlushConfirmed] = useState(false);
 
-  // Estimate collective rooftop catchment area (m²) from non-concept buildings
-  const catchmentAreaSqm = useMemo(() => {
-    const core = buildings.filter((b) => !b.isConcept);
-    const total = core.reduce((sum, b) => sum + b.floorAreaSqm / Math.max(1, b.floors), 0);
-    return Math.round(Math.max(800, total * 0.85));
-  }, [buildings]);
-
-  const insights = useMemo(() => {
+  const autopilot = useMemo(() => {
     if (!data) return null;
+    return computeSolarAndRainAutopilot(data, buildings, 50);
+  }, [buildings, data]);
 
-    const coolingLevel: 'high' | 'moderate' | 'low' =
+  const cooling = useMemo(() => {
+    if (!data) return null;
+    const level: 'high' | 'moderate' | 'low' =
       data.apparentTempC >= 30
         ? 'high'
         : data.apparentTempC >= 25.5
           ? 'moderate'
           : 'low';
-
-    const coolingTitle =
-      coolingLevel === 'high'
+    const title =
+      level === 'high'
         ? 'Elevated Cooling Load'
-        : coolingLevel === 'moderate'
+        : level === 'moderate'
           ? 'Moderate Comfort Band'
           : 'Natural Ventilation Window';
-
-    const coolingAdvice =
-      coolingLevel === 'high'
+    const advice =
+      level === 'high'
         ? 'Hold AC at 24°C, close west-facing blinds in ARY/CHN, and pre-cool before 2 PM peak.'
-        : coolingLevel === 'moderate'
+        : level === 'moderate'
           ? 'Use ceiling fans with 25–26°C AC setpoints across occupied lecture halls.'
           : 'Mild Bengaluru weather — switch off classroom ACs and open cross-ventilation windows.';
-
-    // Peak Indian noon irradiance ~900 W/m²
-    const solarPct = Math.min(100, Math.round((data.shortwaveRadiationWm2 / 850) * 100));
-    const estSolarKw = Number(((solarPct / 100) * 50 * 0.86).toFixed(1)); // reference 50 kWp array
-
-    // Rainwater yield = rainfall (mm) * catchment (m²) * runoff coefficient (0.8) = liters
-    const rainHarvestLiters = Math.round(data.todayRainMm * catchmentAreaSqm * 0.8);
-
-    return {
-      coolingLevel,
-      coolingTitle,
-      coolingAdvice,
-      solarPct,
-      estSolarKw,
-      rainHarvestLiters,
-    };
-  }, [catchmentAreaSqm, data]);
+    return { level, title, advice };
+  }, [data]);
 
   return (
     <section className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-4 print:hidden">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#52635b]">
-            <span className="font-semibold text-[#1b4d3a]">Live Bengaluru Weather &amp; Comfort</span>
+            <span className="font-semibold text-[#1b4d3a]">
+              Live Andrahalli / Bengaluru Weather &amp; Solar-Rain Autopilot
+            </span>
             <span aria-hidden="true">·</span>
             <span>ABBS Campus (12.99°N, 77.50°E)</span>
             {data && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono-tabular">
-                  Updated {new Date(data.fetchedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                  {data.cloudCoverPct}% cloud cover · Updated{' '}
+                  {new Date(data.fetchedAt).toLocaleTimeString('en-IN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
                 </span>
               </>
             )}
@@ -105,7 +95,46 @@ export function BengaluruWeatherWidget() {
         </button>
       </div>
 
-      {data && insights && (
+      {/* RWH First-Flush Valve Maintenance Prompt */}
+      {autopilot?.firstFlushAlert && (
+        <div
+          className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${
+            flushConfirmed
+              ? 'bg-[#f1f7f3] border-[#b7d6c2] text-[#1b4d3a]'
+              : 'bg-[#fef9e7] border-[#e6ad3a] text-[#78350f]'
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            {flushConfirmed ? (
+              <CheckCircle2 className="w-4 h-4 text-[#16a34a] shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-[#d97706] shrink-0 mt-0.5" />
+            )}
+            <div className="text-xs leading-relaxed">
+              <div className="font-bold">
+                {flushConfirmed
+                  ? 'RWH First-Flush Valve Logged Open'
+                  : 'Maintenance Prompt: Open RWH First-Flush Valves'}
+              </div>
+              <p className="opacity-90 mt-0.5">{autopilot.firstFlushReason}</p>
+            </div>
+          </div>
+          {!flushConfirmed && (
+            <button
+              type="button"
+              onClick={() => {
+                setFlushConfirmed(true);
+                showToast('Logged RWH first-flush valve inspection');
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#1b4d3a] text-[#facc15] text-xs font-bold hover:bg-[#143b2c] whitespace-nowrap cursor-pointer"
+            >
+              Mark Valve Open
+            </button>
+          )}
+        </div>
+      )}
+
+      {data && autopilot && cooling && (
         <>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {/* Current Condition */}
@@ -132,9 +161,9 @@ export function BengaluruWeatherWidget() {
             {/* Cooling Demand Context */}
             <div
               className={`p-4 rounded-xl border ${
-                insights.coolingLevel === 'high'
+                cooling.level === 'high'
                   ? 'bg-[#fdf3f2] border-[#a63d32]/30'
-                  : insights.coolingLevel === 'moderate'
+                  : cooling.level === 'moderate'
                     ? 'bg-[#fef9e7] border-[#d99b26]/30'
                     : 'bg-[#f1f7f3] border-[#1b4d3a]/30'
               }`}
@@ -142,36 +171,40 @@ export function BengaluruWeatherWidget() {
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#10201a]">
                 <Thermometer
                   className={`w-3.5 h-3.5 ${
-                    insights.coolingLevel === 'high'
+                    cooling.level === 'high'
                       ? 'text-[#a63d32]'
-                      : insights.coolingLevel === 'moderate'
+                      : cooling.level === 'moderate'
                         ? 'text-[#b47409]'
                         : 'text-[#1b4d3a]'
                   }`}
                 />
-                {insights.coolingTitle}
+                {cooling.title}
               </div>
               <p className="text-[11px] text-[#3b5146] mt-1.5 leading-relaxed">
-                {insights.coolingAdvice}
+                {cooling.advice}
               </p>
             </div>
 
-            {/* Live Solar Potential */}
+            {/* Live + Full-Day Rooftop PV Potential */}
             <div className="p-4 rounded-xl bg-[#f6f8f5] border border-[#d9e2dc]">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-[#10201a] inline-flex items-center gap-1.5">
-                  <Sun className="w-3.5 h-3.5 text-[#d99b26]" /> Solar Output Est.
+                  <Sun className="w-3.5 h-3.5 text-[#d99b26]" /> Today&apos;s Solar Harvest
                 </span>
-                <span className="font-mono-tabular font-bold text-[#1b4d3a]">{insights.solarPct}%</span>
+                <span className="font-mono-tabular font-bold text-[#1b4d3a]">{autopilot.solarPct}%</span>
               </div>
-              <div className="mt-2 h-2 rounded-full bg-[#e4ece6] overflow-hidden">
+              <div className="font-mono-tabular text-xl font-bold text-[#b47409] mt-1">
+                ~{autopilot.expectedTodayPvKwh.toLocaleString()}{' '}
+                <span className="text-xs font-medium text-[#52635b]">kWh today</span>
+              </div>
+              <div className="mt-2 h-1.5 rounded-full bg-[#e4ece6] overflow-hidden">
                 <div
                   className="h-full bg-[#d99b26] transition-all"
-                  style={{ width: `${insights.solarPct}%` }}
+                  style={{ width: `${autopilot.solarPct}%` }}
                 />
               </div>
-              <div className="text-[11px] text-[#52635b] mt-2 font-mono-tabular">
-                {data.shortwaveRadiationWm2} W/m² · ~{insights.estSolarKw} kW (50 kWp ref)
+              <div className="text-[10.5px] text-[#52635b] mt-1.5 font-mono-tabular">
+                {data.shortwaveRadiationWm2} W/m² · {autopilot.liveSolarKw} kW live (50 kWp)
               </div>
             </div>
 
@@ -181,11 +214,11 @@ export function BengaluruWeatherWidget() {
                 <Droplets className="w-3.5 h-3.5 text-[#145b68]" /> Today&apos;s Rain Harvest
               </div>
               <div className="font-mono-tabular text-xl font-bold text-[#145b68] mt-1">
-                {insights.rainHarvestLiters.toLocaleString()}{' '}
+                {autopilot.harvestableRainLiters.toLocaleString()}{' '}
                 <span className="text-xs font-medium text-[#52635b]">L</span>
               </div>
               <div className="text-[11px] text-[#52635b] mt-1 font-mono-tabular">
-                {data.todayRainMm} mm forecast × {catchmentAreaSqm.toLocaleString()} m² roof
+                {data.todayRainMm} mm × {autopilot.catchmentAreaSqm.toLocaleString()} m² roof
               </div>
             </div>
           </div>

@@ -13,6 +13,7 @@ import {
   Recycle,
   ShieldCheck,
   Sparkles,
+  Sun,
   Trophy,
   Zap,
 } from 'lucide-react';
@@ -23,6 +24,11 @@ import {
   loadComplianceSignOffs,
 } from '../../lib/complianceEngine';
 import { GOV_CALCULATION_CONSTANTS } from '../../data/govReferences';
+import { computeBuildingGreenGrade } from '../../lib/campusExperience';
+import { buildCampusImpactReceipts, computeSolarAndRainAutopilot } from '../../lib/impactReceipts';
+import { computeEwasteTotals, computeMobilityTotals } from '../../lib/scope3';
+import { useBengaluruWeather } from '../../hooks/useBengaluruWeather';
+import { ImpactReceiptsStrip } from '../ImpactReceiptsStrip';
 import { GreenCertificateModal } from './GreenCertificateModal';
 
 const POWERDOWN_STORAGE_KEY = 'earthlytics_powerdown_history_v1';
@@ -54,17 +60,20 @@ function loadPowerDownTotals(): { runs: number; kwh: number; co2Kg: number; inr:
 
 export interface PublicScorecardViewProps {
   standalone?: boolean;
+  isPublicOnly?: boolean;
   onExitStandalone?: () => void;
 }
 
 export function PublicScorecardView({
   standalone = false,
+  isPublicOnly = false,
   onExitStandalone,
 }: PublicScorecardViewProps) {
   const {
     buildings,
     logs,
     anomalies,
+    spotIssues,
     tasks,
     interventions,
     changeRecords,
@@ -78,6 +87,16 @@ export function PublicScorecardView({
     setActiveModule,
     showToast,
   } = useEarthlytics();
+  const { data: liveWeather } = useBengaluruWeather();
+  const readOnlyPublic =
+    isPublicOnly ||
+    (() => {
+      try {
+        return new URLSearchParams(window.location.search).get('public') === '1';
+      } catch {
+        return false;
+      }
+    })();
   const { t } = useTranslation();
 
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
@@ -144,9 +163,46 @@ export function PublicScorecardView({
     [departmentLeaderboard]
   );
 
+  const blockGrades = useMemo(
+    () =>
+      buildings
+        .filter((b) => !b.isConcept)
+        .map((building) =>
+          computeBuildingGreenGrade({ building, logs, anomalies, spotIssues })
+        ),
+    [buildings, logs, anomalies, spotIssues]
+  );
+
+  const weatherAutopilot = useMemo(
+    () => (liveWeather ? computeSolarAndRainAutopilot(liveWeather, buildings) : null),
+    [liveWeather, buildings]
+  );
+
+  const mobilitySummary = useMemo(
+    () => computeMobilityTotals(scope3Mobility),
+    [scope3Mobility]
+  );
+
+  const ewasteSummary = useMemo(
+    () => computeEwasteTotals(ewasteManifests),
+    [ewasteManifests]
+  );
+
+  const impactReceipts = useMemo(
+    () =>
+      buildCampusImpactReceipts({
+        buildings,
+        logs,
+        interventions,
+        extraSolarKwh: weatherAutopilot?.expectedTodayPvKwh ?? 0,
+        extraRainLiters: weatherAutopilot?.harvestableRainLiters ?? 0,
+      }),
+    [buildings, logs, interventions, weatherAutopilot]
+  );
+
   const publicUrl = useMemo(() => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('scorecard', '1');
+    const url = new URL(window.location.origin + window.location.pathname);
+    url.searchParams.set('public', '1');
     return url.toString();
   }, []);
 
@@ -180,8 +236,8 @@ export function PublicScorecardView({
   };
 
   const openStandalonePreview = () => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('scorecard', '1');
+    const url = new URL(window.location.origin + window.location.pathname);
+    url.searchParams.set('public', '1');
     window.history.replaceState({}, '', url.toString());
     window.location.reload();
   };
@@ -206,7 +262,7 @@ export function PublicScorecardView({
         {/* Top Action Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-2 text-xs text-[#52635b]">
-            {standalone && onExitStandalone ? (
+            {standalone && onExitStandalone && !readOnlyPublic ? (
               <button
                 type="button"
                 onClick={onExitStandalone}
@@ -217,7 +273,11 @@ export function PublicScorecardView({
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4 text-[#1b4d3a]" />
-                <span>{t('scorecard.portalLabel')}</span>
+                <span>
+                  {readOnlyPublic
+                    ? 'Read-Only Public Green Report Card'
+                    : t('scorecard.portalLabel')}
+                </span>
               </>
             )}
           </div>
@@ -238,7 +298,7 @@ export function PublicScorecardView({
               {copied ? <CheckCircle2 className="w-3.5 h-3.5 text-[#1b4d3a]" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? t('scorecard.copiedLink') : t('scorecard.copyLink')}
             </button>
-            {!standalone && (
+            {!standalone && !readOnlyPublic && (
               <button
                 type="button"
                 onClick={openStandalonePreview}
@@ -377,6 +437,103 @@ export function PublicScorecardView({
           </div>
         </section>
 
+        {/* Everyday Impact Receipts */}
+        <ImpactReceiptsStrip receipts={impactReceipts} />
+
+        {/* Solar Offset, Rainwater Harvest & Scope 3 Savings */}
+        <section className="grid md:grid-cols-3 gap-4">
+          <div className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs text-[#52635b]">
+              <Sun className="w-3.5 h-3.5 text-[#d99b26]" /> Solar PV Offset
+            </div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#10201a]">
+              {weatherAutopilot
+                ? `${weatherAutopilot.expectedTodayPvKwh.toLocaleString()} kWh`
+                : '215 kWh'}
+            </div>
+            <div className="text-xs text-[#52635b]">
+              {weatherAutopilot
+                ? `Expected today (${weatherAutopilot.liveSolarKw} kW live · ${liveWeather?.cloudCoverPct ?? 0}% cloud cover)`
+                : 'Reference 50 kWp rooftop PV daily estimate'}
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs text-[#52635b]">
+              <Droplets className="w-3.5 h-3.5 text-[#145b68]" /> Rainwater Harvest Potential
+            </div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#10201a]">
+              {weatherAutopilot
+                ? `${weatherAutopilot.harvestableRainLiters.toLocaleString()} L`
+                : '0 L'}
+            </div>
+            <div className="text-xs text-[#52635b]">
+              {weatherAutopilot
+                ? `${liveWeather?.todayRainMm.toFixed(1) ?? '0.0'} mm rain forecast across ${weatherAutopilot.catchmentAreaSqm.toLocaleString()} m² roofs`
+                : 'Updated live from Andrahalli weather feed'}
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs text-[#52635b]">
+              <Leaf className="w-3.5 h-3.5 text-[#1b4d3a]" /> Scope 3 Avoided Emissions
+            </div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#1b4d3a]">
+              {(mobilitySummary.annualAvoidedVsIceKgCo2 / 1000).toFixed(1)}{' '}
+              <span className="text-xs font-medium text-[#52635b]">tCO₂e/yr</span>
+            </div>
+            <div className="text-xs text-[#52635b]">
+              {mobilitySummary.cleanTransitSharePct}% clean commute · {ewasteSummary.certifiedRecycledKg} kg certified e-waste
+            </div>
+          </div>
+        </section>
+
+        {/* Per-Block Verified Green Grades */}
+        <section className="bg-white border border-[#d9e2dc] rounded-xl p-6 space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-[#10201a]">
+                Verified Block-by-Block Green Grades
+              </h2>
+              <p className="text-xs text-[#52635b]">
+                Live efficiency grades across ABBS Bengaluru academic, admin, and facility blocks
+              </p>
+            </div>
+            <span className="text-[11px] font-mono-tabular text-[#1b4d3a] font-semibold">
+              {blockGrades.length} verified blocks
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {blockGrades.map((bg) => (
+              <div
+                key={bg.buildingId}
+                className="rounded-xl border border-[#d9e2dc] bg-[#f6f8f5] p-3.5 flex flex-col justify-between gap-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono-tabular text-[10px] font-bold text-[#52635b]">
+                    {bg.code}
+                  </span>
+                  <span
+                    className={`font-mono-tabular text-sm font-bold px-2 py-0.5 rounded-md ${
+                      bg.grade.startsWith('A')
+                        ? 'bg-[#1b4d3a] text-[#facc15]'
+                        : bg.grade === 'B'
+                          ? 'bg-[#145b68] text-white'
+                          : 'bg-[#d99b26] text-[#10201a]'
+                    }`}
+                  >
+                    {bg.grade}
+                  </span>
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-[#10201a] truncate">{bg.shortName}</div>
+                  <div className="text-[11px] text-[#52635b] mt-0.5">{bg.score}/100 · {bg.statusNote}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* Framework Progress + Student Action */}
         <div className="grid lg:grid-cols-12 gap-5">
           <section className="lg:col-span-7 bg-white border border-[#d9e2dc] rounded-xl p-6 space-y-4">
@@ -389,7 +546,7 @@ export function PublicScorecardView({
                   {t('scorecard.accreditationSub')}
                 </p>
               </div>
-              {!standalone && (
+              {!standalone && !readOnlyPublic && (
                 <button
                   type="button"
                   onClick={() => setActiveModule('reports')}

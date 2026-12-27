@@ -20,7 +20,7 @@ app.use((_req, res, next) => {
 
 const defaultJsonParser = express.json({ limit: '1mb' });
 app.use((req, res, next) => {
-  if (req.path === '/api/scan-bill') {
+  if (req.path === '/api/scan-bill' || req.path === '/api/classify-waste') {
     next();
     return;
   }
@@ -520,6 +520,127 @@ app.post(
       const mapped = mapGeminiError(
         err,
         'Bill Scanner failed to parse this file. Try a clearer photo or enter readings manually.'
+      );
+      res.status(mapped.status).json({ error: mapped.error });
+    }
+  }
+);
+
+const WasteClassifyRequestSchema = z.object({
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  dataBase64: z.string().min(60).max(10_000_000),
+});
+
+const WasteClassifyOutputSchema = z.object({
+  itemName: z.string().min(1).max(100),
+  stream: z.enum(["wet_compost", "dry_recyclable", "e_waste", "hazardous_reject"]),
+  binLabel: z.string().min(1).max(60),
+  confidence: z.enum(["high", "medium", "low"]),
+  prepTip: z.string().min(1).max(240),
+  whyItMatters: z.string().min(1).max(240),
+});
+
+const checkWasteRateLimit = createRateLimiter(20);
+
+app.post(
+  "/api/classify-waste",
+  express.json({ limit: "8mb" }),
+  async (req: Request, res: Response) => {
+    const ip = req.ip || "local";
+    if (!checkWasteRateLimit(ip)) {
+      res.status(429).json({ error: "Too many waste scans. Please wait a minute and try again." });
+      return;
+    }
+
+    const parsed = WasteClassifyRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Upload a valid JPEG, PNG, or WebP photo of the item." });
+      return;
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
+      res.status(503).json({
+        error: "Snap-to-Sort AI requires GEMINI_API_KEY in Settings > Secrets. Use the 4-bin quick guide below meanwhile.",
+      });
+      return;
+    }
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { "User-Agent": "aistudio-build" } },
+      });
+
+      const interaction = await ai.interactions.create({
+        model: "gemini-helium",
+        input: [
+          {
+            type: "image",
+            mime_type: parsed.data.mimeType,
+            data: parsed.data.dataBase64,
+          },
+          {
+            type: "text",
+            text:
+              "Identify the primary waste item in this photo for Acharya Bangalore B-School (ABBS), Bengaluru. " +
+              "Classify it into strictly one of the 4 campus waste streams: " +
+              "wet_compost (food scraps, fruit peels, coffee grounds, soiled paper plates/napkins), " +
+              "dry_recyclable (clean plastic bottles, aluminum cans, paper, cardboard, clean cartons), " +
+              "e_waste (batteries, cables, chargers, phones, circuit boards, LED bulbs, electronics), " +
+              "hazardous_reject (lab chemicals, sanitary waste, syringes, multi-layer foil chip wrappers, contaminated PPE, broken glass). " +
+              "Give a short practical prep tip (e.g. Empty & rinse before binning) and one crisp campus sustainability note.",
+          },
+        ],
+        system_instruction:
+          "You are the ABBS Bengaluru campus waste-sorting assistant. Always reply with strictly valid JSON matching the schema.",
+        store: false,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              itemName: { type: "string" },
+              stream: {
+                type: "string",
+                enum: ["wet_compost", "dry_recyclable", "e_waste", "hazardous_reject"],
+              },
+              binLabel: { type: "string" },
+              confidence: { type: "string", enum: ["high", "medium", "low"] },
+              prepTip: { type: "string" },
+              whyItMatters: { type: "string" },
+            },
+            required: ["itemName", "stream", "binLabel", "confidence", "prepTip", "whyItMatters"],
+          },
+        },
+      });
+
+      const rawJson = interaction.output_text?.trim() ?? "";
+      const cleanedJson = rawJson
+        .replace(/^\x60\x60\x60(?:json)?\s*/i, "")
+        .replace(/\s*\x60\x60\x60$/i, "")
+        .trim();
+
+      let candidate: unknown;
+      try {
+        candidate = JSON.parse(cleanedJson);
+      } catch {
+        res.status(502).json({ error: "Could not read classification formatting. Please retry with a clearer photo." });
+        return;
+      }
+
+      const validated = WasteClassifyOutputSchema.safeParse(candidate);
+      if (!validated.success) {
+        res.status(502).json({ error: "Waste classification was incomplete. Try taking a closer photo." });
+        return;
+      }
+
+      res.json({ result: validated.data, xpAwarded: 15, model: "gemini-helium" });
+    } catch (err: unknown) {
+      const mapped = mapGeminiError(
+        err,
+        "Snap-to-Sort AI could not classify this photo right now. Please try again."
       );
       res.status(mapped.status).json({ error: mapped.error });
     }

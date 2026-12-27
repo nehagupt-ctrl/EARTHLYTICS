@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -22,6 +22,7 @@ import {
   Building2,
   Calculator,
   CalendarDays,
+  Camera,
   Car,
   CheckSquare,
   ClipboardCheck,
@@ -72,7 +73,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { setAppLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../i18n';
-import { exportAuditExcel, exportAuditPdf } from '../../lib/exports';
 import {
   ALL_PLATFORM_MODULES,
   ROLE_CONFIG,
@@ -80,59 +80,174 @@ import {
   getRequiredRoleForModule,
 } from '../../lib/rolePermissions';
 import { summarizeReviewCounts, buildUnifiedReviewInbox } from '../../lib/reviewQueue';
-import {
-  AdminHomeDashboard,
-  StudentHomeDashboard,
-  ViewerHomeDashboard,
-} from './RoleDashboards';
-import { ResourceAuditView } from './ResourceAuditView';
-import { ResourceAuditWorkflow } from './ResourceAuditWorkflow';
-import { BillScannerPanel } from './BillScannerPanel';
-import { SolarRainwaterPanel } from './SolarRainwaterPanel';
-import { NetZeroSimulatorPanel } from './NetZeroSimulatorPanel';
-import { QrFieldLoggerPanel } from './QrFieldLoggerPanel';
-import { BmsTelemetryPanel } from './BmsTelemetryPanel';
-import { Scope3YoYPanel } from './Scope3YoYPanel';
-import { FacultyReviewInbox } from './FacultyReviewInbox';
-import { EcoMindPanel } from './EcoMindPanel';
-import { OperationsViews } from './OperationsViews';
-import { CampusSiteMap } from './CampusSiteMap';
-import { BoardBriefView } from './BoardBriefView';
-import { ApprovalQueueView } from './ApprovalQueueView';
-import { AuditDigestView } from './AuditDigestView';
-import { CampusHeatmapView } from './CampusHeatmapView';
-import { CampusTwin3DView } from './CampusTwin3DView';
-import { CapexPlannerView } from './CapexPlannerView';
-import { CarbonLedgerView } from './CarbonLedgerView';
-import { EcoCampaignsView } from './EcoCampaignsView';
-import { ImpactStudioView } from './ImpactStudioView';
-import { LobbyKioskView } from './LobbyKioskView';
-import { TariffOptimizerView } from './TariffOptimizerView';
-import { GeneralCampusWorkspace } from '../anycampus/GeneralCampusWorkspace';
-import { CommandPaletteModal } from './CommandPaletteModal';
-import { BengaluruWeatherWidget } from './BengaluruWeatherWidget';
-import { QrSignageStudioView } from './QrSignageStudioView';
-import { PowerDownChallengeView } from './PowerDownChallengeView';
-import { CalendarTariffSimulatorView } from './CalendarTariffSimulatorView';
-import { PublicScorecardView } from './PublicScorecardView';
-import { EcoRewardsDeskView } from './EcoRewardsDeskView';
-import { WaterSourceSimulatorView } from './WaterSourceSimulatorView';
-import { BillReconciliationView } from './BillReconciliationView';
-import { MultiCampusBenchmarkView } from './MultiCampusBenchmarkView';
-import { CanteenWasteTrackerView } from './CanteenWasteTrackerView';
-import { MobilityPlannerView } from './MobilityPlannerView';
-import { SolarBatterySimulatorView } from './SolarBatterySimulatorView';
-import { WarRoomView } from './WarRoomView';
-import { ForecastingView } from './ForecastingView';
-import { FaultTreeView } from './FaultTreeView';
-import { AuditVerifierView } from './AuditVerifierView';
-import { NaacBinderView } from './NaacBinderView';
-import { MonteCarloView } from './MonteCarloView';
-import { PeerBenchmarkView } from './PeerBenchmarkView';
-import { GreenGradePostersPanel } from './GreenGradePostersPanel';
-import { CampusWrappedModal } from './CampusWrappedModal';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
+
+const AdminHomeDashboard = lazy(() =>
+  import('./RoleDashboards').then((m) => ({ default: m.AdminHomeDashboard }))
+);
+const StudentHomeDashboard = lazy(() =>
+  import('./RoleDashboards').then((m) => ({ default: m.StudentHomeDashboard }))
+);
+const ViewerHomeDashboard = lazy(() =>
+  import('./RoleDashboards').then((m) => ({ default: m.ViewerHomeDashboard }))
+);
+const ResourceAuditView = lazy(() =>
+  import('./ResourceAuditView').then((m) => ({ default: m.ResourceAuditView }))
+);
+const ResourceAuditWorkflow = lazy(() =>
+  import('./ResourceAuditWorkflow').then((m) => ({ default: m.ResourceAuditWorkflow }))
+);
+const BillScannerPanel = lazy(() =>
+  import('./BillScannerPanel').then((m) => ({ default: m.BillScannerPanel }))
+);
+const SolarRainwaterPanel = lazy(() =>
+  import('./SolarRainwaterPanel').then((m) => ({ default: m.SolarRainwaterPanel }))
+);
+const NetZeroSimulatorPanel = lazy(() =>
+  import('./NetZeroSimulatorPanel').then((m) => ({ default: m.NetZeroSimulatorPanel }))
+);
+const QrFieldLoggerPanel = lazy(() =>
+  import('./QrFieldLoggerPanel').then((m) => ({ default: m.QrFieldLoggerPanel }))
+);
+const BmsTelemetryPanel = lazy(() =>
+  import('./BmsTelemetryPanel').then((m) => ({ default: m.BmsTelemetryPanel }))
+);
+const Scope3YoYPanel = lazy(() =>
+  import('./Scope3YoYPanel').then((m) => ({ default: m.Scope3YoYPanel }))
+);
+const FacultyReviewInbox = lazy(() =>
+  import('./FacultyReviewInbox').then((m) => ({ default: m.FacultyReviewInbox }))
+);
+const EcoMindPanel = lazy(() =>
+  import('./EcoMindPanel').then((m) => ({ default: m.EcoMindPanel }))
+);
+const OperationsViews = lazy(() =>
+  import('./OperationsViews').then((m) => ({ default: m.OperationsViews }))
+);
+const CampusSiteMap = lazy(() =>
+  import('./CampusSiteMap').then((m) => ({ default: m.CampusSiteMap }))
+);
+const BoardBriefView = lazy(() =>
+  import('./BoardBriefView').then((m) => ({ default: m.BoardBriefView }))
+);
+const ApprovalQueueView = lazy(() =>
+  import('./ApprovalQueueView').then((m) => ({ default: m.ApprovalQueueView }))
+);
+const AuditDigestView = lazy(() =>
+  import('./AuditDigestView').then((m) => ({ default: m.AuditDigestView }))
+);
+const CampusHeatmapView = lazy(() =>
+  import('./CampusHeatmapView').then((m) => ({ default: m.CampusHeatmapView }))
+);
+const CampusTwin3DView = lazy(() =>
+  import('./CampusTwin3DView').then((m) => ({ default: m.CampusTwin3DView }))
+);
+const CapexPlannerView = lazy(() =>
+  import('./CapexPlannerView').then((m) => ({ default: m.CapexPlannerView }))
+);
+const CarbonLedgerView = lazy(() =>
+  import('./CarbonLedgerView').then((m) => ({ default: m.CarbonLedgerView }))
+);
+const EcoCampaignsView = lazy(() =>
+  import('./EcoCampaignsView').then((m) => ({ default: m.EcoCampaignsView }))
+);
+const ImpactStudioView = lazy(() =>
+  import('./ImpactStudioView').then((m) => ({ default: m.ImpactStudioView }))
+);
+const LobbyKioskView = lazy(() =>
+  import('./LobbyKioskView').then((m) => ({ default: m.LobbyKioskView }))
+);
+const TariffOptimizerView = lazy(() =>
+  import('./TariffOptimizerView').then((m) => ({ default: m.TariffOptimizerView }))
+);
+const GeneralCampusWorkspace = lazy(() =>
+  import('../anycampus/GeneralCampusWorkspace').then((m) => ({ default: m.GeneralCampusWorkspace }))
+);
+const CommandPaletteModal = lazy(() =>
+  import('./CommandPaletteModal').then((m) => ({ default: m.CommandPaletteModal }))
+);
+const BengaluruWeatherWidget = lazy(() =>
+  import('./BengaluruWeatherWidget').then((m) => ({ default: m.BengaluruWeatherWidget }))
+);
+const QrSignageStudioView = lazy(() =>
+  import('./QrSignageStudioView').then((m) => ({ default: m.QrSignageStudioView }))
+);
+const PowerDownChallengeView = lazy(() =>
+  import('./PowerDownChallengeView').then((m) => ({ default: m.PowerDownChallengeView }))
+);
+const CalendarTariffSimulatorView = lazy(() =>
+  import('./CalendarTariffSimulatorView').then((m) => ({ default: m.CalendarTariffSimulatorView }))
+);
+const PublicScorecardView = lazy(() =>
+  import('./PublicScorecardView').then((m) => ({ default: m.PublicScorecardView }))
+);
+const EcoRewardsDeskView = lazy(() =>
+  import('./EcoRewardsDeskView').then((m) => ({ default: m.EcoRewardsDeskView }))
+);
+const WaterSourceSimulatorView = lazy(() =>
+  import('./WaterSourceSimulatorView').then((m) => ({ default: m.WaterSourceSimulatorView }))
+);
+const BillReconciliationView = lazy(() =>
+  import('./BillReconciliationView').then((m) => ({ default: m.BillReconciliationView }))
+);
+const MultiCampusBenchmarkView = lazy(() =>
+  import('./MultiCampusBenchmarkView').then((m) => ({ default: m.MultiCampusBenchmarkView }))
+);
+const CanteenWasteTrackerView = lazy(() =>
+  import('./CanteenWasteTrackerView').then((m) => ({ default: m.CanteenWasteTrackerView }))
+);
+const MobilityPlannerView = lazy(() =>
+  import('./MobilityPlannerView').then((m) => ({ default: m.MobilityPlannerView }))
+);
+const SolarBatterySimulatorView = lazy(() =>
+  import('./SolarBatterySimulatorView').then((m) => ({ default: m.SolarBatterySimulatorView }))
+);
+const WarRoomView = lazy(() =>
+  import('./WarRoomView').then((m) => ({ default: m.WarRoomView }))
+);
+const ForecastingView = lazy(() =>
+  import('./ForecastingView').then((m) => ({ default: m.ForecastingView }))
+);
+const FaultTreeView = lazy(() =>
+  import('./FaultTreeView').then((m) => ({ default: m.FaultTreeView }))
+);
+const AuditVerifierView = lazy(() =>
+  import('./AuditVerifierView').then((m) => ({ default: m.AuditVerifierView }))
+);
+const NaacBinderView = lazy(() =>
+  import('./NaacBinderView').then((m) => ({ default: m.NaacBinderView }))
+);
+const MonteCarloView = lazy(() =>
+  import('./MonteCarloView').then((m) => ({ default: m.MonteCarloView }))
+);
+const PeerBenchmarkView = lazy(() =>
+  import('./PeerBenchmarkView').then((m) => ({ default: m.PeerBenchmarkView }))
+);
+const GreenGradePostersPanel = lazy(() =>
+  import('./GreenGradePostersPanel').then((m) => ({ default: m.GreenGradePostersPanel }))
+);
+const WasteSnapSorterPanel = lazy(() =>
+  import('./WasteSnapSorterPanel').then((m) => ({ default: m.WasteSnapSorterPanel }))
+);
+const ZeroWasteEventsView = lazy(() =>
+  import('./ZeroWasteEventsView').then((m) => ({ default: m.ZeroWasteEventsView }))
+);
+const ShutdownSweepView = lazy(() =>
+  import('./ShutdownSweepView').then((m) => ({ default: m.ShutdownSweepView }))
+);
+const CampusWrappedModal = lazy(() =>
+  import('./CampusWrappedModal').then((m) => ({ default: m.CampusWrappedModal }))
+);
+
+function ModuleLoadingFallback() {
+  return (
+    <div className="min-h-[320px] flex flex-col items-center justify-center gap-3 p-8 text-[#52635b]">
+      <div className="w-7 h-7 rounded-full border-2 border-[#1b4d3a]/25 border-t-[#1b4d3a] animate-spin" />
+      <div className="text-xs font-medium">Loading view...</div>
+    </div>
+  );
+}
 
 const NAV_GROUPS: Array<{
   title: string;
@@ -168,6 +283,7 @@ const NAV_GROUPS: Array<{
       { id: 'electricity', label: 'Electricity Audit', icon: Zap },
       { id: 'water', label: 'Water Audit', icon: Droplets },
       { id: 'waste', label: 'Waste Management', icon: Recycle },
+      { id: 'waste_sorter', label: 'Which Bin? AI Sorter', icon: Camera },
       { id: 'canteen_waste', label: 'Canteen Food & Plastic', icon: Utensils },
       { id: 'data_manager', label: 'Data Manager (CSV/XLSX)', icon: Upload },
       { id: 'occupancy', label: 'Occupancy Management', icon: Users },
@@ -202,6 +318,8 @@ const NAV_GROUPS: Array<{
       { id: 'tasks', label: 'Conservation Tasks', icon: CheckSquare },
       { id: 'interventions', label: 'Impact Tracker', icon: TrendingUp },
       { id: 'campaigns', label: 'Eco Campaigns', icon: Megaphone },
+      { id: 'zero_waste_events', label: 'Zero-Waste Events', icon: Leaf },
+      { id: 'shutdown_sweep', label: '8 PM Shutdown Sweep', icon: Moon },
       { id: 'power_down', label: 'Power-Down Challenge', icon: ZapOff },
       { id: 'eco_rewards', label: 'Eco-Rewards Desk', icon: Gift },
       { id: 'mobility_planner', label: 'Carpool & EV Planner', icon: Car },
@@ -526,6 +644,22 @@ export function PlatformShell() {
     </div>
   );
 
+  const isPublicMode = useMemo(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('public') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
+
+  if (isPublicMode && activeModule === 'public_scorecard') {
+    return (
+      <Suspense fallback={<ModuleLoadingFallback />}>
+        <PublicScorecardView standalone isPublicOnly />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="min-h-screen flex bg-[#f6f8f5] text-[#10201a]">
       {/* Desktop Sidebar */}
@@ -633,17 +767,21 @@ export function PlatformShell() {
             {roleConfig.canExportReports && (
               <button
                 type="button"
-                onClick={() =>
-                  exportAuditPdf({
-                    buildings,
-                    logs,
-                    anomalies,
-                    tasks,
-                    settings,
-                    changeRecords,
-                    assumptions: auditAssumptions,
-                  })
-                }
+                onClick={() => {
+                  void import('../../lib/exports')
+                    .then(({ exportAuditPdf }) =>
+                      exportAuditPdf({
+                        buildings,
+                        logs,
+                        anomalies,
+                        tasks,
+                        settings,
+                        changeRecords,
+                        assumptions: auditAssumptions,
+                      })
+                    )
+                    .catch(() => showToast('Could not generate PDF report'));
+                }}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
               >
                 {t('platform.pdfReport')}
@@ -712,6 +850,7 @@ export function PlatformShell() {
             </div>
           )}
 
+          <Suspense fallback={<ModuleLoadingFallback />}>
           {isModuleAllowed && activeModule === 'overview' && !showClassicOverview && roleMode === 'manage' && (
             <AdminHomeDashboard onShowClassicOverview={() => setShowClassicOverview(true)} />
           )}
@@ -774,7 +913,10 @@ export function PlatformShell() {
                   <button
                     type="button"
                     onClick={() => {
-                      void exportAuditExcel(buildings, logs, tasks, changeRecords, auditAssumptions)
+                      void import('../../lib/exports')
+                        .then(({ exportAuditExcel }) =>
+                          exportAuditExcel(buildings, logs, tasks, changeRecords, auditAssumptions)
+                        )
                         .then(() => showToast('Downloaded Excel Workbook'))
                         .catch(() => showToast('Could not generate Excel workbook'));
                     }}
@@ -909,6 +1051,9 @@ export function PlatformShell() {
           {isModuleAllowed && activeModule === 'bill_scanner' && <BillScannerPanel />}
           {isModuleAllowed && activeModule === 'bill_reconciliation' && <BillReconciliationView />}
           {isModuleAllowed && activeModule === 'canteen_waste' && <CanteenWasteTrackerView />}
+          {isModuleAllowed && activeModule === 'waste_sorter' && <WasteSnapSorterPanel />}
+          {isModuleAllowed && activeModule === 'zero_waste_events' && <ZeroWasteEventsView />}
+          {isModuleAllowed && activeModule === 'shutdown_sweep' && <ShutdownSweepView />}
           {isModuleAllowed && activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
           {isModuleAllowed && activeModule === 'solar_battery' && <SolarBatterySimulatorView />}
           {isModuleAllowed && activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
@@ -959,6 +1104,9 @@ export function PlatformShell() {
             activeModule !== 'bill_scanner' &&
             activeModule !== 'bill_reconciliation' &&
             activeModule !== 'canteen_waste' &&
+            activeModule !== 'waste_sorter' &&
+            activeModule !== 'zero_waste_events' &&
+            activeModule !== 'shutdown_sweep' &&
             activeModule !== 'solar_rainwater' &&
             activeModule !== 'solar_battery' &&
             activeModule !== 'net_zero' &&
@@ -979,15 +1127,24 @@ export function PlatformShell() {
             activeModule !== 'naac_binder' &&
             activeModule !== 'monte_carlo' &&
             activeModule !== 'peer_benchmark' && <OperationsViews module={activeModule} />}
+          </Suspense>
         </main>
       </div>
 
-      <CommandPaletteModal
-        open={commandOpen}
-        onClose={() => setCommandOpen(false)}
-        modules={paletteModules}
-      />
-      <CampusWrappedModal open={wrappedOpen} onClose={() => setWrappedOpen(false)} />
+      {commandOpen && (
+        <Suspense fallback={null}>
+          <CommandPaletteModal
+            open={commandOpen}
+            onClose={() => setCommandOpen(false)}
+            modules={paletteModules}
+          />
+        </Suspense>
+      )}
+      {wrappedOpen && (
+        <Suspense fallback={null}>
+          <CampusWrappedModal open={wrappedOpen} onClose={() => setWrappedOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

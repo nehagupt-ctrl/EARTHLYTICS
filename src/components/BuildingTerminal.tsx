@@ -27,6 +27,7 @@ import { computeBuildingGreenGrade, getSpotIssueMeta } from '../lib/campusExperi
 import { exportAuditExcel, exportAuditPdf } from '../lib/exports';
 import { BuildingPortrait } from './PixelArt';
 import { EarthPopupFrame } from './EarthPopupFrame';
+import { FloorAuditChecklist } from './FloorAuditChecklist';
 import type { CampusBuilding } from '../types/earthlytics';
 
 export function BuildingTerminal() {
@@ -303,7 +304,7 @@ export function BuildingTerminal() {
                 tab === 'rooms' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
               }`}
             >
-              Interior Spaces & Tips
+              Floor Audit &amp; Spaces
             </button>
             {building.isConcept && (
               <button
@@ -372,29 +373,32 @@ export function BuildingTerminal() {
           )}
 
           {tab === 'rooms' && (
-            <div className="grid md:grid-cols-2 gap-4">
-              <div className="bg-white border border-[#d9e2dc] rounded-lg p-4">
-                <div className="flex items-center gap-2 text-[#10201a] font-bold text-sm mb-3">
-                  <Building2 className="w-4 h-4 text-[#1b4d3a]" />
-                  Key Interior Spaces
+            <div className="space-y-5">
+              <FloorAuditChecklist building={building} baseGradeScore={greenGrade.score} />
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="bg-white border border-[#d9e2dc] rounded-lg p-4">
+                  <div className="flex items-center gap-2 text-[#10201a] font-bold text-sm mb-3">
+                    <Building2 className="w-4 h-4 text-[#1b4d3a]" />
+                    Key Interior Spaces
+                  </div>
+                  <ul className="space-y-2 text-xs text-[#52635b]">
+                    {building.interiorRooms.map((room) => (
+                      <li key={room} className="pb-2 border-b border-[#f0f4f1] last:border-b-0 last:pb-0 text-[#10201a]">
+                        {room}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="space-y-2 text-xs text-[#52635b]">
-                  {building.interiorRooms.map((room) => (
-                    <li key={room} className="pb-2 border-b border-[#f0f4f1] last:border-b-0 last:pb-0 text-[#10201a]">
-                      {room}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="bg-white border border-[#d9e2dc] rounded-lg p-4">
-                <h3 className="text-sm font-bold text-[#10201a] mb-3">Conservation Guidance</h3>
-                <ul className="space-y-2.5 text-xs text-[#52635b] leading-relaxed">
-                  {building.tips.map((tip) => (
-                    <li key={tip} className="bg-[#f6f8f5] p-3 rounded border border-[#d9e2dc]">
-                      {tip}
-                    </li>
-                  ))}
-                </ul>
+                <div className="bg-white border border-[#d9e2dc] rounded-lg p-4">
+                  <h3 className="text-sm font-bold text-[#10201a] mb-3">Conservation Guidance</h3>
+                  <ul className="space-y-2.5 text-xs text-[#52635b] leading-relaxed">
+                    {building.tips.map((tip) => (
+                      <li key={tip} className="bg-[#f6f8f5] p-3 rounded border border-[#d9e2dc]">
+                        {tip}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
           )}

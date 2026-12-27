@@ -48,6 +48,8 @@ import {
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { exportAuditExcel, exportAuditPdf } from '../../lib/exports';
+import { buildCampusImpactReceipts } from '../../lib/impactReceipts';
+import { ImpactReceiptsStrip } from '../ImpactReceiptsStrip';
 import type { BuildingCategory } from '../../types/earthlytics';
 
 const NON_CONCEPT_EXCLUDE = new Set<BuildingCategory>(['solar', 'recycling', 'water_zone']);
@@ -66,6 +68,7 @@ export function AdminHomeDashboard({ onShowClassicOverview }: RoleDashboardProps
     changeRecords,
     fieldReadings,
     auditAssumptions,
+    interventions,
     isAdminVerified,
     cloudSyncStatus,
     reviewFieldReading,
@@ -73,6 +76,11 @@ export function AdminHomeDashboard({ onShowClassicOverview }: RoleDashboardProps
     setActiveModule,
     setSelectedBuildingId,
   } = useEarthlytics();
+
+  const impactReceipts = useMemo(
+    () => buildCampusImpactReceipts({ buildings, logs, interventions }),
+    [buildings, logs, interventions]
+  );
 
   const months = useMemo(() => [...new Set(logs.map((l) => l.month))].sort(), [logs]);
   const latestMonth = months[months.length - 1] || '2026-12';
@@ -219,6 +227,8 @@ export function AdminHomeDashboard({ onShowClassicOverview }: RoleDashboardProps
           </div>
         </div>
       </section>
+
+      <ImpactReceiptsStrip receipts={impactReceipts} />
 
       {/* Main Split Workbench: Live Approval Inbox + Top Spend Watchlist */}
       <div className="grid lg:grid-cols-3 gap-5">
@@ -411,10 +421,16 @@ export function ViewerHomeDashboard({ onShowClassicOverview }: RoleDashboardProp
     tasks,
     settings,
     changeRecords,
+    interventions,
     auditAssumptions,
     setActiveModule,
     setAccessModalOpen,
   } = useEarthlytics();
+
+  const impactReceipts = useMemo(
+    () => buildCampusImpactReceipts({ buildings, logs, interventions }),
+    [buildings, logs, interventions]
+  );
 
   const months = useMemo(() => [...new Set(logs.map((l) => l.month))].sort(), [logs]);
   const latestMonth = months[months.length - 1] || '2026-12';
@@ -589,6 +605,8 @@ export function ViewerHomeDashboard({ onShowClassicOverview }: RoleDashboardProp
         </div>
       </div>
 
+      <ImpactReceiptsStrip receipts={impactReceipts} />
+
       {/* Dual Charts */}
       <div className="grid lg:grid-cols-2 gap-5">
         <div className="bg-white border border-[#cce0e8] rounded-xl p-5">
@@ -677,6 +695,9 @@ export function ViewerHomeDashboard({ onShowClassicOverview }: RoleDashboardProp
 export function StudentHomeDashboard({ onShowClassicOverview }: RoleDashboardProps) {
   const {
     user,
+    buildings,
+    logs,
+    interventions,
     ecoProgress,
     fieldReadings,
     tasks,
@@ -684,6 +705,11 @@ export function StudentHomeDashboard({ onShowClassicOverview }: RoleDashboardPro
     setActiveModule,
     setActivePage,
   } = useEarthlytics();
+
+  const impactReceipts = useMemo(
+    () => buildCampusImpactReceipts({ buildings, logs, interventions }),
+    [buildings, logs, interventions]
+  );
 
   const xp = ecoProgress.xp;
   const level =
@@ -835,6 +861,12 @@ export function StudentHomeDashboard({ onShowClassicOverview }: RoleDashboardPro
           );
         })}
       </div>
+
+      <ImpactReceiptsStrip
+        receipts={impactReceipts}
+        title="Our Campus Impact So Far"
+        subtitle="See how student audits and conservation actions add up every month"
+      />
 
       {/* Main Student Workbench: My Submissions + Department Leaderboard */}
       <div className="grid lg:grid-cols-3 gap-5">

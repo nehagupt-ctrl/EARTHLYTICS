@@ -801,3 +801,91 @@ export function buildResourceFlows(scene: THREE.Scene, handles: BuildingMeshHand
 
   return flows;
 }
+
+export interface CampusLampHandle {
+  bulbMat: THREE.MeshStandardMaterial;
+  poolMat: THREE.MeshBasicMaterial;
+  pointLights: THREE.PointLight[];
+}
+
+export function buildCampusStreetLamps(scene: THREE.Scene): CampusLampHandle {
+  const poleMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.55,
+    metalness: 0.65,
+  });
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfef9c3,
+    emissive: 0xfde047,
+    emissiveIntensity: 0,
+    roughness: 0.2,
+    metalness: 0.0,
+  });
+  const poolMat = new THREE.MeshBasicMaterial({
+    color: 0xfde047,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+
+  const positions: Array<[number, number]> = [
+    [-22, 16],
+    [-12, 16],
+    [-2, 16],
+    [8, 16],
+    [18, 16],
+    [-18, 4],
+    [-6, 4],
+    [6, 4],
+    [18, 4],
+    [-18, -8],
+    [-6, -8],
+    [6, -8],
+    [18, -8],
+    [-28, -2],
+    [28, 10],
+    [0, 26],
+  ];
+
+  const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 4.6, 6);
+  const capGeo = new THREE.CylinderGeometry(0.45, 0.28, 0.24, 8);
+  const bulbGeo = new THREE.SphereGeometry(0.28, 10, 10);
+  const poolGeo = new THREE.CircleGeometry(4.4, 20);
+
+  const group = new THREE.Group();
+  positions.forEach(([x, z]) => {
+    const pole = new THREE.Mesh(poleGeo, poleMat);
+    pole.position.set(x, 2.3, z);
+
+    const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+    bulb.position.set(x, 4.65, z);
+
+    const cap = new THREE.Mesh(capGeo, poleMat);
+    cap.position.set(x, 4.92, z);
+
+    const pool = new THREE.Mesh(poolGeo, poolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(x, 0.08, z);
+
+    group.add(pole, bulb, cap, pool);
+  });
+  scene.add(group);
+
+  // 4 warm local pools across the main campus zones (active at night/sunset)
+  const lightSpots: Array<[number, number, number]> = [
+    [-14, 6.2, 10],
+    [10, 6.2, 10],
+    [-10, 6.2, -6],
+    [14, 6.2, -6],
+  ];
+  const pointLights = lightSpots.map(([x, y, z]) => {
+    const pl = new THREE.PointLight(0xffd27d, 0, 38, 1.5);
+    pl.position.set(x, y, z);
+    scene.add(pl);
+    return pl;
+  });
+
+  return { bulbMat, poolMat, pointLights };
+}
+

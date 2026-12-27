@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  Box,
   Building2,
   CloudRain,
   Compass,
@@ -29,6 +30,9 @@ import { soundEngine } from '../lib/sound';
 import { EarthlyticsLogoBadge, GuidePixelSprite } from './PixelArt';
 import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from './EarthPopupFrame';
 import { ThemeToggle } from './ThemeToggle';
+import { useTheme } from '../hooks/useTheme';
+import { useBengaluruWeather } from '../hooks/useBengaluruWeather';
+import { computeSolarAndRainAutopilot } from '../lib/impactReceipts';
 import type { CampusBuilding, GuideNPC } from '../types/earthlytics';
 
 type SkyMood = 'day' | 'sunset' | 'night';
@@ -197,10 +201,31 @@ export function HomeScreen() {
     t,
   } = useEarthlytics();
 
-  const [sky, setSky] = useState<SkyMood>('day');
+  const { isDark } = useTheme();
+  const { data: liveWeather } = useBengaluruWeather();
+  const [sky, setSky] = useState<SkyMood>(isDark ? 'night' : 'day');
   const [weather, setWeather] = useState<WeatherMode>('sunny');
+  const [autoWeather, setAutoWeather] = useState(true);
   const [season, setSeason] = useState<SeasonTheme>('regular');
   const [sfxOn, setSfxOn] = useState(false);
+
+  const weatherAutopilot = useMemo(
+    () => (liveWeather ? computeSolarAndRainAutopilot(liveWeather, buildings) : null),
+    [liveWeather, buildings]
+  );
+
+  useEffect(() => {
+    setSky(isDark ? 'night' : 'day');
+    if (!isDark && !autoWeather) {
+      setWeather('sunny');
+    }
+  }, [isDark, autoWeather]);
+
+  useEffect(() => {
+    if (autoWeather && weatherAutopilot) {
+      setWeather(weatherAutopilot.suggestedWeather);
+    }
+  }, [autoWeather, weatherAutopilot]);
 
   const [panoramaFailed, setPanoramaFailed] = useState(false);
   const [infoBuilding, setInfoBuilding] = useState<CampusBuilding | null>(null);
@@ -252,6 +277,7 @@ export function HomeScreen() {
       setRainbowVisible(true);
       window.setTimeout(() => setRainbowVisible(false), 6500);
     }
+    setAutoWeather(false);
     setWeather(next);
     soundEngine.playChime(next === 'monsoon' ? 390 : 620);
   };
@@ -295,10 +321,10 @@ export function HomeScreen() {
 
   const skyFilterClass =
     sky === 'night'
-      ? 'brightness-[0.50] saturate-[0.78] hue-rotate-[12deg]'
+      ? 'brightness-[0.38] contrast-[1.08] saturate-[0.72] hue-rotate-[18deg]'
       : sky === 'sunset'
         ? 'brightness-[0.9] sepia-[0.28] saturate-[1.32] hue-rotate-[-12deg]'
-        : 'brightness-[0.98] saturate-[1.02]';
+        : 'brightness-[1.08] contrast-[1.02] saturate-[1.10]';
 
   const seasonOverlay =
     season === 'earth_day'
@@ -324,6 +350,8 @@ export function HomeScreen() {
         <img
           src={CAMPUS_ASSETS.homePanorama}
           alt="Sunlit 16-bit pixel-art panorama of Acharya Bangalore B-School Bengaluru campus"
+          fetchPriority="high"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setPanoramaFailed(true)}
           className={`fixed inset-0 w-full h-full object-cover pixelated transition-all duration-700 ${skyFilterClass}`}
@@ -336,38 +364,100 @@ export function HomeScreen() {
       <div className={`fixed inset-0 pointer-events-none transition-colors duration-700 ${seasonOverlay}`} />
       <div
         className={`fixed inset-0 pointer-events-none transition-opacity duration-700 ${
-          sky === 'night' ? 'bg-[#0b1730]/45 opacity-100' : sky === 'sunset' ? 'bg-orange-900/20 opacity-100' : 'opacity-0'
+          sky === 'night'
+            ? 'bg-[#060f24]/56 opacity-100'
+            : sky === 'sunset'
+              ? 'bg-orange-900/22 opacity-100'
+              : 'bg-gradient-to-b from-[#fef08a]/12 via-transparent to-transparent opacity-100'
         }`}
       />
-      <div className="fixed inset-0 pointer-events-none bg-gradient-to-b from-[#10201a]/28 via-transparent to-[#10201a]/38" />
+      <div className="fixed inset-0 pointer-events-none bg-gradient-to-b from-[#10201a]/24 via-transparent to-[#10201a]/38" />
 
-      {/* Twinkling stars & glowing fireflies at night */}
+      {/* Twinkling stars, crescent moon, warm campus night lights & glowing fireflies */}
       {sky === 'night' && (
         <div className="fixed inset-0 pointer-events-none overflow-hidden z-10">
-          {Array.from({ length: 22 }).map((_, i) => (
+          {/* Glowing Crescent Moon */}
+          <div
+            className="absolute right-[14%] top-[13%] sm:right-[18%] sm:top-[15%] w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-[#fef9c3] shadow-[0_0_32px_rgba(254,249,195,0.85),0_0_72px_rgba(147,197,253,0.45)]"
+            aria-hidden="true"
+          >
+            <div className="absolute -top-1 -right-1 w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-[#0a1630]" />
+          </div>
+
+          {Array.from({ length: 28 }).map((_, i) => (
             <div
               key={`star-${i}`}
-              className="absolute w-1.5 h-1.5 bg-[#fef9c3] animate-ambient"
+              className="absolute w-1.5 h-1.5 rounded-[1px] bg-[#fef9c3] shadow-[0_0_6px_#fef9c3] animate-ambient"
               style={{
                 left: `${(i * 19 + 4) % 96}%`,
-                top: `${(i * 11 + 6) % 30}%`,
+                top: `${(i * 11 + 5) % 32}%`,
                 animationName: 'fireflyGlow',
                 animationDuration: `${2 + (i % 3)}s`,
                 animationTimingFunction: 'ease-in-out',
                 animationIterationCount: 'infinite',
-                animationDelay: `${i * 0.15}s`,
+                animationDelay: `${i * 0.14}s`,
               }}
             />
           ))}
-          {Array.from({ length: 12 }).map((_, i) => (
+
+          {/* Warm building window glow pools when campus lights are ON */}
+          {[
+            { x: 14, y: 60, size: 150 },
+            { x: 40, y: 50, size: 185 },
+            { x: 63, y: 46, size: 165 },
+            { x: 85, y: 43, size: 170 },
+            { x: 26, y: 74, size: 135 },
+            { x: 78, y: 74, size: 140 },
+          ].map((glow, i) => (
+            <div
+              key={`blight-${i}`}
+              className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full animate-ambient"
+              style={{
+                left: `${glow.x}%`,
+                top: `${glow.y}%`,
+                width: `${glow.size}px`,
+                height: `${glow.size}px`,
+                background:
+                  'radial-gradient(circle, rgba(253,224,71,0.42) 0%, rgba(251,191,36,0.20) 38%, rgba(251,146,60,0) 74%)',
+                animationName: 'sunbeamPulse',
+                animationDuration: `${4.5 + (i % 3) * 0.8}s`,
+                animationTimingFunction: 'ease-in-out',
+                animationIterationCount: 'infinite',
+                animationDelay: `${i * -0.5}s`,
+              }}
+            />
+          ))}
+
+          {/* Glowing walkway streetlamp bulbs */}
+          {[
+            { x: 19, y: 66 },
+            { x: 31, y: 61 },
+            { x: 48, y: 59 },
+            { x: 56, y: 55 },
+            { x: 68, y: 62 },
+            { x: 82, y: 64 },
+            { x: 37, y: 74 },
+            { x: 60, y: 73 },
+          ].map((lamp, i) => (
+            <div
+              key={`lamp-${i}`}
+              className="hidden sm:flex flex-col items-center absolute -translate-x-1/2 -translate-y-full"
+              style={{ left: `${lamp.x}%`, top: `${lamp.y}%` }}
+            >
+              <div className="w-3 h-3 rounded-full bg-[#fef9c3] shadow-[0_0_12px_4px_rgba(253,224,71,0.9),0_0_32px_12px_rgba(251,191,36,0.45)]" />
+              <div className="w-0.5 h-6 bg-[#1e293b]/85" />
+            </div>
+          ))}
+
+          {Array.from({ length: 14 }).map((_, i) => (
             <div
               key={`ff-${i}`}
-              className="absolute w-2 h-2 rounded-full bg-[#facc15] shadow-[0_0_8px_#facc15] animate-ambient"
+              className="absolute w-2 h-2 rounded-full bg-[#facc15] shadow-[0_0_10px_#facc15] animate-ambient"
               style={{
                 left: `${(i * 13 + 8) % 92}%`,
-                top: `${48 + (i * 7) % 38}%`,
+                top: `${46 + (i * 7) % 38}%`,
                 animationName: 'fireflyGlow',
-                animationDuration: `${2.5 + (i % 2)}s`,
+                animationDuration: `${2.4 + (i % 2)}s`,
                 animationTimingFunction: 'ease-in-out',
                 animationIterationCount: 'infinite',
                 animationDelay: `${i * 0.25}s`,
@@ -659,15 +749,15 @@ export function HomeScreen() {
       </button>
 
       {/* FLOATING ROUNDED DARK-FOREST NAVBAR */}
-      <header className="fixed top-3 inset-x-3 sm:inset-x-8 z-40 animate-enter-down">
-        <div className="mx-auto max-w-[1440px] flex items-center justify-between gap-4 px-4 sm:px-5 py-2.5 rounded-2xl bg-[#162922]/94 backdrop-blur-md border border-[#f5e3a3]/28 shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
+      <header className="fixed top-2.5 sm:top-3 inset-x-2.5 sm:inset-x-8 z-40 animate-enter-down">
+        <div className="mx-auto max-w-[1440px] flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-5 py-2 sm:py-2.5 rounded-2xl bg-[#162922]/94 backdrop-blur-md border border-[#f5e3a3]/28 shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
           <button
             type="button"
             onClick={() => setActivePage('home')}
-            className="flex items-center gap-3 shrink-0 cursor-pointer"
+            className="flex items-center gap-2 sm:gap-3 shrink-0 cursor-pointer"
           >
-            <EarthlyticsLogoBadge size={34} />
-            <span className="font-pixel-title text-xs sm:text-[13px] text-[#f7f4e8] tracking-wider whitespace-nowrap">
+            <EarthlyticsLogoBadge size={30} />
+            <span className="font-pixel-title text-[11px] sm:text-[13px] text-[#f7f4e8] tracking-wider whitespace-nowrap">
               EARTHLYTICS
             </span>
           </button>
@@ -689,6 +779,17 @@ export function HomeScreen() {
               className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {t('nav.exploreCampus')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playChime(700);
+                navigateToModule('campus_3d');
+              }}
+              className="inline-flex items-center gap-1.5 hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Box className="w-3.5 h-3.5 text-[#facc15]" />
+              3D View
             </button>
             <button
               type="button"
@@ -721,14 +822,15 @@ export function HomeScreen() {
             </button>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <ThemeToggle variant="home" />
             <button
               type="button"
               onClick={() => setAccessModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-[11px] font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-[10px] sm:text-[11px] font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {t('cta.getStarted')}
+              <span className="hidden sm:inline">{t('cta.getStarted')}</span>
+              <span className="sm:hidden">Portal</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -736,7 +838,7 @@ export function HomeScreen() {
       </header>
 
       {/* RIGHT-ALIGNED ATMOSPHERIC TOOLBAR CHIPS */}
-      <div className="fixed top-[78px] right-3 sm:right-8 z-30 flex items-center gap-1.5 overflow-x-auto max-w-[calc(100vw-24px)] pb-1 animate-enter-down">
+      <div className="fixed top-[66px] md:top-[78px] inset-x-2.5 md:left-auto md:right-8 z-30 flex items-center gap-1.5 overflow-x-auto md:max-w-[calc(100vw-24px)] pb-1 animate-enter-down">
         <button
           type="button"
           onClick={cycleSky}
@@ -755,6 +857,7 @@ export function HomeScreen() {
         <button
           type="button"
           onClick={cycleWeather}
+          title={autoWeather ? 'Synced to live Bengaluru weather — click to override' : 'Manual weather override — click to cycle'}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
         >
           {weather === 'sunny' ? (
@@ -766,6 +869,38 @@ export function HomeScreen() {
           )}
           {weather.toUpperCase()}
         </button>
+
+        {liveWeather && (
+          <button
+            type="button"
+            onClick={() => {
+              const next = !autoWeather;
+              setAutoWeather(next);
+              if (next && weatherAutopilot) {
+                setWeather(weatherAutopilot.suggestedWeather);
+                showToast(`Live weather sync ON · ${liveWeather.temperatureC}°C ${liveWeather.conditionLabel}`);
+              } else {
+                showToast('Manual weather mode enabled');
+              }
+            }}
+            title={`Andrahalli / ABBS Live: ${liveWeather.temperatureC}°C, ${liveWeather.conditionLabel}, Cloud ${liveWeather.cloudCoverPct}%`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer ${
+              autoWeather
+                ? 'bg-[#1b4d3a]/95 border-[#86efac]/70 text-[#dcfce7]'
+                : 'bg-[#162922]/92 border-[#f5e3a3]/28 text-[#cbd5ce]'
+            }`}
+          >
+            {weatherAutopilot?.isRainingNow ? (
+              <CloudRain className="w-3 h-3 text-[#7dd3fc]" />
+            ) : (
+              <Sun className="w-3 h-3 text-[#facc15]" />
+            )}
+            <span>
+              {autoWeather ? 'LIVE ' : ''}
+              {Math.round(liveWeather.temperatureC)}°C
+            </span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -853,7 +988,7 @@ export function HomeScreen() {
       </div>
 
       {/* LEFT FLOATING DARK-FOREST HERO CARD */}
-      <section className="fixed top-[120px] md:top-[82px] left-3 sm:left-5 z-30 w-[calc(100vw-24px)] max-w-[360px] lg:max-w-[344px] rounded-2xl bg-[#182c24]/92 backdrop-blur-md border border-[#f5e3a3]/24 p-4 sm:p-4.5 shadow-[0_14px_38px_rgba(0,0,0,0.5)] animate-enter-hero">
+      <section className="fixed top-[108px] inset-x-2.5 md:top-[82px] md:left-5 md:right-auto z-30 md:w-[344px] rounded-2xl bg-[#182c24]/92 backdrop-blur-md border border-[#f5e3a3]/24 p-3.5 sm:p-4.5 shadow-[0_14px_38px_rgba(0,0,0,0.5)] animate-enter-hero">
         <div className="flex items-center gap-3">
           <EarthlyticsLogoBadge size={38} />
           <div>
@@ -881,6 +1016,17 @@ export function HomeScreen() {
           >
             <Gamepad2 className="w-3.5 h-3.5" />
             {t('cta.exploreCampus')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playChime(700);
+              navigateToModule('campus_3d');
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1b4d3a] hover:bg-[#24664d] border border-[#86efac]/45 text-[#facc15] font-pixel-ui text-[11px] font-bold shadow-[0_2px_0_#0d261c] transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Box className="w-3.5 h-3.5" />
+            3D View
           </button>
           <button
             type="button"
@@ -1037,7 +1183,7 @@ export function HomeScreen() {
               animationIterationCount: 'infinite',
               animationDelay: `${idx * -0.65}s`,
             }}
-            className={`fixed z-20 flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#162922]/94 border ${
+            className={`hidden md:flex fixed z-20 items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#162922]/94 border ${
               openAlertCount > 0 ? 'border-[#f87171]' : 'border-[#e6ad3a]/55'
             } text-left transition-colors hover:border-[#facc15] cursor-pointer animate-ambient ${plaque.ring} ${
               isTourSpot ? 'ring-4 ring-[#facc15]' : ''
@@ -1081,7 +1227,7 @@ export function HomeScreen() {
               animationIterationCount: 'infinite',
               animationDelay: `${idx * -1.4}s`,
             }}
-            className="fixed z-20 flex flex-col items-center cursor-pointer group animate-ambient"
+            className="hidden md:flex fixed z-20 flex-col items-center cursor-pointer group animate-ambient"
             aria-label={`Talk to guide ${spot.label}`}
           >
             {isSayingHello && (
@@ -1130,7 +1276,7 @@ export function HomeScreen() {
           soundEngine.playChime(520);
         }}
         style={{ left: '8%', top: '76.5%' }}
-        className="fixed z-20 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer group hover:scale-105 transition-transform"
+        className="hidden md:flex fixed z-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center cursor-pointer group hover:scale-105 transition-transform"
         aria-label="Open Eco Notice Board"
       >
         <svg width="56" height="54" viewBox="0 0 24 24" className="pixelated drop-shadow-[0_4px_4px_rgba(0,0,0,0.55)]" shapeRendering="crispEdges">
@@ -1161,7 +1307,7 @@ export function HomeScreen() {
           animationTimingFunction: 'ease-in-out',
           animationIterationCount: 'infinite',
         }}
-        className="fixed z-20 cursor-pointer animate-ambient"
+        className="hidden md:block fixed z-20 cursor-pointer animate-ambient"
       >
         {catMeow && (
           <div className="font-pixel-ui text-[9px] bg-white text-[#10201a] px-2 py-0.5 rounded border border-[#10201a] -mt-6 mb-1 whitespace-nowrap">
@@ -1205,13 +1351,117 @@ export function HomeScreen() {
               animationTimingFunction: 'ease-in-out',
               animationIterationCount: 'infinite',
             }}
-            className="fixed z-20 w-3.5 h-3.5 rounded-[3px] border-2 cursor-pointer hover:scale-125 transition-transform animate-ambient"
+            className="hidden md:block fixed z-20 w-3.5 h-3.5 rounded-[3px] border-2 cursor-pointer hover:scale-125 transition-transform animate-ambient"
           />
         );
       })}
 
-      {/* BOTTOM BAR: LEFT METRICS STRIP + RIGHT GUIDES BAR & COMPASS */}
-      <footer className="fixed bottom-3 inset-x-3 sm:inset-x-8 z-30 flex flex-wrap items-end justify-between gap-3 pointer-events-none animate-enter-up">
+      {/* CLEAN MOBILE QUICK DOCK (non-overlapping phone layout) */}
+      <div className="md:hidden fixed bottom-2.5 inset-x-2.5 z-30 flex flex-col gap-2 animate-enter-up">
+        {/* Scrollable Campus Building Hotspots */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {PLAQUES.map((plaque) => {
+            const Icon = plaque.icon;
+            const b = buildings.find((item) => item.id === plaque.buildingId);
+            if (!b) return null;
+            const openAlertCount =
+              anomalies.filter((a) => a.buildingId === b.id && a.status !== 'resolved').length +
+              spotIssues.filter((s) => s.buildingId === b.id && s.status === 'open').length;
+            return (
+              <button
+                key={`mob-${plaque.buildingId}`}
+                type="button"
+                onClick={() => {
+                  setInfoBuilding(b);
+                  soundEngine.playChime(600);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#162922]/94 border ${
+                  openAlertCount > 0 ? 'border-[#f87171]' : 'border-[#e6ad3a]/45'
+                } text-[#f7f4e8] shrink-0 shadow-md cursor-pointer`}
+              >
+                <Icon className="w-3.5 h-3.5 text-[#facc15]" />
+                <span className="font-pixel-ui text-[9px] font-bold whitespace-nowrap">{plaque.title}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Compact 4-Column Live Metrics */}
+        <div className="grid grid-cols-4 gap-1.5">
+          <button
+            type="button"
+            onClick={() => navigateToModule('electricity')}
+            className="flex flex-col items-center py-1.5 px-1 rounded-xl bg-[#162922]/94 border border-[#f5e3a3]/25 text-[#f7f4e8] shadow-md cursor-pointer"
+          >
+            <Zap className="w-3.5 h-3.5 text-[#facc15]" />
+            <span className="font-mono-tabular text-[10px] font-bold mt-0.5 leading-none">
+              {metrics.elec.toLocaleString()}
+            </span>
+            <span className="text-[8px] text-[#cbd5ce]">kWh</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToModule('water')}
+            className="flex flex-col items-center py-1.5 px-1 rounded-xl bg-[#162922]/94 border border-[#f5e3a3]/25 text-[#f7f4e8] shadow-md cursor-pointer"
+          >
+            <Droplets className="w-3.5 h-3.5 text-[#38bdf8]" />
+            <span className="font-mono-tabular text-[10px] font-bold mt-0.5 leading-none">
+              {metrics.water.toLocaleString()}
+            </span>
+            <span className="text-[8px] text-[#cbd5ce]">kL</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToModule('waste')}
+            className="flex flex-col items-center py-1.5 px-1 rounded-xl bg-[#162922]/94 border border-[#f5e3a3]/25 text-[#f7f4e8] shadow-md cursor-pointer"
+          >
+            <Recycle className="w-3.5 h-3.5 text-[#4ade80]" />
+            <span className="font-mono-tabular text-[10px] font-bold mt-0.5 leading-none">
+              {metrics.waste.toLocaleString()}
+            </span>
+            <span className="text-[8px] text-[#cbd5ce]">kg</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateToModule('overview')}
+            className="flex flex-col items-center py-1.5 px-1 rounded-xl bg-[#162922]/94 border border-[#f5e3a3]/25 text-[#f7f4e8] shadow-md cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
+            <span className="font-mono-tabular text-[10px] font-bold mt-0.5 leading-none">
+              {metrics.score}%
+            </span>
+            <span className="text-[8px] text-[#cbd5ce]">Score</span>
+          </button>
+        </div>
+
+        {/* Compact Guides + Eco Board Row */}
+        <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-[#162922]/94 border border-[#f5e3a3]/28 shadow-lg overflow-x-auto">
+          {(['eco', 'wattson', 'aqua', 'recy'] as const).map((gId) => (
+            <button
+              key={`mob-g-${gId}`}
+              type="button"
+              onClick={() => openGuideById(gId)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#20382e] border border-[#f5e3a3]/22 text-[#f7f4e8] font-pixel-ui text-[9px] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <GuidePixelSprite guideId={gId} size={16} headOnly />
+              {gId.toUpperCase()}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setNoticeOpen(true);
+              soundEngine.playChime(520);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5c381f]/90 border border-[#e6ad3a]/55 text-[#fef3c7] font-pixel-ui text-[9px] whitespace-nowrap shrink-0 cursor-pointer ml-auto"
+          >
+            Board
+          </button>
+        </div>
+      </div>
+
+      {/* DESKTOP BOTTOM BAR: LEFT METRICS STRIP + RIGHT GUIDES BAR & COMPASS */}
+      <footer className="hidden md:flex fixed bottom-3 inset-x-8 z-30 flex-wrap items-end justify-between gap-3 pointer-events-none animate-enter-up">
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           <button
             type="button"

@@ -393,7 +393,7 @@ function getInitialRoute(): {
     if (params.get('kiosk') === '1') {
       return { page: 'kiosk', module: 'overview', qrBuildingCode, qrResource, openSpotOnLoad: false };
     }
-    if (params.get('scorecard') === '1') {
+    if (params.get('scorecard') === '1' || params.get('public') === '1') {
       return { page: 'platform', module: 'public_scorecard', qrBuildingCode, qrResource, openSpotOnLoad: false };
     }
     if (modParam && VALID_MODULES.has(modParam)) {

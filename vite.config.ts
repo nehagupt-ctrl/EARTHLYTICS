@@ -55,7 +55,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          maximumFileSizeToCacheInBytes: 24 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          globIgnores: ['assets/aistudio/**', 'src/assets/**', 'assets/CampusExplorer-*.js', 'assets/CampusTwin3DView-*.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallbackDenylist: [/^\/api\//, /^\/sw\.js$/],
           runtimeCaching: [
@@ -134,6 +135,21 @@ export default defineConfig(() => {
         'three/addons/environments/RoomEnvironment.js',
         'phaser',
       ],
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (
+              id.includes("node_modules/recharts") ||
+              id.includes("node_modules/d3-") ||
+              id.includes("node_modules/victory-vendor")
+            ) {
+              return "vendor-charts";
+            }
+          },
+        },
+      },
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

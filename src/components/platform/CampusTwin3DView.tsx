@@ -27,6 +27,7 @@ import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { computeAllBuildingHealth, type BuildingHealthResult } from '../../lib/livingCampus';
 import {
   buildCampusBuildings,
+  buildCampusStreetLamps,
   buildCampusTrees,
   buildResourceFlows,
   createCourtTexture,
@@ -175,6 +176,9 @@ export function CampusTwin3DView() {
   useEffect(() => {
     lensRef.current = lens;
   }, [lens]);
+  useEffect(() => {
+    setLighting(themeMode === 'dark' ? 'night' : 'day');
+  }, [themeMode]);
   useEffect(() => {
     lightingRef.current = lighting;
   }, [lighting]);
@@ -357,6 +361,7 @@ export function CampusTwin3DView() {
     handlesRef.current = handles;
 
     treesHandleRef.current = buildCampusTrees(scene, !isSoftwareGl, buildings);
+    const streetLamps = buildCampusStreetLamps(scene);
     const flows: FlowHandle[] = buildResourceFlows(scene, handles);
 
     if (!isSoftwareGl) {
@@ -465,15 +470,26 @@ export function CampusTwin3DView() {
 
       // Update lighting mood smoothly
       const mood = lightingRef.current;
-      const targetBg = mood === 'day' ? 0xd6e8df : mood === 'sunset' ? 0xf2c29b : 0x0b1620;
+      const targetBg = mood === 'day' ? 0xa9d7f5 : mood === 'sunset' ? 0xf2b98a : 0x071226;
       _tmpColor.setHex(targetBg);
       if (scene.background instanceof THREE.Color) scene.background.lerp(_tmpColor, 1 - Math.exp(-3 * dt));
       if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(scene.background as THREE.Color);
 
-      const sunTargetInt = mood === 'day' ? 2.2 : mood === 'sunset' ? 1.85 : 0.45;
+      const sunTargetInt = mood === 'day' ? 2.55 : mood === 'sunset' ? 1.85 : 0.4;
       sunKey.intensity = THREE.MathUtils.damp(sunKey.intensity, sunTargetInt, 3, dt);
-      sunKey.color.lerp(_tmpColor.setHex(mood === 'day' ? 0xfff1d6 : mood === 'sunset' ? 0xffa863 : 0x8fb4e8), 1 - Math.exp(-3 * dt));
-      hemiLight.intensity = THREE.MathUtils.damp(hemiLight.intensity, mood === 'night' ? 0.35 : 0.9, 3, dt);
+      sunKey.color.lerp(_tmpColor.setHex(mood === 'day' ? 0xfff5dc : mood === 'sunset' ? 0xffa65c : 0x8bb4f0), 1 - Math.exp(-3 * dt));
+      hemiLight.intensity = THREE.MathUtils.damp(hemiLight.intensity, mood === 'night' ? 0.22 : mood === 'sunset' ? 0.72 : 1.08, 3, dt);
+      rimLight.intensity = THREE.MathUtils.damp(rimLight.intensity, mood === 'night' ? 0.38 : 0.55, 3, dt);
+
+      // Streetlamps, ground pools, and warm courtyard PointLights
+      const lampBulbTarget = mood === 'night' ? 2.2 : mood === 'sunset' ? 0.85 : 0;
+      const lampPoolTarget = mood === 'night' ? 0.34 : mood === 'sunset' ? 0.12 : 0;
+      const pointTarget = mood === 'night' ? 28 : mood === 'sunset' ? 8 : 0;
+      streetLamps.bulbMat.emissiveIntensity = THREE.MathUtils.damp(streetLamps.bulbMat.emissiveIntensity, lampBulbTarget, 3, dt);
+      streetLamps.poolMat.opacity = THREE.MathUtils.damp(streetLamps.poolMat.opacity, lampPoolTarget, 3, dt);
+      for (const pl of streetLamps.pointLights) {
+        pl.intensity = THREE.MathUtils.damp(pl.intensity, pointTarget, 3, dt);
+      }
 
       // Update lens coloring + beacons + night windows
       const activeLens = lensRef.current;
@@ -511,8 +527,8 @@ export function CampusTwin3DView() {
 
         // Warm lit windows at night
         for (const wm of h.windowMats) {
-          wm.emissive.setHex(mood === 'night' ? 0xfde68a : mood === 'sunset' ? 0xfdba74 : 0x0f2d42);
-          wm.emissiveIntensity = THREE.MathUtils.damp(wm.emissiveIntensity, mood === 'night' ? 0.72 : 0.18, 3, dt);
+          wm.emissive.setHex(mood === 'night' ? 0xfde047 : mood === 'sunset' ? 0xfdba74 : 0x0f2d42);
+          wm.emissiveIntensity = THREE.MathUtils.damp(wm.emissiveIntensity, mood === 'night' ? 1.25 : mood === 'sunset' ? 0.48 : 0.14, 3, dt);
         }
       }
 
@@ -877,7 +893,7 @@ export function CampusTwin3DView() {
         </button>
 
         {hudOpen && (
-          <div className="w-full rounded-xl bg-[#0e1f19]/94 border border-[#facc15]/30 px-3 py-2.5 shadow-2xl flex flex-wrap items-center justify-center gap-2">
+          <div className="w-full rounded-xl bg-[#0e1f19]/94 border border-[#facc15]/30 px-2.5 sm:px-3 py-2 sm:py-2.5 shadow-2xl flex items-center sm:justify-center gap-2 overflow-x-auto sm:flex-wrap max-w-[94vw]">
             {/* Lens Selector */}
             <div className="flex items-center gap-1 bg-black/25 p-0.5 rounded-lg">
               {lensOptions.map((opt) => {

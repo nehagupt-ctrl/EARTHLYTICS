@@ -23,6 +23,9 @@ import { useEarthlytics } from '../context/EarthlyticsContext';
 import { resolveCampusSkyPhase, type SkyTimePhase } from '../lib/campusExperience';
 import { computeLevel } from '../lib/ecoState';
 import { soundEngine } from '../lib/sound';
+import { useTheme } from '../hooks/useTheme';
+import { useBengaluruWeather } from '../hooks/useBengaluruWeather';
+import { computeSolarAndRainAutopilot } from '../lib/impactReceipts';
 import { EcoMascotSVG } from './PixelArt';
 import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from './EarthPopupFrame';
 import type { CampusBuilding, GuideNPC } from '../types/earthlytics';
@@ -69,7 +72,12 @@ export function CampusExplorer() {
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [playerCoords, setPlayerCoords] = useState<{ x: number; y: number }>({ x: 800, y: 735 });
   const [zoomPct, setZoomPct] = useState(100);
-  const [skyMode, setSkyMode] = useState<'auto' | SkyTimePhase>('auto');
+  const { isDark } = useTheme();
+  const [skyMode, setSkyMode] = useState<'auto' | SkyTimePhase>(isDark ? 'night' : 'day');
+
+  useEffect(() => {
+    setSkyMode(isDark ? 'night' : 'day');
+  }, [isDark]);
   const [welcomeOpen, setWelcomeOpen] = useState(true);
   const [visitInfo, setVisitInfo] = useState<{ count: number; isReturning: boolean }>({
     count: 1,
@@ -77,6 +85,9 @@ export function CampusExplorer() {
   });
 
   const activeSkyPhase = resolveCampusSkyPhase(skyMode);
+  const { data: liveWeather } = useBengaluruWeather();
+  const weatherAutopilot = liveWeather ? computeSolarAndRainAutopilot(liveWeather, buildings) : null;
+  const isRainingNow = Boolean(weatherAutopilot?.isRainingNow);
 
   useEffect(() => {
     let nextCount = 1;
@@ -101,6 +112,7 @@ export function CampusExplorer() {
     anomalies,
     spotIssues,
     skyPhase: activeSkyPhase,
+    isRainingNow,
     roleMode,
     outfitColor: ecoProgress.avatar.outfitColor,
     skinTone: ecoProgress.avatar.skinTone,
@@ -111,6 +123,7 @@ export function CampusExplorer() {
     anomalies,
     spotIssues,
     skyPhase: activeSkyPhase,
+    isRainingNow,
     roleMode,
     outfitColor: ecoProgress.avatar.outfitColor,
     skinTone: ecoProgress.avatar.skinTone,
@@ -175,7 +188,9 @@ export function CampusExplorer() {
         windowGlow: Phaser.GameObjects.Rectangle;
       }> = [];
       private skyOverlay!: Phaser.GameObjects.Rectangle;
+      private streetLamps: Array<{ halo: Phaser.GameObjects.Arc; core: Phaser.GameObjects.Arc; bulb: Phaser.GameObjects.Arc }> = [];
       private nightFireflies: Array<{ gfx: Phaser.GameObjects.Arc; bx: number; by: number; phase: number }> = [];
+      private rainDrops: Array<{ gfx: Phaser.GameObjects.Rectangle; speed: number }> = [];
       private lastCoordPush = 0;
 
       constructor() {
@@ -374,13 +389,43 @@ export function CampusExplorer() {
           this.clouds.push(this.add.ellipse(c.x, c.y, c.w, c.h, 0x10201a, 0.08));
         });
 
-        // Dynamic Day / Sunset / Night atmospheric layer + night fireflies
-        this.skyOverlay = this.add.rectangle(WORLD_W / 2, WORLD_H / 2, WORLD_W, WORLD_H, 0x0c1938, 0).setDepth(42);
+        // Dynamic Day / Sunset / Night atmospheric layer + campus streetlamps + night fireflies
+        this.skyOverlay = this.add.rectangle(WORLD_W / 2, WORLD_H / 2, WORLD_W, WORLD_H, 0x061029, 0).setDepth(42);
+        const lampCoords = [
+          { x: 340, y: 318 },
+          { x: 560, y: 318 },
+          { x: 780, y: 318 },
+          { x: 1000, y: 318 },
+          { x: 1220, y: 318 },
+          { x: 420, y: 520 },
+          { x: 640, y: 520 },
+          { x: 960, y: 520 },
+          { x: 1180, y: 520 },
+          { x: 520, y: 740 },
+          { x: 720, y: 740 },
+          { x: 880, y: 740 },
+          { x: 1080, y: 740 },
+        ];
+        lampCoords.forEach((lp) => {
+          this.add.rectangle(lp.x, lp.y - 6, 3, 18, 0x1e293b).setDepth(41);
+          const halo = this.add.circle(lp.x, lp.y - 12, 46, 0xfde047, 0).setDepth(43);
+          const core = this.add.circle(lp.x, lp.y - 14, 18, 0xfef08a, 0).setDepth(44);
+          const bulb = this.add.circle(lp.x, lp.y - 16, 4.5, 0xfef9c3, 0).setDepth(45);
+          this.streetLamps.push({ halo, core, bulb });
+        });
         for (let i = 0; i < 18; i++) {
           const fx = 140 + ((i * 193) % (WORLD_W - 280));
           const fy = 150 + ((i * 127) % (WORLD_H - 260));
           const dot = this.add.circle(fx, fy, 3.5, 0xfde047, 0).setDepth(46);
           this.nightFireflies.push({ gfx: dot, bx: fx, by: fy, phase: i * 0.9 });
+        }
+
+        // Subtle live Bengaluru rain streaks (activated automatically when raining)
+        for (let i = 0; i < 60; i++) {
+          const rx = (i * 59) % WORLD_W;
+          const ry = (i * 41) % WORLD_H;
+          const drop = this.add.rectangle(rx, ry, 2, 16, 0xbae6fd, 0).setDepth(47).setAngle(14);
+          this.rainDrops.push({ gfx: drop, speed: 460 + (i % 5) * 65 });
         }
 
         // Player sprite (spawns inside gate at entrance plaza!)
@@ -550,23 +595,56 @@ export function CampusExplorer() {
           if (cl.x > WORLD_W + 200) cl.x = -200;
         });
 
-        // Sync real-time Day / Sunset / Night atmosphere & fireflies
+        // Sync real-time Day / Sunset / Night atmosphere, streetlamps & fireflies
         const phase = stateRef.current.skyPhase;
         if (phase === 'night') {
-          this.skyOverlay.setFillStyle(0x0b1633, 0.44);
+          this.skyOverlay.setFillStyle(0x061029, 0.56);
         } else if (phase === 'sunset') {
-          this.skyOverlay.setFillStyle(0x9a3412, 0.22);
+          this.skyOverlay.setFillStyle(0x9a3412, 0.24);
         } else {
-          this.skyOverlay.setFillStyle(0x0b1633, 0);
+          this.skyOverlay.setFillStyle(0x061029, 0);
         }
+
+        this.streetLamps.forEach((lp, i) => {
+          if (phase === 'night') {
+            const flicker = 0.9 + Math.sin(time * 0.0025 + i) * 0.08;
+            lp.halo.setAlpha(0.18 * flicker);
+            lp.core.setAlpha(0.28 * flicker);
+            lp.bulb.setAlpha(0.95);
+          } else if (phase === 'sunset') {
+            lp.halo.setAlpha(0.08);
+            lp.core.setAlpha(0.14);
+            lp.bulb.setAlpha(0.65);
+          } else {
+            lp.halo.setAlpha(0);
+            lp.core.setAlpha(0);
+            lp.bulb.setAlpha(0);
+          }
+        });
 
         this.nightFireflies.forEach((ff, i) => {
           if (phase === 'night') {
             ff.gfx.x = ff.bx + Math.sin(time * 0.0014 + ff.phase) * 18;
             ff.gfx.y = ff.by + Math.cos(time * 0.0019 + ff.phase) * 12;
-            ff.gfx.setAlpha(0.45 + Math.abs(Math.sin(time * 0.003 + i)) * 0.5);
+            ff.gfx.setAlpha(0.55 + Math.abs(Math.sin(time * 0.003 + i)) * 0.45);
           } else {
             ff.gfx.setAlpha(0);
+          }
+        });
+
+        // Animate diagonal rain streaks when live Bengaluru weather reports rain
+        const raining = stateRef.current.isRainingNow;
+        this.rainDrops.forEach((rd) => {
+          if (raining) {
+            rd.gfx.setAlpha(0.45);
+            rd.gfx.x -= rd.speed * 0.22 * dt;
+            rd.gfx.y += rd.speed * dt;
+            if (rd.gfx.y > WORLD_H + 20) {
+              rd.gfx.y = -20;
+              rd.gfx.x = Math.random() * (WORLD_W + 180);
+            }
+          } else {
+            rd.gfx.setAlpha(0);
           }
         });
 
@@ -582,9 +660,9 @@ export function CampusExplorer() {
           item.alertDot.setVisible(hasIssue);
 
           if (phase === 'night' && !b.isConcept) {
-            item.windowGlow.setAlpha(0.32 + Math.sin(time * 0.002) * 0.06);
+            item.windowGlow.setAlpha(0.62 + Math.sin(time * 0.002) * 0.08);
           } else if (phase === 'sunset' && !b.isConcept) {
-            item.windowGlow.setAlpha(0.18);
+            item.windowGlow.setAlpha(0.26);
           } else {
             item.windowGlow.setAlpha(0);
           }
@@ -700,7 +778,7 @@ export function CampusExplorer() {
           </div>
         </div>
 
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+        <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto max-w-full sm:flex-wrap pb-0.5">
           {/* Live Auto / Day / Sunset / Night sky selector */}
           <div
             role="group"
@@ -765,7 +843,8 @@ export function CampusExplorer() {
 
       {/* Role Mode & Sky Indicator Chip */}
       <div className="fixed top-16 left-3 z-20 font-pixel-ui text-[9px] px-2.5 py-1 bg-[#10201a]/88 text-[#86efac] border border-[#86efac]/60 pointer-events-none">
-        Mode: {roleMode.toUpperCase()} · Sky: {activeSkyPhase.toUpperCase()} · WASD / Click to walk
+        Mode: {roleMode.toUpperCase()} · Sky: {activeSkyPhase.toUpperCase()}
+        {liveWeather ? ` · ${Math.round(liveWeather.temperatureC)}°C ${liveWeather.conditionLabel}` : ''} · WASD / Click to walk
       </div>
 
       {/* Welcome Back / Campus Entry Banner */}

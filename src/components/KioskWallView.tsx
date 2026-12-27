@@ -17,6 +17,8 @@ import {
 import { useEarthlytics } from '../context/EarthlyticsContext';
 import { computeBuildingGreenGrade, getSpotIssueMeta } from '../lib/campusExperience';
 import { APP_LANGUAGES } from '../lib/i18n';
+import { buildCampusImpactReceipts } from '../lib/impactReceipts';
+import { ImpactReceiptsStrip } from './ImpactReceiptsStrip';
 
 const SLIDE_IDS = ['pulse', 'leaderboard', 'grades', 'join'] as const;
 const ROTATION_MS = 10000;
@@ -81,6 +83,11 @@ export function KioskWallView() {
     const annualCo2Kg = interventions.reduce((s, i) => s + i.co2SavedKg, 0);
     return { kwh, kl, kg, annualSavedInr, annualCo2Kg };
   }, [interventions, latestMonth, logs]);
+
+  const impactReceipts = useMemo(
+    () => buildCampusImpactReceipts({ buildings, logs, interventions }),
+    [buildings, interventions, logs]
+  );
 
   const grades = useMemo(
     () =>
@@ -243,6 +250,13 @@ export function KioskWallView() {
                 </div>
               </div>
             </div>
+
+            <ImpactReceiptsStrip
+              dark
+              receipts={impactReceipts}
+              title="Everyday Campus Impact Receipts"
+              subtitle="What ABBS sustainability savings look like in daily campus life"
+            />
 
             {/* Block intensity comparison bars */}
             <div className="bg-[#14281f] border border-white/15 rounded-2xl p-6">
