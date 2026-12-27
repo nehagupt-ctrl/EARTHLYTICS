@@ -146,6 +146,11 @@ interface EarthlyticsContextValue {
   authError: string | null;
   clearAuthError: () => void;
 
+  // Appearance theme
+  themeMode: 'light' | 'dark';
+  setThemeMode: (mode: 'light' | 'dark') => void;
+  toggleTheme: () => void;
+
   // Data collections
   buildings: CampusBuilding[];
   guides: GuideNPC[];
@@ -354,6 +359,34 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const [userRole, setUserRole] = useState<UserRole>('guest');
   const [roleMode, setRoleModeState] = useState<RoleMode>('explore');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [themeMode, setThemeModeState] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = window.localStorage.getItem('earthlytics_theme_v1');
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {
+      // Ignore storage access errors
+    }
+    return 'light';
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', themeMode === 'dark');
+    root.dataset.theme = themeMode;
+    try {
+      window.localStorage.setItem('earthlytics_theme_v1', themeMode);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [themeMode]);
+
+  const setThemeMode = useCallback((mode: 'light' | 'dark') => {
+    setThemeModeState(mode);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeModeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const [buildings, setBuildings] = useState<CampusBuilding[]>(SEED_BUILDINGS);
   const [logs, setLogs] = useState<AuditLog[]>(() => readStoredJson(STORAGE_KEY_LOGS, generateSeedAuditLogs()));
@@ -2491,6 +2524,9 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       signOutUser,
       authError,
       clearAuthError: () => setAuthError(null),
+      themeMode,
+      setThemeMode,
+      toggleTheme,
       buildings,
       guides: SEED_GUIDES,
       logs,
@@ -2592,6 +2628,9 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       signInWithGoogle,
       signOutUser,
       authError,
+      themeMode,
+      setThemeMode,
+      toggleTheme,
       buildings,
       logs,
       tasks,

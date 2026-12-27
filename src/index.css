@@ -1,6 +1,8 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   --earth-ink: #10201a;
   --earth-forest: #1b4d3a;
   --earth-forest-hover: #143b2c;
@@ -15,6 +17,18 @@
   --abbs-gold: #facc15;
 }
 
+:root.dark {
+  color-scheme: dark;
+  --earth-ink: #eef5f0;
+  --earth-forest: #2d7a5c;
+  --earth-forest-hover: #368e6b;
+  --earth-canvas: #0c1713;
+  --earth-surface: #13231d;
+  --earth-surface-alt: #182c24;
+  --earth-border: #254035;
+  --earth-muted: #9eb7aa;
+}
+
 @layer base {
   html,
   body,
@@ -23,7 +37,84 @@
     font-family: 'Manrope', system-ui, -apple-system, sans-serif;
     color: var(--earth-ink);
     background-color: var(--earth-canvas);
+    transition: background-color 180ms ease, color 180ms ease;
   }
+}
+
+/* Automatic cohesive dark mode for institutional platform views */
+html.dark .bg-white {
+  background-color: #13231d !important;
+}
+html.dark .bg-\[\#f6f8f5\] {
+  background-color: #0c1713 !important;
+}
+html.dark .bg-\[\#f1f7f3\],
+html.dark .bg-\[\#eef6f1\],
+html.dark .bg-\[\#f0f7fa\],
+html.dark .bg-\[\#edf6f9\],
+html.dark .bg-\[\#faf8f2\],
+html.dark .bg-\[\#fdf8ea\],
+html.dark .bg-\[\#fef9e7\] {
+  background-color: #182c24 !important;
+}
+html.dark .bg-\[\#e8efe9\] {
+  background-color: #1e3a2f !important;
+}
+html.dark .border-\[\#d9e2dc\],
+html.dark .border-\[\#edf2ee\],
+html.dark .border-\[\#cce0e8\],
+html.dark .border-\[\#e3dfd2\],
+html.dark .border-\[\#ebe6d8\],
+html.dark .border-\[\#f0ece1\],
+html.dark .border-\[\#e6f0f5\],
+html.dark .border-\[\#b9d7c5\] {
+  border-color: #254035 !important;
+}
+html.dark .divide-\[\#edf2ee\] > :not(:first-child),
+html.dark .divide-\[\#f0ece1\] > :not(:first-child),
+html.dark .divide-\[\#edf4f7\] > :not(:first-child) {
+  border-color: #22392f !important;
+}
+html.dark .text-\[\#10201a\],
+html.dark .text-\[\#102a36\] {
+  color: #eef5f0 !important;
+}
+html.dark .text-\[\#52635b\],
+html.dark .text-\[\#4b6773\],
+html.dark .text-\[\#7c8f85\] {
+  color: #9eb7aa !important;
+}
+html.dark .text-\[\#1b4d3a\] {
+  color: #6ee7b7 !important;
+}
+html.dark .text-\[\#145b68\] {
+  color: #7dd3fc !important;
+}
+html.dark .text-\[\#4a3208\],
+html.dark .text-\[\#92400e\],
+html.dark .text-\[\#b47a10\] {
+  color: #fde68a !important;
+}
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: #eef5f0;
+  border-color: #2a493c;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #6f8a7d;
+}
+html.dark .earth-popup-shell {
+  background-color: #13231d;
+  border-color: #d9a841;
+  color: #eef5f0;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #2f4f42;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #426d5b;
 }
 
 .font-mono-tabular {

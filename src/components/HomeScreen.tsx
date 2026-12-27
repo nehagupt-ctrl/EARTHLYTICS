@@ -193,6 +193,8 @@ export function HomeScreen() {
     ecoProgress,
     collectOrb,
     showToast,
+    themeMode,
+    toggleTheme,
   } = useEarthlytics();
 
   const [sky, setSky] = useState<SkyMood>('day');
@@ -794,17 +796,21 @@ export function HomeScreen() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={cycleSky}
-              title={`Switch sky mood (${sky})`}
-              aria-label={`Switch sky mood, currently ${sky}`}
+              onClick={() => {
+                toggleTheme();
+                const nextSky: SkyMood = themeMode === 'dark' ? 'day' : 'night';
+                setSky(nextSky);
+                soundEngine.playChime(nextSky === 'night' ? 440 : 620);
+                showToast(`Switched to ${nextSky === 'night' ? 'Dark' : 'Light'} Mode`);
+              }}
+              title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/8 hover:bg-white/15 border border-[#f5e3a3]/28 text-[#e2e8f0] hover:border-[#e6ad3a] transition-colors cursor-pointer"
             >
-              {sky === 'day' ? (
-                <Moon className="w-4 h-4 text-[#cbd5e1]" />
-              ) : sky === 'sunset' ? (
-                <Sunset className="w-4 h-4 text-[#fb923c]" />
-              ) : (
+              {themeMode === 'dark' ? (
                 <Sun className="w-4 h-4 text-[#facc15]" />
+              ) : (
+                <Moon className="w-4 h-4 text-[#cbd5e1]" />
               )}
             </button>
             <button

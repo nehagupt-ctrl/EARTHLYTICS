@@ -34,10 +34,10 @@ service cloud.firestore {
       return isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    function isValidUserProfile(data) {
+    function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'role', 'departmentCode']) &&
         data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'departmentCode', 'xp', 'updatedAt']) &&
-        data.uid is string && data.uid.size() <= 128 && data.uid == request.auth.uid &&
+        data.uid is string && data.uid.size() <= 128 && data.uid == userId &&
         data.displayName is string && data.displayName.size() <= 120 &&
         (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
         data.role in ['student', 'viewer', 'admin'] &&
@@ -96,30 +96,33 @@ service cloud.firestore {
 
     function isValidIntervention(data) {
       return data.keys().hasAll(['id', 'title', 'buildingId', 'category', 'status']) &&
-        data.keys().hasOnly(['id', 'title', 'buildingId', 'category', 'status', 'beforeMetric', 'afterMetric', 'annualSavingInr', 'co2SavedKg', 'verificationStatus']) &&
+        data.keys().hasOnly(['id', 'title', 'buildingId', 'category', 'status', 'beforeMetric', 'afterMetric', 'annualSavingInr', 'co2SavedKg', 'verificationStatus', 'updatedAt']) &&
         data.id is string && data.id.size() <= 64 &&
         data.title is string && data.title.size() <= 160 &&
         data.buildingId is string && data.buildingId.size() <= 32 &&
         data.category in ['energy', 'water', 'waste', 'mobility'] &&
         data.status in ['proposed', 'active', 'verified'] &&
-        (!('verificationStatus' in data) || data.verificationStatus in ['unverified', 'pending_review', 'verified']);
+        (!('verificationStatus' in data) || data.verificationStatus in ['unverified', 'pending_review', 'verified']) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidAnomaly(data) {
       return data.keys().hasAll(['id', 'buildingId', 'resource', 'severity', 'summary', 'status']) &&
-        data.keys().hasOnly(['id', 'buildingId', 'resource', 'severity', 'summary', 'deviationPct', 'status', 'detectedAt']) &&
+        data.keys().hasOnly(['id', 'buildingId', 'resource', 'severity', 'summary', 'deviationPct', 'status', 'detectedAt', 'updatedAt']) &&
         data.id is string && data.id.size() <= 64 &&
         data.buildingId is string && data.buildingId.size() <= 32 &&
         data.resource in ['electricity', 'water', 'waste'] &&
         data.severity in ['low', 'medium', 'high'] &&
         data.summary is string && data.summary.size() <= 300 &&
-        data.status in ['open', 'investigating', 'resolved'];
+        data.status in ['open', 'investigating', 'resolved'] &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidAuditAssumptions(data) {
       return data.keys().hasAll(['electricityTariffInr', 'waterTariffInr', 'gridEmissionFactorKgPerKwh']) &&
         data.keys().hasOnly([
           'electricityTariffInr', 'waterTariffInr', 'gridEmissionFactorKgPerKwh',
+          'tariffCategory', 'contractDemandKva', 'powerFactor', 'peakSharePct', 'offPeakSharePct', 'ceaPresetId',
           'compostDiversionTargetPct', 'wetWasteSharePct', 'landfillHaulEnergyKwhPerKg',
           'fertilizerEnergySavedKwhPerKg', 'irrigationPumpEnergyKwhPerKg',
           'biogasSharePct', 'biogasKwhPerKg', 'weatherNote', 'occupancyBasisNote',
@@ -128,6 +131,12 @@ service cloud.firestore {
         data.electricityTariffInr is number && data.electricityTariffInr >= 0 && data.electricityTariffInr <= 100 &&
         data.waterTariffInr is number && data.waterTariffInr >= 0 && data.waterTariffInr <= 1000 &&
         data.gridEmissionFactorKgPerKwh is number && data.gridEmissionFactorKgPerKwh >= 0 && data.gridEmissionFactorKgPerKwh <= 5 &&
+        (!('tariffCategory' in data) || (data.tariffCategory is string && data.tariffCategory.size() <= 60)) &&
+        (!('contractDemandKva' in data) || (data.contractDemandKva is number && data.contractDemandKva >= 0 && data.contractDemandKva <= 50000)) &&
+        (!('powerFactor' in data) || (data.powerFactor is number && data.powerFactor >= 0 && data.powerFactor <= 1)) &&
+        (!('peakSharePct' in data) || (data.peakSharePct is number && data.peakSharePct >= 0 && data.peakSharePct <= 100)) &&
+        (!('offPeakSharePct' in data) || (data.offPeakSharePct is number && data.offPeakSharePct >= 0 && data.offPeakSharePct <= 100)) &&
+        (!('ceaPresetId' in data) || (data.ceaPresetId is string && data.ceaPresetId.size() <= 60)) &&
         (!('compostDiversionTargetPct' in data) || (data.compostDiversionTargetPct is number && data.compostDiversionTargetPct >= 0 && data.compostDiversionTargetPct <= 100)) &&
         (!('wetWasteSharePct' in data) || (data.wetWasteSharePct is number && data.wetWasteSharePct >= 0 && data.wetWasteSharePct <= 100)) &&
         (!('landfillHaulEnergyKwhPerKg' in data) || (data.landfillHaulEnergyKwhPerKg is number && data.landfillHaulEnergyKwhPerKg >= 0 && data.landfillHaulEnergyKwhPerKg <= 50)) &&
@@ -175,12 +184,24 @@ service cloud.firestore {
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
+    function isValidGeoTag(geo) {
+      return geo is map &&
+        geo.keys().hasAll(['lat', 'lng']) &&
+        geo.keys().hasOnly(['lat', 'lng', 'accuracyMeters', 'capturedAt']) &&
+        geo.lat is number && geo.lat >= -90 && geo.lat <= 90 &&
+        geo.lng is number && geo.lng >= -180 && geo.lng <= 180 &&
+        (!('accuracyMeters' in geo) || (geo.accuracyMeters is number && geo.accuracyMeters >= 0 && geo.accuracyMeters <= 50000)) &&
+        (!('capturedAt' in geo) || (geo.capturedAt is string && geo.capturedAt.size() <= 40));
+    }
+
     function isValidFieldReading(data) {
       return data.keys().hasAll(['id', 'buildingId', 'buildingCode', 'resource', 'month', 'value', 'unit', 'source', 'approvalStatus', 'submittedByUid']) &&
         data.keys().hasOnly([
           'id', 'buildingId', 'buildingCode', 'resource', 'month', 'value', 'unit',
-          'notes', 'hasPhotoProof', 'photoFileName', 'source', 'approvalStatus',
-          'submittedByUid', 'submittedByName', 'createdAt'
+          'notes', 'hasPhotoProof', 'photoFileName', 'photoMimeType', 'photoUrl', 'storagePath',
+          'geoTag', 'geofenceDistanceMeters', 'geofenceStatus', 'capturedAt',
+          'reviewedBy', 'reviewedNote',
+          'source', 'approvalStatus', 'submittedByUid', 'submittedByName', 'createdAt'
         ]) &&
         data.id is string && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
         data.buildingId is string && data.buildingId.size() <= 32 && data.buildingId.matches('^[a-zA-Z0-9_\\-]+$') &&
@@ -195,8 +216,82 @@ service cloud.firestore {
         (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
         (!('hasPhotoProof' in data) || data.hasPhotoProof is bool) &&
         (!('photoFileName' in data) || (data.photoFileName is string && data.photoFileName.size() <= 120)) &&
+        (!('photoMimeType' in data) || (data.photoMimeType is string && data.photoMimeType.size() <= 80)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1000)) &&
+        (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 300)) &&
+        (!('geoTag' in data) || isValidGeoTag(data.geoTag)) &&
+        (!('geofenceDistanceMeters' in data) || (data.geofenceDistanceMeters is number && data.geofenceDistanceMeters >= 0 && data.geofenceDistanceMeters <= 1000000)) &&
+        (!('geofenceStatus' in data) || data.geofenceStatus in ['verified_on_site', 'off_site', 'unverified']) &&
+        (!('capturedAt' in data) || (data.capturedAt is string && data.capturedAt.size() <= 40)) &&
+        (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 120)) &&
+        (!('reviewedNote' in data) || (data.reviewedNote is string && data.reviewedNote.size() <= 300)) &&
         (!('submittedByName' in data) || (data.submittedByName is string && data.submittedByName.size() <= 120)) &&
         (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidTelemetryDevice(data) {
+      return data.keys().hasAll(['deviceId', 'label', 'status', 'tokenId', 'issuedByUid', 'issuedAt', 'expiresAt']) &&
+        data.keys().hasOnly([
+          'deviceId', 'label', 'buildingCode', 'status', 'tokenId',
+          'issuedByUid', 'issuedAt', 'expiresAt', 'revokedAt',
+          'lastSeenAt', 'lastReadingSummary', 'updatedAt'
+        ]) &&
+        data.deviceId is string && isValidId(data.deviceId) &&
+        data.label is string && data.label.size() <= 120 &&
+        (!('buildingCode' in data) || (data.buildingCode is string && data.buildingCode.size() <= 10)) &&
+        data.status in ['active', 'revoked'] &&
+        data.tokenId is string && data.tokenId.size() <= 128 &&
+        data.issuedByUid is string && data.issuedByUid.size() <= 128 &&
+        data.issuedAt is string && data.issuedAt.size() <= 40 &&
+        data.expiresAt is string && data.expiresAt.size() <= 40 &&
+        (!('revokedAt' in data) || (data.revokedAt is string && data.revokedAt.size() <= 40)) &&
+        (!('lastSeenAt' in data) || (data.lastSeenAt is string && data.lastSeenAt.size() <= 40)) &&
+        (!('lastReadingSummary' in data) || (data.lastReadingSummary is string && data.lastReadingSummary.size() <= 160)) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidEcoCheckin(data) {
+      return data.keys().hasAll(['id', 'departmentCode', 'activityType', 'points', 'submittedByUid']) &&
+        data.keys().hasOnly(['id', 'departmentCode', 'activityType', 'points', 'note', 'submittedByUid', 'submittedByName', 'createdAt']) &&
+        data.id is string && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.departmentCode in ['CSE', 'ENV', 'SCI', 'MEC', 'ADM', 'FAC'] &&
+        data.activityType in ['bicycle_commute', 'ev_commute', 'ewaste_drop', 'qr_audit_walk', 'lights_off_pledge'] &&
+        data.points is number && data.points >= 0 && data.points <= 1000 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+        data.submittedByUid is string && data.submittedByUid.size() <= 128 &&
+        (!('submittedByName' in data) || (data.submittedByName is string && data.submittedByName.size() <= 120)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidScope3Mobility(data) {
+      return data.keys().hasAll(['id', 'month', 'mode', 'participants', 'tripsPerWeek', 'avgDistanceKm', 'submittedByUid']) &&
+        data.keys().hasOnly(['id', 'month', 'mode', 'participants', 'tripsPerWeek', 'avgDistanceKm', 'notes', 'submittedByUid', 'submittedByName', 'updatedAt']) &&
+        data.id is string && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.month is string && data.month.size() == 7 && data.month.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.mode in ['bicycle', 'ev_shuttle', 'campus_bus', 'carpool', 'petrol_two_wheeler', 'solo_car'] &&
+        data.participants is number && data.participants >= 0 && data.participants <= 50000 &&
+        data.tripsPerWeek is number && data.tripsPerWeek >= 0 && data.tripsPerWeek <= 50 &&
+        data.avgDistanceKm is number && data.avgDistanceKm >= 0 && data.avgDistanceKm <= 500 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        data.submittedByUid is string && data.submittedByUid.size() <= 128 &&
+        (!('submittedByName' in data) || (data.submittedByName is string && data.submittedByName.size() <= 120)) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidEwasteManifest(data) {
+      return data.keys().hasAll(['id', 'manifestCode', 'buildingId', 'category', 'weightKg', 'recyclerName', 'form6Status', 'disposalDate', 'submittedByUid']) &&
+        data.keys().hasOnly(['id', 'manifestCode', 'buildingId', 'category', 'weightKg', 'recyclerName', 'form6Status', 'disposalDate', 'hazardousRecoveryNote', 'submittedByUid', 'updatedAt']) &&
+        data.id is string && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.manifestCode is string && data.manifestCode.size() > 0 && data.manifestCode.size() <= 40 &&
+        data.buildingId is string && data.buildingId.size() <= 32 && data.buildingId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.category in ['desktops_monitors', 'batteries_ups', 'lab_pcb_network', 'printers_toner'] &&
+        data.weightKg is number && data.weightKg >= 0 && data.weightKg <= 100000 &&
+        data.recyclerName is string && data.recyclerName.size() <= 160 &&
+        data.form6Status in ['logged', 'manifest_issued', 'recycled_certified'] &&
+        data.disposalDate is string && data.disposalDate.size() <= 20 &&
+        (!('hazardousRecoveryNote' in data) || (data.hazardousRecoveryNote is string && data.hazardousRecoveryNote.size() <= 400)) &&
+        data.submittedByUid is string && data.submittedByUid.size() <= 128 &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     // Connection health check doc
@@ -216,10 +311,13 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isValidId(userId) && isVerified() && isOwner(userId) &&
-        isValidUserProfile(incoming()) && incoming().role == 'student' &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) && (
+      allow create: if isValidId(userId) && isVerified() &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().role == 'student')
+        );
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming(), userId) && (
         isAdmin() ||
         (isOwner(userId) &&
           incoming().role == existing().role &&
@@ -268,7 +366,7 @@ service cloud.firestore {
       allow list: if resource.data.category is string;
       allow create: if isValidId(interventionId) && isAdmin() && isValidIntervention(incoming());
       allow update: if isValidId(interventionId) && isAdmin() && isValidIntervention(incoming()) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'status', 'beforeMetric', 'afterMetric', 'annualSavingInr', 'co2SavedKg', 'verificationStatus']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'status', 'beforeMetric', 'afterMetric', 'annualSavingInr', 'co2SavedKg', 'verificationStatus', 'updatedAt']);
       allow delete: if isValidId(interventionId) && isAdmin();
     }
 
@@ -278,7 +376,7 @@ service cloud.firestore {
       allow list: if resource.data.buildingId is string;
       allow create: if isValidId(anomalyId) && isAdmin() && isValidAnomaly(incoming());
       allow update: if isValidId(anomalyId) && isAdmin() && isValidAnomaly(incoming()) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'severity', 'summary', 'deviationPct']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'severity', 'summary', 'deviationPct', 'updatedAt']);
       allow delete: if isValidId(anomalyId) && isAdmin();
     }
 
@@ -319,6 +417,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'electricityTariffInr', 'waterTariffInr', 'gridEmissionFactorKgPerKwh',
+          'tariffCategory', 'contractDemandKva', 'powerFactor', 'peakSharePct', 'offPeakSharePct', 'ceaPresetId',
           'compostDiversionTargetPct', 'wetWasteSharePct', 'landfillHaulEnergyKwhPerKg',
           'fertilizerEnergySavedKwhPerKg', 'irrigationPumpEnergyKwhPerKg',
           'biogasSharePct', 'biogasKwhPerKg', 'weatherNote', 'occupancyBasisNote',
@@ -374,8 +473,61 @@ service cloud.firestore {
       allow update: if isValidId(readingId) && isAdmin() && isValidFieldReading(incoming()) &&
         incoming().id == existing().id &&
         incoming().submittedByUid == existing().submittedByUid &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'notes']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'notes', 'reviewedBy', 'reviewedNote']);
       allow delete: if isValidId(readingId) && isAdmin();
+    }
+
+    // Telemetry BMS Device Registry (admin only)
+    match /telemetryDevices/{deviceId} {
+      allow get: if isValidId(deviceId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(deviceId) && isAdmin() && isValidTelemetryDevice(incoming()) &&
+        incoming().deviceId == deviceId && incoming().updatedAt == request.time;
+      allow update: if isValidId(deviceId) && isAdmin() && isValidTelemetryDevice(incoming()) &&
+        incoming().deviceId == existing().deviceId && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['label', 'buildingCode', 'status', 'revokedAt', 'lastSeenAt', 'lastReadingSummary', 'updatedAt']);
+      allow delete: if isValidId(deviceId) && isAdmin();
+    }
+
+    // Eco-Drive Check-Ins (signed-in leaderboard read, verified owner create)
+    match /ecoCheckins/{checkinId} {
+      allow get: if isValidId(checkinId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(checkinId) && isVerified() && isValidEcoCheckin(incoming()) &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(checkinId) && isAdmin();
+    }
+
+    // Scope 3 Mobility Logs (owner or admin read, verified owner create)
+    match /scope3Mobility/{logId} {
+      allow get: if isValidId(logId) && (
+        isAdmin() || (isSignedIn() && existing().submittedByUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.submittedByUid == request.auth.uid);
+      allow create: if isValidId(logId) && isVerified() && isValidScope3Mobility(incoming()) &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(logId) && isAdmin() && isValidScope3Mobility(incoming()) &&
+        incoming().id == existing().id && incoming().submittedByUid == existing().submittedByUid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // E-Waste Form-6 Manifests (owner or admin read, verified owner create, admin status updates)
+    match /ewasteManifests/{manifestId} {
+      allow get: if isValidId(manifestId) && (
+        isAdmin() || (isSignedIn() && existing().submittedByUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.submittedByUid == request.auth.uid);
+      allow create: if isValidId(manifestId) && isVerified() && isValidEwasteManifest(incoming()) &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(manifestId) && isAdmin() && isValidEwasteManifest(incoming()) &&
+        incoming().id == existing().id && incoming().submittedByUid == existing().submittedByUid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['manifestCode', 'buildingId', 'category', 'weightKg', 'recyclerName', 'form6Status', 'disposalDate', 'hazardousRecoveryNote', 'updatedAt']);
+      allow delete: if isValidId(manifestId) && isAdmin();
     }
   }
 }

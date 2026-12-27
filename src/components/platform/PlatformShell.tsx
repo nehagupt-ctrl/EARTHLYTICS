@@ -45,6 +45,7 @@ import {
   Megaphone,
   Menu,
   MonitorPlay,
+  Moon,
   Printer,
   QrCode,
   Radio,
@@ -214,6 +215,8 @@ export function PlatformShell() {
     setActivePage,
     roleMode,
     isAdminVerified,
+    themeMode,
+    toggleTheme,
     setAccessModalOpen,
     buildings,
     logs,
@@ -539,6 +542,19 @@ export function PlatformShell() {
               <span className="hidden md:inline font-mono-tabular text-[10px] text-[#7c8f85]">⌘K</span>
             </button>
             <PWAInstallButton compact />
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="inline-flex items-center justify-center w-8 h-8 border border-[#d9e2dc] rounded-lg bg-[#f6f8f5] hover:border-[#1b4d3a] text-[#10201a] cursor-pointer shrink-0"
+            >
+              {themeMode === 'dark' ? (
+                <Sun className="w-4 h-4 text-[#facc15]" />
+              ) : (
+                <Moon className="w-4 h-4 text-[#1b4d3a]" />
+              )}
+            </button>
             <button
               type="button"
               onClick={() => setAccessModalOpen(true)}

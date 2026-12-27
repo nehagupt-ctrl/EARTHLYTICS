@@ -8,7 +8,9 @@ import {
   Lock,
   LogOut,
   Minus,
+  Moon,
   ShieldCheck,
+  Sun,
 } from 'lucide-react';
 import { useEarthlytics } from '../context/EarthlyticsContext';
 import {
@@ -34,6 +36,8 @@ export function AccessPortalModal() {
     clearAuthError,
     navigateToModule,
     showToast,
+    themeMode,
+    setThemeMode,
   } = useEarthlytics();
 
   const [showMatrix, setShowMatrix] = useState(true);
@@ -92,6 +96,40 @@ export function AccessPortalModal() {
       maxWidthClass="max-w-2xl"
       bodyClassName="p-5 sm:p-6 space-y-5 max-h-[82vh] overflow-y-auto"
     >
+      {/* Appearance (Light / Dark Mode) */}
+      <div className="bg-[#f6f8f5] border border-[#d9e2dc] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="text-xs font-bold text-[#10201a]">Appearance Theme</div>
+          <div className="text-[11px] text-[#52635b]">
+            Switch the entire workspace between crisp Light Mode and Dark Forest Mode.
+          </div>
+        </div>
+        <div className="inline-flex items-center p-1 rounded-lg bg-white border border-[#d9e2dc] gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setThemeMode('light')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer transition-colors ${
+              themeMode === 'light'
+                ? 'bg-[#1b4d3a] text-[#facc15]'
+                : 'text-[#52635b] hover:text-[#10201a]'
+            }`}
+          >
+            <Sun className="w-3.5 h-3.5" /> Light
+          </button>
+          <button
+            type="button"
+            onClick={() => setThemeMode('dark')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer transition-colors ${
+              themeMode === 'dark'
+                ? 'bg-[#1b4d3a] text-[#facc15]'
+                : 'text-[#52635b] hover:text-[#10201a]'
+            }`}
+          >
+            <Moon className="w-3.5 h-3.5" /> Dark
+          </button>
+        </div>
+      </div>
+
       {/* Firebase Auth & Cloud Verification Status */}
       <div className="bg-[#f6f8f5] border border-[#d9e2dc] rounded-xl p-4">
         {user ? (

@@ -97,7 +97,8 @@
         "beforeMetric": { "type": "string", "maxLength": 100 },
         "afterMetric": { "type": "string", "maxLength": 100 },
         "annualSavingInr": { "type": "number" },
-        "co2SavedKg": { "type": "number" }
+        "co2SavedKg": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "title", "buildingId", "category", "status"]
     },
@@ -110,7 +111,9 @@
         "name": { "type": "string", "maxLength": 120 },
         "head": { "type": "string", "maxLength": 120 },
         "membersCount": { "type": "number" },
-        "points": { "type": "number" }
+        "points": { "type": "number" },
+        "focusArea": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["code", "name", "membersCount", "points"]
     },
@@ -126,7 +129,8 @@
         "summary": { "type": "string", "maxLength": 300 },
         "deviationPct": { "type": "number" },
         "status": { "type": "string", "enum": ["open", "investigating", "resolved"] },
-        "detectedAt": { "type": "string", "maxLength": 30 }
+        "detectedAt": { "type": "string", "maxLength": 30 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "buildingId", "resource", "severity", "summary", "status"]
     },
@@ -168,7 +172,10 @@
         "waterTariffInr": { "type": "number" },
         "gridEmissionFactorKgPerKwh": { "type": "number" },
         "academicYear": { "type": "string", "maxLength": 30 },
-        "campusName": { "type": "string", "maxLength": 160 }
+        "campusName": { "type": "string", "maxLength": 160 },
+        "location": { "type": "string", "maxLength": 160 },
+        "wasteRecyclingTargetPct": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["electricityTariffInr", "waterTariffInr", "gridEmissionFactorKgPerKwh"]
     },
@@ -180,6 +187,12 @@
         "electricityTariffInr": { "type": "number" },
         "waterTariffInr": { "type": "number" },
         "gridEmissionFactorKgPerKwh": { "type": "number" },
+        "tariffCategory": { "type": "string", "maxLength": 60 },
+        "contractDemandKva": { "type": "number" },
+        "powerFactor": { "type": "number" },
+        "peakSharePct": { "type": "number" },
+        "offPeakSharePct": { "type": "number" },
+        "ceaPresetId": { "type": "string", "maxLength": 60 },
         "compostDiversionTargetPct": { "type": "number" },
         "wetWasteSharePct": { "type": "number" },
         "landfillHaulEnergyKwhPerKg": { "type": "number" },
@@ -240,6 +253,22 @@
         "notes": { "type": "string", "maxLength": 400 },
         "hasPhotoProof": { "type": "boolean" },
         "photoFileName": { "type": "string", "maxLength": 120 },
+        "photoMimeType": { "type": "string", "maxLength": 80 },
+        "photoUrl": { "type": "string", "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "geoTag": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" },
+            "accuracyMeters": { "type": "number" }
+          }
+        },
+        "geofenceDistanceMeters": { "type": "number" },
+        "geofenceStatus": { "type": "string", "enum": ["verified_on_site", "off_site", "unverified"] },
+        "capturedAt": { "type": "string", "maxLength": 40 },
+        "reviewedBy": { "type": "string", "maxLength": 120 },
+        "reviewedNote": { "type": "string", "maxLength": 300 },
         "source": { "type": "string", "enum": ["qr_scan", "bill_scan", "manual"] },
         "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
         "submittedByUid": { "type": "string", "maxLength": 128 },
@@ -247,6 +276,79 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "buildingId", "buildingCode", "resource", "month", "value", "unit", "source", "approvalStatus", "submittedByUid"]
+    },
+    "TelemetryDevice": {
+      "title": "Telemetry BMS Device",
+      "description": "Admin-issued telemetry API device metadata and revocation state.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "maxLength": 120 },
+        "buildingCode": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "tokenId": { "type": "string", "maxLength": 128 },
+        "issuedByUid": { "type": "string", "maxLength": 128 },
+        "issuedAt": { "type": "string", "maxLength": 40 },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "revokedAt": { "type": "string", "maxLength": 40 },
+        "lastSeenAt": { "type": "string", "maxLength": 40 },
+        "lastReadingSummary": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deviceId", "label", "status", "tokenId", "issuedByUid", "issuedAt", "expiresAt"]
+    },
+    "EcoCheckin": {
+      "title": "Eco-Drive Check-In",
+      "description": "Verified student or faculty sustainability action logged for department points.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "departmentCode": { "type": "string", "enum": ["CSE", "ENV", "SCI", "MEC", "ADM", "FAC"] },
+        "activityType": { "type": "string", "enum": ["bicycle_commute", "ev_commute", "ewaste_drop", "qr_audit_walk", "lights_off_pledge"] },
+        "points": { "type": "number" },
+        "note": { "type": "string", "maxLength": 240 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "submittedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "departmentCode", "activityType", "points", "submittedByUid"]
+    },
+    "Scope3MobilityLog": {
+      "title": "Scope 3 Commute Log",
+      "description": "Monthly commuting cohort record for Scope 3 emissions tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "month": { "type": "string", "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "mode": { "type": "string", "enum": ["bicycle", "ev_shuttle", "campus_bus", "carpool", "petrol_two_wheeler", "solo_car"] },
+        "participants": { "type": "number" },
+        "tripsPerWeek": { "type": "number" },
+        "avgDistanceKm": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "submittedByName": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "month", "mode", "participants", "tripsPerWeek", "avgDistanceKm", "submittedByUid"]
+    },
+    "EwasteManifest": {
+      "title": "E-Waste Form-6 Manifest",
+      "description": "Hazardous e-waste disposal manifest and recycling compliance record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "manifestCode": { "type": "string", "maxLength": 40 },
+        "buildingId": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["desktops_monitors", "batteries_ups", "lab_pcb_network", "printers_toner"] },
+        "weightKg": { "type": "number" },
+        "recyclerName": { "type": "string", "maxLength": 160 },
+        "form6Status": { "type": "string", "enum": ["logged", "manifest_issued", "recycled_certified"] },
+        "disposalDate": { "type": "string", "maxLength": 20 },
+        "hazardousRecoveryNote": { "type": "string", "maxLength": 400 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "manifestCode", "buildingId", "category", "weightKg", "recyclerName", "form6Status", "disposalDate", "submittedByUid"]
     }
   },
   "firestore": {
@@ -305,6 +407,22 @@
     "/fieldReadings/{readingId}": {
       "schema": { "$ref": "FieldMeterReading" },
       "description": "QR and bill-scan field meter submissions pending faculty verification."
+    },
+    "/telemetryDevices/{deviceId}": {
+      "schema": { "$ref": "TelemetryDevice" },
+      "description": "Admin-managed BMS telemetry device registrations."
+    },
+    "/ecoCheckins/{checkinId}": {
+      "schema": { "$ref": "EcoCheckin" },
+      "description": "Department Eco-Drive check-in submissions."
+    },
+    "/scope3Mobility/{logId}": {
+      "schema": { "$ref": "Scope3MobilityLog" },
+      "description": "Monthly campus commuting cohorts for Scope 3 tracking."
+    },
+    "/ewasteManifests/{manifestId}": {
+      "schema": { "$ref": "EwasteManifest" },
+      "description": "E-waste disposal and Form-6 certification manifests."
     }
   }
 }
