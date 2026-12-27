@@ -1,3 +1,4 @@
+import { auth } from './firebase';
 import type {
   AnomalyAlert,
   AuditLog,
@@ -74,9 +75,19 @@ export async function askEcoMind(params: {
     })),
   };
 
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error('Please sign in with your Google account to ask EcoMind AI.');
+  }
+
+  const idToken = await currentUser.getIdToken();
+
   const res = await fetch('/api/ecomind', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
     body: JSON.stringify({
       question,
       history: history.slice(-8),
@@ -88,6 +99,9 @@ export async function askEcoMind(params: {
 
   const data = (await res.json()) as { answer?: string; model?: string; error?: string };
   if (!res.ok || !data.answer) {
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(data.error || 'Please sign in with your Google account to continue.');
+    }
     throw new Error(data.error || 'EcoMind AI request failed.');
   }
   return { answer: data.answer, model: data.model || 'gemini-helium' };

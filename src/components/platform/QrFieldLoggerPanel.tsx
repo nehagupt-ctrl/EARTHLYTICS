@@ -1,66 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import QRCode from 'qrcode';
-import { Check, CloudOff, Printer, QrCode, RefreshCw, X } from 'lucide-react';
+import { Check, Printer, QrCode, X } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
-import { useOnlineStatus } from '../../hooks/useOnlineStatus';
-import { PWAInstallButton } from '../PWAInstallButton';
 import { buildQrDeepLinkUrl } from '../../lib/campusUpgrades';
 import type { ResourceType } from '../../types/earthlytics';
-
-const OFFLINE_QUEUE_KEY = 'earthlytics_offline_qr_queue_v1';
-
-interface QueuedReading {
-  localId: string;
-  buildingId: string;
-  buildingCode: string;
-  resource: ResourceType;
-  month: string;
-  value: number;
-  unit: 'kWh' | 'kL' | 'kg';
-  notes: string;
-  hasPhotoProof: boolean;
-  photoFileName?: string;
-  photoDataUrl?: string;
-  queuedAt: string;
-}
-
-function loadOfflineQueue(): QueuedReading[] {
-  try {
-    const raw = window.localStorage.getItem(OFFLINE_QUEUE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as QueuedReading[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function compressPhotoFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Could not read photo'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Invalid image file'));
-      img.onload = () => {
-        const maxWidth = 640;
-        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Canvas unavailable'));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.65));
-      };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-  });
-}
 
 export function QrFieldLoggerPanel() {
   const {
@@ -93,22 +36,9 @@ export function QrFieldLoggerPanel() {
   const [month, setMonth] = useState('2026-12');
   const [value, setValue] = useState('');
   const [notes, setNotes] = useState('');
-  const isOnline = useOnlineStatus();
   const [photoName, setPhotoName] = useState('');
-  const [photoDataUrl, setPhotoDataUrl] = useState('');
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const [offlineQueue, setOfflineQueue] = useState<QueuedReading[]>(loadOfflineQueue);
-  const [syncingQueue, setSyncingQueue] = useState(false);
   const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(offlineQueue));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [offlineQueue]);
 
   const unitForResource = resource === 'electricity' ? 'kWh' : resource === 'water' ? 'kL' : 'kg';
 
@@ -137,66 +67,9 @@ export function QrFieldLoggerPanel() {
     };
   }, [nonConcept, stickerResource]);
 
-  const flushQueue = useCallback(async () => {
-    if (!isOnline || syncingQueue || offlineQueue.length === 0) return;
-    setSyncingQueue(true);
-    const remaining: QueuedReading[] = [];
-    let syncedCount = 0;
-    try {
-      for (const item of offlineQueue) {
-        try {
-          const entry = await submitFieldReading({
-            buildingId: item.buildingId,
-            buildingCode: item.buildingCode,
-            resource: item.resource,
-            month: item.month,
-            value: item.value,
-            unit: item.unit,
-            notes: item.notes,
-            hasPhotoProof: item.hasPhotoProof,
-            photoFileName: item.photoFileName,
-            photoDataUrl: item.photoDataUrl,
-            source: 'qr_scan',
-          });
-          if (entry.approvalStatus === 'approved') {
-            runSpikeScan();
-          }
-          syncedCount += 1;
-        } catch {
-          remaining.push(item);
-        }
-      }
-      setOfflineQueue(remaining);
-      if (syncedCount > 0) {
-        setSubmittedMsg(`Synced ${syncedCount} queued offline reading(s).`);
-      }
-    } finally {
-      setSyncingQueue(false);
-    }
-  }, [isOnline, offlineQueue, runSpikeScan, submitFieldReading, syncingQueue]);
-
-  useEffect(() => {
-    if (isOnline && offlineQueue.length > 0 && !syncingQueue) {
-      void flushQueue();
-    }
-  }, [flushQueue, isOnline, offlineQueue.length, syncingQueue]);
-
-  const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    setPhotoError(null);
-    if (!file) {
-      setPhotoName('');
-      setPhotoDataUrl('');
-      return;
-    }
-    setPhotoName(file.name.slice(0, 100));
-    try {
-      const compressed = await compressPhotoFile(file);
-      setPhotoDataUrl(compressed);
-    } catch {
-      setPhotoDataUrl('');
-      setPhotoError('Attached filename, but preview compression failed.');
-    }
+    setPhotoName(file ? file.name.slice(0, 100) : '');
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -206,30 +79,6 @@ export function QrFieldLoggerPanel() {
     if (!Number.isFinite(num) || num <= 0) return;
     const target = nonConcept.find((b) => b.id === buildingId);
     if (!target) return;
-
-    if (!isOnline) {
-      const queued: QueuedReading = {
-        localId: `off-${Date.now()}`,
-        buildingId: target.id,
-        buildingCode: target.code,
-        resource,
-        month,
-        value: num,
-        unit: unitForResource,
-        notes: notes.trim(),
-        hasPhotoProof: Boolean(photoName || photoDataUrl),
-        photoFileName: photoName || undefined,
-        photoDataUrl: photoDataUrl || undefined,
-        queuedAt: new Date().toISOString(),
-      };
-      setOfflineQueue((prev) => [queued, ...prev]);
-      setValue('');
-      setNotes('');
-      setPhotoName('');
-      setPhotoDataUrl('');
-      setSubmittedMsg(`Saved ${num.toLocaleString()} ${unitForResource} for ${target.code} offline — it will auto-sync when online.`);
-      return;
-    }
 
     setSubmitting(true);
     try {
@@ -241,9 +90,8 @@ export function QrFieldLoggerPanel() {
         value: num,
         unit: unitForResource,
         notes: notes.trim(),
-        hasPhotoProof: Boolean(photoName || photoDataUrl),
+        hasPhotoProof: Boolean(photoName),
         photoFileName: photoName || undefined,
-        photoDataUrl: photoDataUrl || undefined,
         source: 'qr_scan',
       });
       if (entry.approvalStatus === 'approved') {
@@ -252,7 +100,6 @@ export function QrFieldLoggerPanel() {
       setValue('');
       setNotes('');
       setPhotoName('');
-      setPhotoDataUrl('');
       setSubmittedMsg(
         entry.approvalStatus === 'approved'
           ? `Recorded ${num.toLocaleString()} ${unitForResource} for ${target.code} (${month}).`
@@ -275,55 +122,27 @@ export function QrFieldLoggerPanel() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <PWAInstallButton />
-          <div className="flex items-center gap-1 p-1 bg-[#edf2ee] rounded-lg">
-            <button
-              type="button"
-              onClick={() => setTab('stickers')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-                tab === 'stickers' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
-              }`}
-            >
-              QR Stickers
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('log')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
-                tab === 'log' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
-              }`}
-            >
-              Quick Meter Log
-            </button>
-          </div>
+        <div className="flex items-center gap-1 p-1 bg-[#edf2ee] rounded-lg">
+          <button
+            type="button"
+            onClick={() => setTab('stickers')}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+              tab === 'stickers' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
+            }`}
+          >
+            QR Stickers
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('log')}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+              tab === 'log' ? 'bg-white text-[#10201a] shadow-sm' : 'text-[#52635b]'
+            }`}
+          >
+            Quick Meter Log
+          </button>
         </div>
       </div>
-
-      {(!isOnline || offlineQueue.length > 0) && (
-        <div className="rounded-xl border border-[#e6ad3a]/50 bg-[#fefce8] px-4 py-3 text-xs text-[#524317] flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2">
-            <CloudOff className="w-4 h-4 shrink-0" />
-            <span>
-              {!isOnline
-                ? 'Offline Field Mode active — new readings are safely queued on this device.'
-                : `${offlineQueue.length} offline reading(s) ready to sync.`}
-              {!isOnline && offlineQueue.length > 0 ? ` (${offlineQueue.length} queued)` : ''}
-            </span>
-          </div>
-          {isOnline && offlineQueue.length > 0 && (
-            <button
-              type="button"
-              disabled={syncingQueue}
-              onClick={() => void flushQueue()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1b4d3a] text-[#facc15] font-semibold cursor-pointer disabled:opacity-60"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncingQueue ? 'animate-spin' : ''}`} />
-              {syncingQueue ? 'Syncing...' : 'Sync Now'}
-            </button>
-          )}
-        </div>
-      )}
 
       {tab === 'stickers' && (
         <div className="space-y-4">
@@ -467,43 +286,17 @@ export function QrFieldLoggerPanel() {
 
           <div>
             <label htmlFor="qr-photo" className="block font-semibold text-[#52635b] mb-1">
-              Meter Dial Photo Proof (compressed &amp; previewed)
+              Photo Proof (optional metadata log)
             </label>
             <input
               id="qr-photo"
               type="file"
               accept="image/*"
               capture="environment"
-              onChange={(e) => void handlePhotoChange(e)}
+              onChange={handlePhotoChange}
               className="w-full text-xs text-[#52635b] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#d9e2dc] file:bg-[#f6f8f5] file:text-[#10201a] file:font-semibold"
             />
-            {photoError && <div className="text-[11px] text-[#a63d32] mt-1">{photoError}</div>}
-            {photoDataUrl && (
-              <div className="mt-2 flex items-center gap-3 p-2 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc]">
-                <img
-                  src={photoDataUrl}
-                  alt="Meter proof preview"
-                  className="w-16 h-16 object-cover rounded border border-[#d9e2dc]"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-semibold text-[#1b4d3a] truncate">{photoName || 'meter-photo.jpg'}</div>
-                  <div className="text-[10px] text-[#52635b]">Compressed for fast offline logging</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPhotoName('');
-                    setPhotoDataUrl('');
-                  }}
-                  className="text-[11px] font-semibold text-[#a63d32] cursor-pointer"
-                >
-                  Remove
-                </button>
-              </div>
-            )}
-            {!photoDataUrl && photoName && (
-              <div className="text-[11px] text-[#1b4d3a] mt-1">Attached proof: {photoName}</div>
-            )}
+            {photoName && <div className="text-[11px] text-[#1b4d3a] mt-1">Attached proof: {photoName}</div>}
           </div>
 
           <div>
@@ -575,19 +368,7 @@ export function QrFieldLoggerPanel() {
                     <td className="py-2.5 px-4 text-right font-mono-tabular font-semibold text-[#10201a]">
                       {r.value.toLocaleString()} {r.unit}
                     </td>
-                    <td className="py-2.5 px-4 text-[#52635b]">
-                      {r.photoDataUrl ? (
-                        <img
-                          src={r.photoDataUrl}
-                          alt={`Meter proof for ${r.buildingCode}`}
-                          className="w-9 h-9 object-cover rounded border border-[#d9e2dc]"
-                        />
-                      ) : r.hasPhotoProof ? (
-                        r.photoFileName || 'Yes'
-                      ) : (
-                        '—'
-                      )}
-                    </td>
+                    <td className="py-2.5 px-4 text-[#52635b]">{r.hasPhotoProof ? r.photoFileName || 'Yes' : '—'}</td>
                     <td className="py-2.5 px-4 capitalize text-[#10201a]">{r.approvalStatus}</td>
                     <td className="py-2.5 px-4 text-right">
                       {r.approvalStatus === 'pending' && roleMode === 'manage' ? (

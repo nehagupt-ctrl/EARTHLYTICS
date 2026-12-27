@@ -169,7 +169,9 @@ export function BuildingTerminal() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => exportAuditExcel(buildings, logs, tasks)}
+                  onClick={() => {
+                    void exportAuditExcel(buildings, logs, tasks);
+                  }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-[#145b68] text-[#145b68] rounded font-semibold cursor-pointer"
                 >
                   Excel

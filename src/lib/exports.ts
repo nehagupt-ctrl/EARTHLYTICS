@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
-import * as XLSX from 'xlsx';
+import writeXlsxFile, { type Row as ExcelWriteRow, type Sheet as ExcelWriteSheet, type FileContent } from 'write-excel-file/browser';
+import { readSheet } from 'read-excel-file/browser';
 import {
   DEFAULT_AUDIT_ASSUMPTIONS,
   DEMO_CHANGE_RECORDS,
@@ -10,6 +11,15 @@ import {
   computeNormalizedBuildingMetrics,
 } from './auditWorkflow';
 import { buildNaacAuditSummary } from './campusUpgrades';
+import {
+  MAX_IMPORT_FILE_BYTES,
+  MAX_IMPORT_ROWS,
+  normalizeImportedSheetObjects,
+  parseCsvToObjects,
+  sanitizeSpreadsheetCell,
+  unwrapExcelCellValue,
+  type ImportedLogRow,
+} from './spreadsheetImport';
 import { GOV_REFERENCE_SOURCES } from '../data/govReferences';
 import type {
   AnomalyAlert,
@@ -19,10 +29,10 @@ import type {
   CampusBuilding,
   CampusSettings,
   ConservationTask,
-  CustomCampus,
   Intervention,
-  ResourceType,
 } from '../types/earthlytics';
+
+export type { ImportedLogRow };
 
 export function exportAuditPdf(params: {
   buildings: CampusBuilding[];
@@ -287,14 +297,54 @@ export function exportAuditPdf(params: {
   doc.save(`earthlytics-simple-audit-report-${latestMonth}.pdf`);
 }
 
-export function exportAuditExcel(
+function buildSheetDefinition(
+  sheetName: string,
+  rows: Record<string, unknown>[]
+): ExcelWriteSheet<FileContent> {
+  if (rows.length === 0) {
+    return { sheet: sheetName.slice(0, 31), data: [] };
+  }
+
+  const headers = Object.keys(rows[0]);
+  const headerRow: ExcelWriteRow = headers.map((header) => ({
+    value: header,
+    fontWeight: 'bold',
+    color: '#10201A',
+    backgroundColor: '#E8EFE9',
+  }));
+
+  const dataRows: ExcelWriteRow[] = rows.map((row) =>
+    headers.map((key) => {
+      const safe = sanitizeSpreadsheetCell(row[key]);
+      return typeof safe === 'number'
+        ? { type: Number, value: safe }
+        : { type: String, value: safe };
+    })
+  );
+
+  const columns = headers.map((header) => {
+    let maxLen = header.length + 3;
+    for (const row of rows.slice(0, 120)) {
+      const len = String(row[header] ?? '').length;
+      if (len + 2 > maxLen) maxLen = len + 2;
+    }
+    return { width: Math.min(56, Math.max(12, maxLen)) };
+  });
+
+  return {
+    sheet: sheetName.slice(0, 31),
+    data: [headerRow, ...dataRows],
+    columns,
+  };
+}
+
+export async function exportAuditExcel(
   buildings: CampusBuilding[],
   logs: AuditLog[],
   tasks: ConservationTask[],
   changeRecords: BeforeAfterChangeRecord[] = DEMO_CHANGE_RECORDS,
   assumptions: AuditAssumptions = DEFAULT_AUDIT_ASSUMPTIONS
-) {
-  const wb = XLSX.utils.book_new();
+): Promise<void> {
   const bMap = new Map(buildings.map((b) => [b.id, b]));
   const latestMonth = [...new Set(logs.map((l) => l.month))].sort().pop() || '2026-12';
   const latestLogs = logs.filter((l) => l.month === latestMonth);
@@ -302,6 +352,8 @@ export function exportAuditExcel(
   const totalW = Math.round(latestLogs.filter((l) => l.resource === 'water').reduce((s, l) => s + l.value, 0));
   const totalS = Math.round(latestLogs.filter((l) => l.resource === 'waste').reduce((s, l) => s + l.value, 0));
   const compost = computeCompostEnergyImpact(totalS, assumptions);
+
+  const sheets: ExcelWriteSheet<FileContent>[] = [];
 
   const summaryRows = [
     { Topic: 'Notice', Value: 'Demo Evidence (Illustrative) — sample campus dataset demonstrating baseline, action, and change report.' },
@@ -314,7 +366,7 @@ export function exportAuditExcel(
     { Topic: 'Compost Energy Saved Equivalent (kWh/year)', Value: Math.round(compost.annualEnergyEquivalentKwh) },
     { Topic: 'Why Composting Saves Energy', Value: 'Cuts garbage truck diesel fuel, replaces factory chemical fertilizer, reduces irrigation pump electricity, keeps dry recyclables clean, and cools buildings via healthier trees.' },
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Summary_PlainEnglish');
+  sheets.push(buildSheetDefinition('Summary_PlainEnglish', summaryRows));
 
   const logRows = logs.map((l) => ({
     BuildingCode: bMap.get(l.buildingId)?.code ?? l.buildingId,
@@ -326,7 +378,7 @@ export function exportAuditExcel(
     Verified: l.verified ? 'Yes' : 'Concept',
     Notes: l.notes ?? '',
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logRows), 'StandardizedRecords');
+  sheets.push(buildSheetDefinition('StandardizedRecords', logRows));
 
   const normOcc = computeNormalizedBuildingMetrics(buildings, logs, latestMonth, 'occupancy');
   const normArea = computeNormalizedBuildingMetrics(buildings, logs, latestMonth, 'floor_area');
@@ -345,7 +397,7 @@ export function exportAuditExcel(
     TopHotspot: r.topHotspotResource,
     VsCampusAvgPct: r.topHotspotDeviationPct,
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(normRows), 'NormalizedIntensity');
+  sheets.push(buildSheetDefinition('NormalizedIntensity', normRows));
 
   const changeRows = changeRecords.map((c) => {
     const d = computeChangeDelta(c, assumptions);
@@ -366,7 +418,7 @@ export function exportAuditExcel(
       Assumptions: c.assumptionsNote,
     };
   });
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(changeRows), 'BeforeAfterChanges');
+  sheets.push(buildSheetDefinition('BeforeAfterChanges', changeRows));
 
   const compostRows = [
     { Mechanism: 'Less garbage truck diesel fuel (haulage avoided)', Monthly_kWh_Eq: Math.round(compost.haulageEnergySavedKwh), Explanation: 'Wet food stays on campus instead of riding diesel trucks to distant landfills.' },
@@ -375,7 +427,7 @@ export function exportAuditExcel(
     { Mechanism: 'Biogas option from wet food share', Monthly_kWh_Eq: Math.round(compost.biogasEnergyKwh), Explanation: 'Part of wet scraps can feed a bio-digester for clean cooking or heating gas.' },
     { Mechanism: 'Total Energy Equivalent Saved', Monthly_kWh_Eq: Math.round(compost.totalEnergyEquivalentKwh), Explanation: `Approx. ${Math.round(compost.annualEnergyEquivalentKwh).toLocaleString()} kWh-eq per year (illustrative).` },
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(compostRows), 'CompostEnergySavings');
+  sheets.push(buildSheetDefinition('CompostEnergySavings', compostRows));
 
   const buildingRows = buildings.map((b) => ({
     Code: b.code,
@@ -386,7 +438,7 @@ export function exportAuditExcel(
     Occupancy: b.occupancy,
     Type: b.isConcept ? 'Concept Kiosk' : b.isNearCampusRef ? 'Near-Campus Ref' : 'Campus Block',
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildingRows), 'Buildings');
+  sheets.push(buildSheetDefinition('Buildings', buildingRows));
 
   const taskRows = tasks.map((t) => ({
     Title: t.title,
@@ -398,10 +450,10 @@ export function exportAuditExcel(
     EstimatedSavings: t.estimatedSavings,
     DueDate: t.dueDate,
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(taskRows), 'Tasks');
+  sheets.push(buildSheetDefinition('Tasks', taskRows));
 
   const assumptionRows = Object.entries(assumptions).map(([Parameter, Value]) => ({ Parameter, Value: String(Value) }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(assumptionRows), 'Assumptions');
+  sheets.push(buildSheetDefinition('Assumptions', assumptionRows));
 
   const govRows = GOV_REFERENCE_SOURCES.map((src) => ({
     Agency: src.shortName,
@@ -412,9 +464,14 @@ export function exportAuditExcel(
     UsedFor: src.usedFor,
     OfficialURL: src.url,
   }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(govRows), 'GovSources');
+  sheets.push(buildSheetDefinition('GovSources', govRows));
 
-  XLSX.writeFile(wb, `earthlytics-abbs-audit-workbook-${latestMonth}.xlsx`);
+  const blob = await writeXlsxFile(sheets).toBlob();
+  triggerBlobDownload(
+    blob,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    `earthlytics-abbs-audit-workbook-${latestMonth}.xlsx`
+  );
 }
 
 export function downloadPlainEnglishReportHtml(params: {
@@ -436,7 +493,7 @@ export function downloadStandardizedCsv(buildings: CampusBuilding[], logs: Audit
   triggerBlobDownload(csv, 'text/csv;charset=utf-8', `earthlytics-standardized-records-${latestMonth}.csv`);
 }
 
-function triggerBlobDownload(content: string, mimeType: string, filename: string) {
+function triggerBlobDownload(content: BlobPart, mimeType: string, filename: string) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
@@ -448,41 +505,50 @@ function triggerBlobDownload(content: string, mimeType: string, filename: string
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export interface ImportedLogRow {
-  buildingCode: string;
-  month: string;
-  resource: ResourceType;
-  value: number;
-  notes?: string;
-}
-
 export async function parseResourceImportFile(file: File): Promise<ImportedLogRow[]> {
-  const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: 'array' });
-  const sheet = wb.Sheets[wb.SheetNames[0]];
-  const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
-
-  const results: ImportedLogRow[] = [];
-  for (const row of raw) {
-    const buildingCode = String(row.BuildingCode ?? row.buildingCode ?? row.Building ?? row.code ?? row.Code ?? '')
-      .trim()
-      .toUpperCase();
-    const month = String(row.Month ?? row.month ?? row.Period ?? '').trim();
-    const resourceRaw = String(row.Resource ?? row.resource ?? row.Type ?? '').trim().toLowerCase();
-    const value = Number(row.Value ?? row.value ?? row.Reading ?? NaN);
-    const notes = String(row.Notes ?? row.notes ?? row.Note ?? '').trim();
-
-    if (
-      buildingCode &&
-      /^\d{4}-\d{2}$/.test(month) &&
-      (resourceRaw === 'electricity' || resourceRaw === 'water' || resourceRaw === 'waste') &&
-      Number.isFinite(value) &&
-      value >= 0
-    ) {
-      results.push({ buildingCode, month, resource: resourceRaw, value, notes });
-    }
+  if (file.size === 0 || file.size > MAX_IMPORT_FILE_BYTES) {
+    throw new Error('Spreadsheet file must be non-empty and under 5 MB.');
   }
-  return results;
+
+  const lowerName = file.name.toLowerCase();
+  if (lowerName.endsWith('.csv') || file.type === 'text/csv' || file.type === 'text/plain') {
+    const csvText = await file.text();
+    const rawObjects = parseCsvToObjects(csvText, MAX_IMPORT_ROWS);
+    return normalizeImportedSheetObjects(rawObjects, MAX_IMPORT_ROWS);
+  }
+
+  if (
+    lowerName.endsWith('.xlsx') ||
+    file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  ) {
+    const sheetRows = await readSheet(file);
+    if (sheetRows.length < 2) return [];
+
+    const headers = sheetRows[0].map((cell) => String(unwrapExcelCellValue(cell) ?? '').trim());
+    const rawObjects: Record<string, unknown>[] = [];
+
+    for (let i = 1; i < sheetRows.length && rawObjects.length < MAX_IMPORT_ROWS; i += 1) {
+      const cells = sheetRows[i];
+      const obj: Record<string, unknown> = {};
+      let hasAnyValue = false;
+      for (let col = 0; col < headers.length; col += 1) {
+        const header = headers[col];
+        if (!header) continue;
+        const val = unwrapExcelCellValue(cells[col]);
+        if (val !== '' && val !== null && val !== undefined) {
+          hasAnyValue = true;
+        }
+        obj[header] = val;
+      }
+      if (hasAnyValue) {
+        rawObjects.push(obj);
+      }
+    }
+
+    return normalizeImportedSheetObjects(rawObjects, MAX_IMPORT_ROWS);
+  }
+
+  throw new Error('Unsupported file format. Please upload a .csv or .xlsx workbook.');
 }
 
 export function exportNaacGreenAuditPdf(params: {
@@ -665,126 +731,4 @@ export function exportNaacGreenAuditPdf(params: {
   doc.text('Signature, Seal & Date', margin + colW + 18, y);
 
   doc.save(`earthlytics-naac-criterion-7-green-audit-${summary.latestMonth}.pdf`);
-}
-
-export interface CustomCampusMetricsSummary {
-  totalElec: number;
-  totalWater: number;
-  totalWaste: number;
-  totalSqm: number;
-  recycledWaste: number;
-  diversionPct: number;
-  monthlyCostInr: number;
-  annualCostInr: number;
-  monthlyCo2Kg: number;
-  annualCo2Tonnes: number;
-  kwhPerStudent: number;
-  klPerStudent: number;
-  kgWastePerStudent: number;
-  kwhPerSqm: number;
-  overallScore: number;
-  energyScore: number;
-  waterScore: number;
-  wasteScore: number;
-  grade: string;
-  recommendations: string[];
-}
-
-export function exportCustomCampusPdf(campus: CustomCampus, metrics: CustomCampusMetricsSummary) {
-  const doc = new jsPDF();
-  const margin = 14;
-  doc.setFillColor(13, 38, 48);
-  doc.rect(0, 0, 210, 34, 'F');
-  doc.setTextColor(250, 204, 21);
-  doc.setFontSize(9);
-  doc.text('EARTHLYTICS ANY CAMPUS · SUSTAINABILITY AUDIT REPORT', margin, 12);
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(16);
-  doc.text(campus.name, margin, 22);
-  doc.setFontSize(9.5);
-  doc.text(`${campus.campusType} · ${campus.location} · AY ${campus.academicYear}`, margin, 29);
-
-  let y = 44;
-  doc.setTextColor(13, 38, 48);
-  doc.setFontSize(11);
-  doc.text(`Overall Score: ${metrics.overallScore}/100 (Grade ${metrics.grade})`, margin, y);
-  y += 7;
-  doc.setFontSize(9);
-  doc.text(`Students: ${campus.totalStudents.toLocaleString()} · Floor Area: ${metrics.totalSqm.toLocaleString()} sqm`, margin, y);
-  y += 5.5;
-  doc.text(`Electricity: ${metrics.totalElec.toLocaleString()} kWh/mo (${metrics.kwhPerStudent} kWh/student)`, margin, y);
-  y += 5.5;
-  doc.text(`Water: ${metrics.totalWater.toLocaleString()} kL/mo (${metrics.klPerStudent} kL/student)`, margin, y);
-  y += 5.5;
-  doc.text(`Waste: ${metrics.totalWaste.toLocaleString()} kg/mo (${metrics.diversionPct}% diverted)`, margin, y);
-  y += 5.5;
-  doc.text(`Estimated Annual Carbon: ${metrics.annualCo2Tonnes} tCO2e/yr · Est. Cost: INR ${metrics.annualCostInr.toLocaleString()}/yr`, margin, y);
-
-  y += 10;
-  doc.setFontSize(11);
-  doc.text('Campus Zones & Resource Usage', margin, y);
-  y += 6;
-  doc.setFontSize(8.2);
-  campus.areas.forEach((a) => {
-    if (y > 268) {
-      doc.addPage();
-      y = 20;
-    }
-    doc.text(
-      `${a.name} (${a.category}) — ${a.electricityKwh.toLocaleString()} kWh | ${a.waterKl.toLocaleString()} kL | ${a.wasteKg.toLocaleString()} kg | ${a.recycledPct}% recycled`,
-      margin,
-      y
-    );
-    y += 5;
-  });
-
-  if (metrics.recommendations.length > 0) {
-    y += 6;
-    doc.setFontSize(11);
-    doc.text('Priority Recommendations', margin, y);
-    y += 6;
-    doc.setFontSize(8.5);
-    metrics.recommendations.forEach((r) => {
-      const wrapped = doc.splitTextToSize(`• ${r}`, 180);
-      doc.text(wrapped, margin, y);
-      y += wrapped.length * 4.5 + 1.5;
-    });
-  }
-
-  const slug = campus.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom-campus';
-  doc.save(`earthlytics-${slug}-audit.pdf`);
-}
-
-export function exportCustomCampusExcel(campus: CustomCampus, metrics: CustomCampusMetricsSummary) {
-  const wb = XLSX.utils.book_new();
-  const summaryRows = [
-    { Metric: 'Campus Name', Value: campus.name },
-    { Metric: 'Location', Value: campus.location },
-    { Metric: 'Institution Type', Value: campus.campusType },
-    { Metric: 'Academic Year', Value: campus.academicYear },
-    { Metric: 'Total Students', Value: campus.totalStudents },
-    { Metric: 'Overall Score', Value: `${metrics.overallScore}/100 (${metrics.grade})` },
-    { Metric: 'Monthly Electricity (kWh)', Value: metrics.totalElec },
-    { Metric: 'Monthly Water (kL)', Value: metrics.totalWater },
-    { Metric: 'Monthly Waste (kg)', Value: metrics.totalWaste },
-    { Metric: 'Waste Diversion (%)', Value: metrics.diversionPct },
-    { Metric: 'Annual CO2 (tCO2e)', Value: metrics.annualCo2Tonnes },
-    { Metric: 'Estimated Annual Cost (INR)', Value: metrics.annualCostInr },
-  ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Summary');
-
-  const areaRows = campus.areas.map((a) => ({
-    Name: a.name,
-    Category: a.category,
-    FloorAreaSqm: a.areaSqm,
-    Occupants: a.occupants,
-    Electricity_kWh_mo: a.electricityKwh,
-    Water_kL_mo: a.waterKl,
-    Waste_kg_mo: a.wasteKg,
-    RecycledPct: a.recycledPct,
-  }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(areaRows), 'CampusAreas');
-
-  const slug = campus.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom-campus';
-  XLSX.writeFile(wb, `earthlytics-${slug}-audit.xlsx`);
 }

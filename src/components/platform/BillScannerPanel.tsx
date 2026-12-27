@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, FileScan, Loader2, Upload } from 'lucide-react';
+import { AlertCircle, CheckCircle2, FileScan, Loader2, LogIn, Upload } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { standardizeReadingValue } from '../../lib/auditWorkflow';
 import type { ResourceType } from '../../types/earthlytics';
@@ -20,8 +20,15 @@ interface ScannedBillResult {
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
 
 export function BillScannerPanel() {
-  const { buildings, submitFieldReading, runSpikeScan, roleMode, user, fieldReadings } =
-    useEarthlytics();
+  const {
+    buildings,
+    submitFieldReading,
+    runSpikeScan,
+    roleMode,
+    user,
+    signInWithGoogle,
+    fieldReadings,
+  } = useEarthlytics();
 
   const nonConcept = buildings.filter((b) => !b.isConcept);
   const [selectedBuildingId, setSelectedBuildingId] = useState(nonConcept[0]?.id || 'adm');
@@ -73,6 +80,10 @@ export function BillScannerPanel() {
   };
 
   const handleScanBill = async () => {
+    if (!user) {
+      setScanError('Please sign in with your Google account to extract bill details automatically, or enter values manually on the right.');
+      return;
+    }
     if (!fileBase64 || !mimeType) {
       setScanError('Select a bill photo or PDF first.');
       return;
@@ -81,14 +92,22 @@ export function BillScannerPanel() {
     setScanError(null);
     setScanSuccess(null);
     try {
+      const idToken = await user.getIdToken();
       const res = await fetch('/api/scan-bill', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({ fileBase64, mimeType, fileName }),
       });
       const data = (await res.json()) as { extracted?: ScannedBillResult; error?: string };
       if (!res.ok || !data.extracted) {
-        setScanError(data.error || 'Could not extract details from this bill.');
+        if (res.status === 401 || res.status === 403) {
+          setScanError(data.error || 'Please sign in with Google to use AI bill extraction.');
+        } else {
+          setScanError(data.error || 'Could not extract details from this bill.');
+        }
         return;
       }
       const ext = data.extracted;
@@ -189,6 +208,25 @@ export function BillScannerPanel() {
         <section className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-4">
           <h2 className="text-sm font-bold text-[#10201a]">1. Upload Bill Image or PDF</h2>
 
+          {!user && (
+            <div
+              role="region"
+              aria-label="Sign in required for AI bill OCR"
+              className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-lg bg-[#fef9e7] border border-[#e6ad3a]/70 text-xs text-[#4a3208]"
+            >
+              <span>
+                <strong>Sign in required for AI OCR:</strong> Verify with Google to auto-read bills, or use Section 2 manually.
+              </span>
+              <button
+                type="button"
+                onClick={() => void signInWithGoogle()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
+              >
+                <LogIn className="w-3.5 h-3.5" /> Sign in with Google
+              </button>
+            </div>
+          )}
+
           <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-[#c7d3cc] rounded-xl p-6 text-center cursor-pointer hover:border-[#1b4d3a] bg-[#f6f8f5] transition-colors">
             <Upload className="w-6 h-6 text-[#1b4d3a]" />
             <span className="text-sm font-semibold text-[#10201a]">
@@ -216,7 +254,7 @@ export function BillScannerPanel() {
 
           <button
             type="button"
-            disabled={!fileBase64 || scanning}
+            disabled={!user || !fileBase64 || scanning}
             onClick={() => void handleScanBill()}
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >

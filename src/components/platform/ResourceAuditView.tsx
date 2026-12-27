@@ -76,8 +76,12 @@ export function ResourceAuditView({ mode }: { mode: ResourceType | 'data_manager
       }
       const imported = await bulkImportLogs(rows);
       setImportStatus(`Successfully imported ${imported} readings from ${file.name}.`);
-    } catch {
-      setImportStatus('Could not parse file. Upload a valid .csv or .xlsx workbook.');
+    } catch (err) {
+      setImportStatus(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not parse file. Upload a valid .csv or .xlsx workbook.'
+      );
     } finally {
       e.target.value = '';
     }
@@ -128,7 +132,11 @@ export function ResourceAuditView({ mode }: { mode: ResourceType | 'data_manager
           )}
           <button
             type="button"
-            onClick={() => exportAuditExcel(buildings, logs, tasks)}
+            onClick={() => {
+              void exportAuditExcel(buildings, logs, tasks)
+                .then(() => showToast('Downloaded Excel Workbook'))
+                .catch(() => showToast('Could not generate Excel workbook'));
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> Export Excel
@@ -233,7 +241,7 @@ export function ResourceAuditView({ mode }: { mode: ResourceType | 'data_manager
             </div>
             <label className="inline-flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-[#1b4d3a]/40 bg-[#f6f8f5] rounded-lg text-xs font-semibold text-[#1b4d3a] hover:bg-[#e8efe9] cursor-pointer">
               <Upload className="w-4 h-4" /> Choose CSV or Excel Workbook
-              <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileImport} className="sr-only" />
+              <input type="file" accept=".csv,.xlsx" onChange={handleFileImport} className="sr-only" />
             </label>
             {importStatus && <div className="text-xs text-[#10201a] bg-[#e8efe9] px-3 py-2 rounded">{importStatus}</div>}
           </div>

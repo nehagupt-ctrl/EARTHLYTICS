@@ -77,9 +77,13 @@ export function SimpleReportPanel() {
     showToast('Downloaded Printable Simple HTML Report');
   };
 
-  const handleExcelDownload = () => {
-    exportAuditExcel(buildings, logs, tasks, changeRecords, auditAssumptions);
-    showToast('Downloaded Standardized Excel Workbook');
+  const handleExcelDownload = async () => {
+    try {
+      await exportAuditExcel(buildings, logs, tasks, changeRecords, auditAssumptions);
+      showToast('Downloaded Standardized Excel Workbook');
+    } catch {
+      showToast('Could not generate Excel workbook right now');
+    }
   };
 
   const handleCsvDownload = () => {

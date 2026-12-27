@@ -188,7 +188,7 @@ const STORAGE_KEY_SPIKE_THRESHOLD = 'earthlytics_spike_threshold_v1';
 const STORAGE_KEY_ALERT_EMAIL = 'earthlytics_alert_email_v1';
 
 const VALID_MODULES = new Set<PlatformModule>([
-  'overview', 'approvals', 'impact_studio', 'campus_3d', 'heatmap', 'digest', 'campaigns', 'carbon_ledger', 'tariff_optimizer', 'kiosk', 'capex_planner', 'audit_workflow', 'bill_scanner', 'solar_rainwater', 'net_zero', 'qr_log',
+  'overview', 'audit_workflow', 'bill_scanner', 'solar_rainwater', 'net_zero', 'qr_log',
   'buildings', 'electricity', 'water', 'waste', 'data_manager', 'occupancy', 'analytics',
   'normalization', 'ecomind', 'anomalies', 'tasks', 'interventions', 'gamification',
   'achievements', 'reports', 'history', 'users', 'departments', 'guidebook', 'notifications', 'settings',
@@ -212,9 +212,6 @@ function getInitialRoute(): {
 } {
   try {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('page') === 'any_campus' || params.get('module') === 'general_campus') {
-      return { page: 'any_campus', module: 'overview', qrBuildingCode: null, qrResource: null };
-    }
     const modParam = params.get('module') as PlatformModule | null;
     const rawBuilding = params.get('building');
     const qrBuildingCode = rawBuilding ? rawBuilding.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 10) : null;
@@ -1099,10 +1096,6 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const closeEcoHub = useCallback(() => setEcoHubOpen(false), []);
 
   const navigateToModule = useCallback((mod: PlatformModule) => {
-    if (mod === 'general_campus') {
-      setActivePage('any_campus');
-      return;
-    }
     setActiveModule(mod);
     setActivePage('platform');
   }, []);

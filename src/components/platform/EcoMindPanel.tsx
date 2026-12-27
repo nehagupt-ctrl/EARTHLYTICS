@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bot, Send, Sparkles } from 'lucide-react';
+import { Bot, LogIn, Send, Sparkles } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { askEcoMind, type EcoMindMessage } from '../../lib/ecomind';
 
@@ -18,6 +18,8 @@ export function EcoMindPanel() {
     tasks,
     interventions,
     roleMode,
+    user,
+    signInWithGoogle,
     aiFocusBuildingCode,
     setAiFocusBuildingCode,
   } = useEarthlytics();
@@ -36,6 +38,10 @@ export function EcoMindPanel() {
   const sendQuestion = async (qText: string) => {
     const trimmed = qText.trim();
     if (!trimmed || loading) return;
+    if (!user) {
+      setError('Sign in with your Google account above to query EcoMind AI.');
+      return;
+    }
     setError(null);
     const nextHistory: EcoMindMessage[] = [...messages, { role: 'user', content: trimmed }];
     setMessages(nextHistory);
@@ -91,6 +97,26 @@ export function EcoMindPanel() {
         </select>
       </div>
 
+      {!user && (
+        <div
+          role="region"
+          aria-label="Sign in required for EcoMind AI"
+          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#fef9e7] border border-[#e6ad3a]/70 text-xs text-[#4a3208]"
+        >
+          <div>
+            <strong className="text-[#10201a]">Google Sign-In required for AI queries:</strong> Sign in with
+            your campus Google account to verify requests before running EcoMind AI analysis.
+          </div>
+          <button
+            type="button"
+            onClick={() => void signInWithGoogle()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
+          >
+            <LogIn className="w-3.5 h-3.5" /> Sign in with Google
+          </button>
+        </div>
+      )}
+
       {/* Quick Prompts */}
       <div className="flex flex-wrap gap-2">
         {QUICK_PROMPTS.map((q) => (
@@ -98,8 +124,8 @@ export function EcoMindPanel() {
             key={q}
             type="button"
             onClick={() => void sendQuestion(q)}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 bg-white border border-[#d9e2dc] rounded-lg text-[#10201a] hover:border-[#1b4d3a] cursor-pointer disabled:opacity-50"
+            disabled={loading || !user}
+            className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 bg-white border border-[#d9e2dc] rounded-lg text-[#10201a] hover:border-[#1b4d3a] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Sparkles className="w-3 h-3 text-[#d99b26]" />
             {q}
@@ -148,13 +174,18 @@ export function EcoMindPanel() {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about campus electricity, water, waste, anomalies, or savings..."
-          className="flex-1 px-4 py-3 text-sm bg-white border border-[#d9e2dc] rounded-xl focus:outline-none focus:border-[#1b4d3a]"
+          disabled={!user}
+          placeholder={
+            user
+              ? 'Ask about campus electricity, water, waste, anomalies, or savings...'
+              : 'Sign in with Google above to ask EcoMind AI...'
+          }
+          className="flex-1 px-4 py-3 text-sm bg-white border border-[#d9e2dc] rounded-xl focus:outline-none focus:border-[#1b4d3a] disabled:bg-[#f6f8f5] disabled:text-[#52635b]"
         />
         <button
           type="submit"
-          disabled={!input.trim() || loading}
-          className="inline-flex items-center gap-2 px-5 py-3 bg-[#1b4d3a] text-white text-sm font-semibold rounded-xl hover:bg-[#143b2c] disabled:opacity-40 cursor-pointer"
+          disabled={!user || !input.trim() || loading}
+          className="inline-flex items-center gap-2 px-5 py-3 bg-[#1b4d3a] text-white text-sm font-semibold rounded-xl hover:bg-[#143b2c] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
         >
           <Send className="w-4 h-4" /> Send
         </button>

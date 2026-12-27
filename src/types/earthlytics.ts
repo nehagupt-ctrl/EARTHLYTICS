@@ -81,7 +81,6 @@ export interface Intervention {
   afterMetric: string;
   annualSavingInr: number;
   co2SavedKg: number;
-  verificationStatus?: 'unverified' | 'pending_review' | 'verified';
 }
 
 export interface DepartmentRecord {
@@ -164,7 +163,7 @@ export interface AvatarConfig {
   accessory: 'none' | 'leaf_cap' | 'backpack' | 'tote';
 }
 
-export type AppPage = 'home' | 'explore' | 'platform' | 'any_campus';
+export type AppPage = 'home' | 'explore' | 'platform';
 
 export type NormalizationBasis = 'occupancy' | 'floor_area';
 
@@ -221,7 +220,6 @@ export interface FieldMeterReading {
   notes: string;
   hasPhotoProof: boolean;
   photoFileName?: string;
-  photoDataUrl?: string;
   source: 'qr_scan' | 'bill_scan' | 'manual';
   approvalStatus: 'pending' | 'approved' | 'rejected';
   submittedByUid: string;
@@ -243,55 +241,8 @@ export interface CompostEnergyImpact {
   estimatedCo2AvoidedKgPerYear: number;
 }
 
-export interface CustomCampusArea {
-  id: string;
-  name: string;
-  category:
-    | 'Academic Block'
-    | 'Library'
-    | 'Hostel'
-    | 'Cafeteria / Mess'
-    | 'Laboratories'
-    | 'Administrative'
-    | 'Auditorium'
-    | 'Sports / Outdoor'
-    | 'Other';
-  areaSqm: number;
-  occupants: number;
-  electricityKwh: number;
-  waterKl: number;
-  wasteKg: number;
-  recycledPct: number;
-}
-
-export interface CustomCampus {
-  id: string;
-  name: string;
-  location: string;
-  campusType: string;
-  academicYear: string;
-  totalStudents: number;
-  electricityTariffInr: number;
-  waterTariffInr: number;
-  gridEmissionFactorKgPerKwh: number;
-  wasteTargetPct: number;
-  areas: CustomCampusArea[];
-  updatedAt: string;
-}
-
 export type PlatformModule =
   | 'overview'
-  | 'approvals'
-  | 'heatmap'
-  | 'digest'
-  | 'campaigns'
-  | 'carbon_ledger'
-  | 'tariff_optimizer'
-  | 'kiosk'
-  | 'capex_planner'
-  | 'impact_studio'
-  | 'campus_3d'
-  | 'general_campus'
   | 'audit_workflow'
   | 'bill_scanner'
   | 'solar_rainwater'

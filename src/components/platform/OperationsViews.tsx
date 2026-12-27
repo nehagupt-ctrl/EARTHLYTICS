@@ -11,7 +11,7 @@ import {
   CartesianGrid,
   Legend,
 } from 'recharts';
-import { AlertTriangle, Award, CheckCircle2, ClipboardCheck, ExternalLink, FileCheck2, Mail, Plus, RefreshCw, Sparkles, Trophy } from 'lucide-react';
+import { AlertTriangle, Award, CheckCircle2, ExternalLink, FileCheck2, Mail, Plus, RefreshCw, Trophy } from 'lucide-react';
 import { CAMPUS_ASSETS } from '../../data/assets';
 import { GOV_REFERENCE_MAP, GOV_REFERENCE_SOURCES } from '../../data/govReferences';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
@@ -58,7 +58,6 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
     alertEmail,
     setAlertEmail,
     lastSpikeScanAt,
-    showToast,
   } = useEarthlytics();
 
   const months = useMemo(() => [...new Set(logs.map((l) => l.month))].sort(), [logs]);
@@ -70,8 +69,6 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   const [taskBuilding, setTaskBuilding] = useState(buildings[0]?.id || 'adm');
   const [taskDept, setTaskDept] = useState<DepartmentCode>('ENV');
   const [taskSavings, setTaskSavings] = useState('');
-  const [investigatingId, setInvestigatingId] = useState<string | null>(null);
-  const [createdTaskFor, setCreatedTaskFor] = useState<Record<string, boolean>>({});
 
   // Intervention form state
   const [intTitle, setIntTitle] = useState('');
@@ -347,133 +344,32 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
         <div className="space-y-3">
           {anomalies.map((a) => {
             const b = buildings.find((x) => x.id === a.buildingId);
-            const isOpen = investigatingId === a.id;
-            const causes =
-              a.resource === 'electricity'
-                ? [
-                    'HVAC or projector units left running after evening classes',
-                    'High compressor draw from clogged AC filters or door leaks',
-                    'Simultaneous lab/server load overlap during peak tariff hours',
-                  ]
-                : a.resource === 'water'
-                  ? [
-                      'Concealed pipeline or overhead-tank float-valve overflow',
-                      'Running flush valves or dripping taps in washroom cores',
-                      'Higher canteen/hostel peak cleaning volume than baseline',
-                    ]
-                  : [
-                      'Incomplete wet/dry waste segregation inflating landfill mass',
-                      'Unlogged campus event or fest packaging spike',
-                      'Compost bin overflow redirecting organic waste to haulage',
-                    ];
-            const checklist =
-              a.resource === 'electricity'
-                ? ['Verify night-time meter reading at 9 PM', 'Inspect AC thermostats (target 25°C)', 'Audit projector & lab sleep timers']
-                : a.resource === 'water'
-                  ? ['Check rooftop tank overflow line', 'Walk-through flush & tap leak check', 'Compare morning vs evening meter dial']
-                  : ['Inspect bin segregation signage', 'Weigh cafeteria wet-waste output', 'Log compost pit capacity status'];
-            const estSavings =
-              a.resource === 'electricity'
-                ? `${Math.max(5, Math.round(a.deviationPct * 0.6))}% kWh trim`
-                : a.resource === 'water'
-                  ? `${Math.max(6, Math.round(a.deviationPct * 0.55))}% kL recovery`
-                  : `${Math.max(8, Math.round(a.deviationPct * 0.5))}% landfill cut`;
-
             return (
-              <div key={a.id} className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1 max-w-2xl">
-                    <div className="flex items-center gap-2 text-xs text-[#52635b]">
-                      <AlertTriangle className={`w-4 h-4 ${a.severity === 'high' ? 'text-[#a63d32]' : 'text-[#d99b26]'}`} />
-                      <span className="font-bold text-[#10201a] uppercase">{a.severity}</span>
-                      <span>·</span>
-                      <span>{b?.code || a.buildingId.toUpperCase()} ({a.resource})</span>
-                      <span>·</span>
-                      <span className="font-mono-tabular">+{a.deviationPct}%</span>
-                      <span>·</span>
-                      <span>{a.detectedAt}</span>
-                    </div>
-                    <p className="text-sm text-[#10201a] leading-relaxed">{a.summary}</p>
-                    <div className="text-xs text-[#52635b] capitalize">Status: {a.status}</div>
+              <div key={a.id} className="bg-white border border-[#d9e2dc] rounded-xl p-5 flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1 max-w-2xl">
+                  <div className="flex items-center gap-2 text-xs text-[#52635b]">
+                    <AlertTriangle className={`w-4 h-4 ${a.severity === 'high' ? 'text-[#a63d32]' : 'text-[#d99b26]'}`} />
+                    <span className="font-bold text-[#10201a] uppercase">{a.severity}</span>
+                    <span>·</span>
+                    <span>{b?.code || a.buildingId.toUpperCase()} ({a.resource})</span>
+                    <span>·</span>
+                    <span className="font-mono-tabular">+{a.deviationPct}%</span>
+                    <span>·</span>
+                    <span>{a.detectedAt}</span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setInvestigatingId(isOpen ? null : a.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#eef6f1] border border-[#b9d7c5] text-[#1b4d3a] hover:bg-[#dfeee5] cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      {isOpen ? 'Hide Diagnosis' : 'Diagnose & Plan'}
-                    </button>
-                    {roleMode === 'manage' && (
-                      <select
-                        value={a.status}
-                        onChange={(e) => void updateAnomalyStatus(a.id, e.target.value as typeof a.status)}
-                        className="px-3 py-1.5 text-xs bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg"
-                      >
-                        <option value="open">Open</option>
-                        <option value="investigating">Investigating</option>
-                        <option value="resolved">Resolved</option>
-                      </select>
-                    )}
-                  </div>
+                  <p className="text-sm text-[#10201a] leading-relaxed">{a.summary}</p>
+                  <div className="text-xs text-[#52635b]">Status: {a.status}</div>
                 </div>
-
-                {isOpen && (
-                  <div className="pt-3 border-t border-[#edf2ee] grid md:grid-cols-2 gap-4 text-xs">
-                    <div className="space-y-1.5">
-                      <div className="font-bold text-[#10201a]">Likely Root Causes</div>
-                      <ul className="list-disc pl-4 space-y-1 text-[#3b5146]">
-                        {causes.map((c, idx) => (
-                          <li key={idx}>{c}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="space-y-2.5">
-                      <div className="font-bold text-[#10201a] flex items-center gap-1.5">
-                        <ClipboardCheck className="w-3.5 h-3.5 text-[#1b4d3a]" />
-                        Inspection Checklist
-                      </div>
-                      <ul className="space-y-1 text-[#3b5146]">
-                        {checklist.map((item, idx) => (
-                          <li key={idx} className="flex items-center gap-1.5">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[#1b4d3a] shrink-0" />
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="pt-1 flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={Boolean(createdTaskFor[a.id])}
-                          onClick={() => {
-                            void (async () => {
-                              await addTask({
-                                title: `Investigate ${a.resource} spike (+${a.deviationPct}%) at ${b?.shortName || a.buildingId.toUpperCase()}`,
-                                buildingId: a.buildingId,
-                                departmentCode: 'ENV',
-                                priority: a.severity === 'high' ? 'high' : 'medium',
-                                status: 'planned',
-                                ownerName: 'Estate Audit Lead',
-                                estimatedSavings: estSavings,
-                                dueDate: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
-                              });
-                              if (roleMode === 'manage' && a.status === 'open') {
-                                await updateAnomalyStatus(a.id, 'investigating');
-                              }
-                              setCreatedTaskFor((prev) => ({ ...prev, [a.id]: true }));
-                              showToast(`Created investigation task for ${b?.code || a.buildingId.toUpperCase()}`);
-                            })();
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1b4d3a] text-[#facc15] font-semibold hover:bg-[#143b2c] disabled:opacity-60 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          {createdTaskFor[a.id] ? 'Task Added to Queue ✓' : 'Create Auto-Task'}
-                        </button>
-                        <span className="text-[11px] text-[#52635b]">Est. recovery: {estSavings}</span>
-                      </div>
-                    </div>
-                  </div>
+                {roleMode === 'manage' && (
+                  <select
+                    value={a.status}
+                    onChange={(e) => void updateAnomalyStatus(a.id, e.target.value as typeof a.status)}
+                    className="px-3 py-1.5 text-xs bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg"
+                  >
+                    <option value="open">Open</option>
+                    <option value="investigating">Investigating</option>
+                    <option value="resolved">Resolved</option>
+                  </select>
                 )}
               </div>
             );
