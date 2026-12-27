@@ -14,26 +14,37 @@ import {
   AlertTriangle,
   ArrowRight,
   Award,
+  BadgeCheck,
   Box,
+  Briefcase,
+  Car,
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  CloudRain,
   Compass,
   Droplets,
   Eye,
   FileScan,
   FileText,
   Flame,
+  Gift,
+  GitCompareArrows,
   Lock,
   QrCode,
+  Radio,
+  Scale,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   TrendingUp,
   Trophy,
   Upload,
   Users,
+  Utensils,
   XCircle,
   Zap,
+  ZapOff,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { exportAuditExcel, exportAuditPdf } from '../../lib/exports';
@@ -41,7 +52,11 @@ import type { BuildingCategory } from '../../types/earthlytics';
 
 const NON_CONCEPT_EXCLUDE = new Set<BuildingCategory>(['solar', 'recycling', 'water_zone']);
 
-export function AdminHomeDashboard() {
+interface RoleDashboardProps {
+  onShowClassicOverview?: () => void;
+}
+
+export function AdminHomeDashboard({ onShowClassicOverview }: RoleDashboardProps) {
   const {
     buildings,
     logs,
@@ -153,6 +168,15 @@ export function AdminHomeDashboard() {
             >
               <FileText className="w-3.5 h-3.5" /> Export Audit PDF
             </button>
+            {onShowClassicOverview && (
+              <button
+                type="button"
+                onClick={onShowClassicOverview}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-white/10 hover:bg-white/15 text-[#c8d8cf] border border-white/15 cursor-pointer whitespace-nowrap"
+              >
+                Site Map View
+              </button>
+            )}
           </div>
         </div>
 
@@ -345,13 +369,17 @@ export function AdminHomeDashboard() {
           </div>
         </div>
 
-        <div className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-2.5">
-          <h2 className="text-sm font-bold text-[#10201a] mb-3">Admin Controls</h2>
+        <div className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-2">
+          <h2 className="text-sm font-bold text-[#10201a] mb-2">Admin Controls &amp; Command Tools</h2>
           {[
+            { id: 'war_room' as const, label: 'War Room Command', sub: 'Live campus schematic & anomaly dispatch', icon: Radio },
+            { id: 'board_brief' as const, label: 'Executive Board Brief', sub: 'What-If budget optimizer & playbooks', icon: Briefcase },
+            { id: 'bill_reconciliation' as const, label: 'Bill Reconciliation', sub: 'Utility bills vs sub-meter variance', icon: Scale },
+            { id: 'multi_campus_bench' as const, label: 'Multi-Campus Benchmark', sub: 'Compare saved campuses head-to-head', icon: GitCompareArrows },
+            { id: 'eco_rewards' as const, label: 'Eco-Rewards Desk', sub: 'Fulfill redemptions & manage perks', icon: Gift },
             { id: 'users' as const, label: 'User & Role Directory', sub: 'Assign Admin, Viewer or Student', icon: Users },
-            { id: 'audit_workflow' as const, label: 'Audit Workflow', sub: 'Verify NAAC baselines & logs', icon: ClipboardCheck },
+            { id: 'reports' as const, label: 'Compliance Engine', sub: 'NAAC 7.1, NIRF & ISO dossiers', icon: ClipboardCheck },
             { id: 'settings' as const, label: 'Tariffs & Emission Factors', sub: `₹${settings.electricityTariffInr}/kWh · ₹${settings.waterTariffInr}/kL`, icon: ShieldCheck },
-            { id: 'campus_3d' as const, label: '3D Campus Twin', sub: 'Inspect buildings & flow arcs', icon: Box },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -359,11 +387,11 @@ export function AdminHomeDashboard() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveModule(item.id)}
-                className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg bg-[#f6f8f5] border border-[#edf2ee] hover:border-[#1b4d3a] cursor-pointer"
+                className="w-full text-left flex items-center gap-3 px-3 py-2 rounded-lg bg-[#f6f8f5] border border-[#edf2ee] hover:border-[#1b4d3a] cursor-pointer"
               >
                 <Icon className="w-4 h-4 text-[#1b4d3a] shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#10201a]">{item.label}</div>
+                  <div className="text-xs font-bold text-[#10201a] truncate">{item.label}</div>
                   <div className="text-[11px] text-[#52635b] truncate">{item.sub}</div>
                 </div>
               </button>
@@ -375,7 +403,7 @@ export function AdminHomeDashboard() {
   );
 }
 
-export function ViewerHomeDashboard() {
+export function ViewerHomeDashboard({ onShowClassicOverview }: RoleDashboardProps) {
   const {
     buildings,
     logs,
@@ -470,14 +498,48 @@ export function ViewerHomeDashboard() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveModule('impact_studio')}
+              onClick={() => setActiveModule('public_scorecard')}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-white cursor-pointer whitespace-nowrap"
             >
-              Impact Studio
+              <BadgeCheck className="w-3.5 h-3.5" /> Public Scorecard
             </button>
+            {onShowClassicOverview && (
+              <button
+                type="button"
+                onClick={onShowClassicOverview}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[#cde2ec] cursor-pointer whitespace-nowrap"
+              >
+                Site Map View
+              </button>
+            )}
           </div>
         </div>
       </section>
+
+      {/* Read-Only Quick Oversight Links */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        {[
+          { id: 'board_brief' as const, label: 'Board Brief', icon: Briefcase },
+          { id: 'war_room' as const, label: 'War Room', icon: Radio },
+          { id: 'campus_3d' as const, label: '3D Twin', icon: Box },
+          { id: 'multi_campus_bench' as const, label: 'Benchmark', icon: GitCompareArrows },
+          { id: 'water_simulator' as const, label: 'Water Tankers', icon: CloudRain },
+          { id: 'reports' as const, label: 'Compliance', icon: FileText },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveModule(item.id)}
+              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white border border-[#cce0e8] hover:border-[#145b68] text-xs font-semibold text-[#102a36] cursor-pointer"
+            >
+              <Icon className="w-4 h-4 text-[#145b68] shrink-0" />
+              <span className="truncate">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {/* Read-Only Benchmark Strip */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -612,8 +674,9 @@ export function ViewerHomeDashboard() {
   );
 }
 
-export function StudentHomeDashboard() {
+export function StudentHomeDashboard({ onShowClassicOverview }: RoleDashboardProps) {
   const {
+    user,
     ecoProgress,
     fieldReadings,
     tasks,
@@ -638,7 +701,17 @@ export function StudentHomeDashboard() {
     [departments]
   );
 
-  const myPendingCount = fieldReadings.filter((r) => r.approvalStatus === 'pending').length;
+  const myReadings = useMemo(() => {
+    if (!user) return fieldReadings;
+    const mine = fieldReadings.filter(
+      (r) =>
+        r.submittedByUid === user.uid ||
+        r.submittedByName === (user.displayName || user.email || '')
+    );
+    return mine.length > 0 ? mine : fieldReadings;
+  }, [fieldReadings, user]);
+
+  const myPendingCount = myReadings.filter((r) => r.approvalStatus === 'pending').length;
 
   return (
     <div className="space-y-6">
@@ -687,11 +760,20 @@ export function StudentHomeDashboard() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveModule('campus_3d')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-white cursor-pointer whitespace-nowrap"
+              onClick={() => setActivePage('field_mode')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[#d9f99d] cursor-pointer whitespace-nowrap"
             >
-              <Box className="w-4 h-4" /> 3D Twin
+              <Smartphone className="w-4 h-4" /> Offline Field Mode
             </button>
+            {onShowClassicOverview && (
+              <button
+                type="button"
+                onClick={onShowClassicOverview}
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[#d4e7dc] cursor-pointer whitespace-nowrap"
+              >
+                Site Map View
+              </button>
+            )}
           </div>
         </div>
 
@@ -729,6 +811,31 @@ export function StudentHomeDashboard() {
         </div>
       </section>
 
+      {/* Student Quick-Action Hub */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        {[
+          { id: 'eco_rewards' as const, label: 'Eco-Rewards Desk', sub: 'Redeem XP perks', icon: Gift },
+          { id: 'power_down' as const, label: 'Power-Down Hour', sub: 'Live campus sprint', icon: ZapOff },
+          { id: 'canteen_waste' as const, label: 'Canteen Tracker', sub: 'Food & zero-plastic', icon: Utensils },
+          { id: 'mobility_planner' as const, label: 'Carpool & EV', sub: 'Book slots & commutes', icon: Car },
+          { id: 'campus_3d' as const, label: '3D Campus Twin', sub: 'Explore live blocks', icon: Box },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveModule(item.id)}
+              className="text-left p-3 rounded-xl bg-white border border-[#e3dfd2] hover:border-[#1b4d3a] cursor-pointer space-y-1"
+            >
+              <Icon className="w-4 h-4 text-[#1b4d3a]" />
+              <div className="text-xs font-bold text-[#10201a] truncate">{item.label}</div>
+              <div className="text-[11px] text-[#52635b] truncate">{item.sub}</div>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Main Student Workbench: My Submissions + Department Leaderboard */}
       <div className="grid lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 bg-white border border-[#e3dfd2] rounded-xl overflow-hidden">
@@ -746,7 +853,7 @@ export function StudentHomeDashboard() {
             </button>
           </div>
 
-          {fieldReadings.length === 0 ? (
+          {myReadings.length === 0 ? (
             <div className="p-8 text-center space-y-3">
               <QrCode className="w-7 h-7 mx-auto text-[#1b4d3a]" />
               <div className="text-sm font-semibold text-[#10201a]">Submit your first meter reading</div>
@@ -763,7 +870,7 @@ export function StudentHomeDashboard() {
             </div>
           ) : (
             <div className="divide-y divide-[#f0ece1]">
-              {fieldReadings.slice(0, 5).map((r) => (
+              {myReadings.slice(0, 5).map((r) => (
                 <div key={r.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-bold text-[#10201a] font-mono-tabular">

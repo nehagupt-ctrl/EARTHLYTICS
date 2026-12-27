@@ -4,12 +4,18 @@ import {
   Building2,
   Compass,
   FileText,
+  Lock,
   Search,
   Smartphone,
   Sparkles,
   X,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
+import {
+  ROLE_CONFIG,
+  canAccessModule,
+  getRequiredRoleForModule,
+} from '../../lib/rolePermissions';
 import type { PlatformModule } from '../../types/earthlytics';
 
 export interface CommandPaletteModuleItem {
@@ -31,6 +37,8 @@ export function CommandPaletteModal({
 }: CommandPaletteModalProps) {
   const {
     buildings,
+    roleMode,
+    setAccessModalOpen,
     setActiveModule,
     setActivePage,
     setSelectedBuildingId,
@@ -65,6 +73,7 @@ export function CommandPaletteModal({
           label: 'Launch Mobile Field-Audit Mode',
           hint: 'Offline-ready meter walk & camera proof',
           icon: Smartphone,
+          allowed: true,
           run: () => setActivePage('field_mode'),
         },
         {
@@ -72,6 +81,7 @@ export function CommandPaletteModal({
           label: 'Explore 2D Pixel Campus',
           hint: 'Interactive ABBS map with live alerts',
           icon: Compass,
+          allowed: true,
           run: () => setActivePage('explore'),
         },
         {
@@ -79,6 +89,7 @@ export function CommandPaletteModal({
           label: 'Open Executive Board Brief',
           hint: 'What-If budget optimizer & playbooks',
           icon: Sparkles,
+          allowed: canAccessModule(roleMode, 'board_brief'),
           run: () => {
             setActivePage('platform');
             setActiveModule('board_brief');
@@ -89,6 +100,7 @@ export function CommandPaletteModal({
           label: 'Open Compliance Engine',
           hint: 'NAAC 7.1, NIRF, ISO 14001 & GHG dossiers',
           icon: FileText,
+          allowed: canAccessModule(roleMode, 'reports'),
           run: () => {
             setActivePage('platform');
             setActiveModule('reports');
@@ -96,24 +108,30 @@ export function CommandPaletteModal({
         },
       ].filter(
         (a) =>
-          !q ||
-          a.label.toLowerCase().includes(q) ||
-          a.hint.toLowerCase().includes(q)
+          a.allowed &&
+          (!q ||
+            a.label.toLowerCase().includes(q) ||
+            a.hint.toLowerCase().includes(q))
       ),
-    [q, setActiveModule, setActivePage]
+    [q, roleMode, setActiveModule, setActivePage]
   );
 
   const matchedModules = useMemo(() => {
+    const allowedFirst = [...modules].sort((a, b) => {
+      const aOk = canAccessModule(roleMode, a.id) ? 0 : 1;
+      const bOk = canAccessModule(roleMode, b.id) ? 0 : 1;
+      return aOk - bOk;
+    });
     const list = q
-      ? modules.filter(
+      ? allowedFirst.filter(
           (m) =>
             m.label.toLowerCase().includes(q) ||
             m.workspace.toLowerCase().includes(q) ||
             m.id.toLowerCase().includes(q)
         )
-      : modules.slice(0, 8);
+      : allowedFirst.filter((m) => canAccessModule(roleMode, m.id)).slice(0, 8);
     return list.slice(0, 12);
-  }, [modules, q]);
+  }, [modules, q, roleMode]);
 
   const matchedBuildings = useMemo(() => {
     if (!q) return buildings.slice(0, 4);
@@ -151,6 +169,9 @@ export function CommandPaletteModal({
             placeholder="Jump to a tool, building (e.g. ARY, CPL), or action..."
             className="flex-1 bg-transparent text-sm text-[#10201a] placeholder:text-[#7c8f85] focus:outline-none"
           />
+          <span className="text-[10px] font-bold uppercase tracking-wide text-[#52635b] bg-[#f6f8f5] border border-[#d9e2dc] px-2 py-0.5 rounded shrink-0">
+            {ROLE_CONFIG[roleMode].shortLabel}
+          </span>
           <button
             type="button"
             onClick={onClose}
@@ -207,25 +228,38 @@ export function CommandPaletteModal({
                 Platform Views
               </div>
               <div className="space-y-0.5">
-                {matchedModules.map((mod) => (
-                  <button
-                    key={mod.id}
-                    type="button"
-                    onClick={() => {
-                      setActivePage('platform');
-                      setActiveModule(mod.id);
-                      onClose();
-                    }}
-                    className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-[#f6f8f5] text-left cursor-pointer"
-                  >
-                    <span className="text-xs font-semibold text-[#10201a] truncate">
-                      {mod.label}
-                    </span>
-                    <span className="text-[11px] text-[#52635b] shrink-0">
-                      {mod.workspace}
-                    </span>
-                  </button>
-                ))}
+                {matchedModules.map((mod) => {
+                  const allowed = canAccessModule(roleMode, mod.id);
+                  const required = getRequiredRoleForModule(mod.id);
+                  return (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => {
+                        if (allowed) {
+                          setActivePage('platform');
+                          setActiveModule(mod.id);
+                        } else {
+                          setAccessModalOpen(true);
+                        }
+                        onClose();
+                      }}
+                      className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left cursor-pointer ${
+                        allowed ? 'hover:bg-[#f6f8f5]' : 'opacity-65 hover:bg-[#fdf8ea]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        {!allowed && <Lock className="w-3.5 h-3.5 text-[#b47a10] shrink-0" />}
+                        <span className="text-xs font-semibold text-[#10201a] truncate">
+                          {mod.label}
+                        </span>
+                      </span>
+                      <span className="text-[11px] text-[#52635b] shrink-0">
+                        {allowed ? mod.workspace : `Requires ${ROLE_CONFIG[required].shortLabel}`}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

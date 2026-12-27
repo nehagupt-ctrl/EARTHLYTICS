@@ -933,10 +933,17 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const setRoleMode = useCallback(
     (mode: RoleMode) => {
       setRoleModeState(mode);
-      const label = mode === 'manage' ? 'Manage Mode (Admin Preview)' : mode === 'monitor' ? 'Monitor Mode (Read-Only)' : 'Explore Mode';
+      const label =
+        mode === 'manage'
+          ? isAdminVerified
+            ? 'Admin · Manage Mode (Cloud Verified)'
+            : 'Admin · Manage Mode (Local Preview — cloud writes require /admins)'
+          : mode === 'monitor'
+            ? 'Viewer · Monitor Mode (Read-Only)'
+            : 'Student · Contributor Mode';
       showToast(`Switched view to ${label}`);
     },
-    [showToast]
+    [isAdminVerified, showToast]
   );
 
   const signInWithGoogle = useCallback(async () => {

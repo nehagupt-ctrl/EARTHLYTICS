@@ -41,6 +41,7 @@ import {
   Inbox,
   LayoutDashboard,
   Leaf,
+  Lock,
   Megaphone,
   Menu,
   MonitorPlay,
@@ -68,7 +69,18 @@ import {
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { exportAuditExcel, exportAuditPdf } from '../../lib/exports';
+import {
+  ALL_PLATFORM_MODULES,
+  ROLE_CONFIG,
+  canAccessModule,
+  getRequiredRoleForModule,
+} from '../../lib/rolePermissions';
 import { summarizeReviewCounts, buildUnifiedReviewInbox } from '../../lib/reviewQueue';
+import {
+  AdminHomeDashboard,
+  StudentHomeDashboard,
+  ViewerHomeDashboard,
+} from './RoleDashboards';
 import { ResourceAuditView } from './ResourceAuditView';
 import { ResourceAuditWorkflow } from './ResourceAuditWorkflow';
 import { BillScannerPanel } from './BillScannerPanel';
@@ -201,6 +213,7 @@ export function PlatformShell() {
     setActiveModule,
     setActivePage,
     roleMode,
+    isAdminVerified,
     setAccessModalOpen,
     buildings,
     logs,
@@ -219,6 +232,7 @@ export function PlatformShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [workspaceFilter, setWorkspaceFilter] = useState<string>('all');
+  const [showClassicOverview, setShowClassicOverview] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -231,6 +245,9 @@ export function PlatformShell() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const roleConfig = ROLE_CONFIG[roleMode];
+  const isModuleAllowed = canAccessModule(roleMode, activeModule);
+
   const WORKSPACE_TABS = [
     { id: 'all', label: 'All' },
     { id: 'Campus & Executive', label: 'Command' },
@@ -240,12 +257,38 @@ export function PlatformShell() {
     { id: 'Management', label: 'Reports' },
   ];
 
+  const roleFilteredNavGroups = useMemo(
+    () =>
+      NAV_GROUPS.map((g) => ({
+        ...g,
+        items: g.items.filter((item) => canAccessModule(roleMode, item.id)),
+      })).filter((g) => g.items.length > 0),
+    [roleMode]
+  );
+
+  const visibleWorkspaceTabs = useMemo(
+    () =>
+      WORKSPACE_TABS.filter(
+        (ws) => ws.id === 'all' || roleFilteredNavGroups.some((g) => g.title === ws.id)
+      ),
+    [roleFilteredNavGroups]
+  );
+
+  useEffect(() => {
+    if (
+      workspaceFilter !== 'all' &&
+      !roleFilteredNavGroups.some((g) => g.title === workspaceFilter)
+    ) {
+      setWorkspaceFilter('all');
+    }
+  }, [roleFilteredNavGroups, workspaceFilter]);
+
   const visibleNavGroups = useMemo(
     () =>
       workspaceFilter === 'all'
-        ? NAV_GROUPS
-        : NAV_GROUPS.filter((g) => g.title === workspaceFilter),
-    [workspaceFilter]
+        ? roleFilteredNavGroups
+        : roleFilteredNavGroups.filter((g) => g.title === workspaceFilter),
+    [roleFilteredNavGroups, workspaceFilter]
   );
 
   const paletteModules = useMemo(
@@ -349,7 +392,7 @@ export function PlatformShell() {
       {/* 5-Workspace Filter */}
       <div className="px-3 pt-2.5 pb-1.5 border-b border-white/10">
         <div className="grid grid-cols-3 gap-1">
-          {WORKSPACE_TABS.map((ws) => {
+          {visibleWorkspaceTabs.map((ws) => {
             const active = workspaceFilter === ws.id;
             return (
               <button
@@ -403,11 +446,18 @@ export function PlatformShell() {
                         {openAnomalies}
                       </span>
                     )}
-                    {item.id === 'review_inbox' && pendingReviewCount > 0 && (
+                    {item.id === 'review_inbox' && roleMode === 'manage' && pendingReviewCount > 0 && (
                       <span className="font-mono-tabular text-[10px] text-[#facc15] font-bold">
                         {pendingReviewCount}
                       </span>
                     )}
+                    {item.id === 'approvals' &&
+                      roleMode === 'explore' &&
+                      fieldReadings.filter((r) => r.approvalStatus === 'pending').length > 0 && (
+                        <span className="font-mono-tabular text-[10px] text-[#facc15] font-bold">
+                          {fieldReadings.filter((r) => r.approvalStatus === 'pending').length}
+                        </span>
+                      )}
                     {item.id === 'notifications' && unreadNotifs > 0 && (
                       <span className="font-mono-tabular text-[10px] text-[#facc15] font-bold">
                         {unreadNotifs}
@@ -426,10 +476,22 @@ export function PlatformShell() {
         <button
           type="button"
           onClick={() => setAccessModalOpen(true)}
-          className="w-full px-3 py-2 text-xs font-semibold bg-white/10 hover:bg-white/15 rounded-lg flex items-center justify-between cursor-pointer"
+          className="w-full px-3 py-2.5 text-xs bg-white/10 hover:bg-white/15 rounded-lg flex items-center justify-between gap-2 cursor-pointer"
         >
-          <span>Mode: {roleMode}</span>
-          <span className="text-[#facc15]">Switch</span>
+          <span className="text-left min-w-0">
+            <span className="block font-bold text-white truncate">
+              {roleConfig.shortLabel} Mode
+              {roleMode === 'manage' && (
+                <span className="font-normal text-[#facc15]">
+                  {isAdminVerified ? ' · Cloud' : ' · Preview'}
+                </span>
+              )}
+            </span>
+            <span className="block text-[10px] text-[#c7d6ce] font-mono-tabular">
+              {roleConfig.allowedModules.length}/{ALL_PLATFORM_MODULES.length} views enabled
+            </span>
+          </span>
+          <span className="text-[#facc15] font-semibold shrink-0">Switch</span>
         </button>
       </div>
     </div>
@@ -479,28 +541,39 @@ export function PlatformShell() {
             <PWAInstallButton compact />
             <button
               type="button"
+              onClick={() => setAccessModalOpen(true)}
+              className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded-lg cursor-pointer whitespace-nowrap ${roleConfig.accentBg} ${roleConfig.accentText}`}
+              title="Open Role & Access Control Portal"
+            >
+              {roleConfig.shortLabel}
+              {roleMode === 'manage' ? (isAdminVerified ? ' · Cloud' : ' · Preview') : roleMode === 'monitor' ? ' · Read-Only' : ' · Field'}
+            </button>
+            <button
+              type="button"
               onClick={() => setActivePage('field_mode')}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold border border-[#1b4d3a]/40 bg-[#f1f7f3] text-[#1b4d3a] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
             >
               <Smartphone className="w-3.5 h-3.5" /> Field Mode
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                exportAuditPdf({
-                  buildings,
-                  logs,
-                  anomalies,
-                  tasks,
-                  settings,
-                  changeRecords,
-                  assumptions: auditAssumptions,
-                })
-              }
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
-            >
-              PDF Report
-            </button>
+            {roleConfig.canExportReports && (
+              <button
+                type="button"
+                onClick={() =>
+                  exportAuditPdf({
+                    buildings,
+                    logs,
+                    anomalies,
+                    tasks,
+                    settings,
+                    changeRecords,
+                    assumptions: auditAssumptions,
+                  })
+                }
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
+              >
+                PDF Report
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveModule('ecomind')}
@@ -511,13 +584,82 @@ export function PlatformShell() {
           </div>
         </header>
 
+        {roleMode === 'monitor' && (
+          <div className="bg-[#edf6f9] border-b border-[#cce0e8] px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#102a36] print:hidden">
+            <span className="inline-flex items-center gap-2 font-medium">
+              <Lock className="w-3.5 h-3.5 text-[#145b68] shrink-0" />
+              Viewer Oversight Mode: read-only access to verified campus metrics and exports. Editing, imports, and approvals are locked.
+            </span>
+            <button
+              type="button"
+              onClick={() => setAccessModalOpen(true)}
+              className="text-[#145b68] font-bold hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Switch Role
+            </button>
+          </div>
+        )}
+
         <main className="flex-1 p-5 sm:p-7 max-w-6xl w-full mx-auto">
-          {activeModule === 'overview' && (
+          {!isModuleAllowed && (
+            <div className="bg-white border border-[#d9e2dc] rounded-2xl p-8 max-w-xl mx-auto my-8 text-center space-y-4">
+              <div className="w-12 h-12 rounded-xl bg-[#fdf8ea] border border-[#e6ad3a]/50 text-[#b47a10] flex items-center justify-center mx-auto">
+                <Lock className="w-6 h-6" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#b47a10]">
+                  Role Access Restricted
+                </div>
+                <h1 className="text-xl font-bold text-[#10201a]">
+                  This module requires {ROLE_CONFIG[getRequiredRoleForModule(activeModule)].shortLabel} access
+                </h1>
+                <p className="text-xs text-[#52635b] leading-relaxed">
+                  You are currently browsing in <strong>{roleConfig.title}</strong> ({roleConfig.allowedModules.length}/{ALL_PLATFORM_MODULES.length} views available). Switch roles in the Access Portal or return to your tailored home dashboard.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveModule('overview')}
+                  className="px-4 py-2 text-xs font-semibold bg-[#1b4d3a] text-[#facc15] rounded-lg hover:bg-[#143b2c] cursor-pointer"
+                >
+                  Go to {roleConfig.shortLabel} Home
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccessModalOpen(true)}
+                  className="px-4 py-2 text-xs font-semibold bg-[#f6f8f5] border border-[#d9e2dc] text-[#10201a] rounded-lg hover:border-[#1b4d3a] cursor-pointer"
+                >
+                  Switch Role Mode
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isModuleAllowed && activeModule === 'overview' && !showClassicOverview && roleMode === 'manage' && (
+            <AdminHomeDashboard onShowClassicOverview={() => setShowClassicOverview(true)} />
+          )}
+          {isModuleAllowed && activeModule === 'overview' && !showClassicOverview && roleMode === 'monitor' && (
+            <ViewerHomeDashboard onShowClassicOverview={() => setShowClassicOverview(true)} />
+          )}
+          {isModuleAllowed && activeModule === 'overview' && !showClassicOverview && roleMode === 'explore' && (
+            <StudentHomeDashboard onShowClassicOverview={() => setShowClassicOverview(true)} />
+          )}
+
+          {isModuleAllowed && activeModule === 'overview' && showClassicOverview && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-bold text-[#10201a]">Campus Sustainability Overview</h1>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#52635b] mt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowClassicOverview(false)}
+                      className="text-[#1b4d3a] font-semibold underline cursor-pointer"
+                    >
+                      Back to {roleConfig.shortLabel} Home
+                    </button>
+                    <span aria-hidden="true">·</span>
                     <span>{settings.campusName}</span>
                     <span aria-hidden="true">·</span>
                     <span>Period {latestMonth}</span>
@@ -667,47 +809,49 @@ export function PlatformShell() {
             </div>
           )}
 
-          {activeModule === 'board_brief' && <BoardBriefView />}
-          {activeModule === 'war_room' && <WarRoomView />}
-          {activeModule === 'approvals' && <ApprovalQueueView />}
-          {activeModule === 'heatmap' && <CampusHeatmapView />}
-          {activeModule === 'digest' && <AuditDigestView />}
-          {activeModule === 'campaigns' && <EcoCampaignsView />}
-          {activeModule === 'power_down' && <PowerDownChallengeView />}
-          {activeModule === 'eco_rewards' && <EcoRewardsDeskView />}
-          {activeModule === 'carbon_ledger' && <CarbonLedgerView />}
-          {activeModule === 'tariff_optimizer' && <TariffOptimizerView />}
-          {activeModule === 'calendar_tariff' && <CalendarTariffSimulatorView />}
-          {activeModule === 'water_simulator' && <WaterSourceSimulatorView />}
-          {activeModule === 'kiosk' && <LobbyKioskView />}
-          {activeModule === 'public_scorecard' && <PublicScorecardView />}
-          {activeModule === 'capex_planner' && <CapexPlannerView />}
-          {activeModule === 'impact_studio' && <ImpactStudioView />}
-          {activeModule === 'campus_3d' && <CampusTwin3DView />}
-          {activeModule === 'general_campus' && <GeneralCampusWorkspace />}
-          {activeModule === 'multi_campus_bench' && <MultiCampusBenchmarkView />}
-          {activeModule === 'audit_workflow' && <ResourceAuditWorkflow />}
-          {activeModule === 'review_inbox' && <FacultyReviewInbox />}
-          {activeModule === 'bill_scanner' && <BillScannerPanel />}
-          {activeModule === 'bill_reconciliation' && <BillReconciliationView />}
-          {activeModule === 'canteen_waste' && <CanteenWasteTrackerView />}
-          {activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
-          {activeModule === 'solar_battery' && <SolarBatterySimulatorView />}
-          {activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
-          {activeModule === 'qr_log' && <QrFieldLoggerPanel />}
-          {activeModule === 'qr_signage' && <QrSignageStudioView />}
-          {activeModule === 'bms_telemetry' && <BmsTelemetryPanel />}
-          {activeModule === 'scope3' && <Scope3YoYPanel />}
-          {activeModule === 'mobility_planner' && <MobilityPlannerView />}
+          {isModuleAllowed && activeModule === 'board_brief' && <BoardBriefView />}
+          {isModuleAllowed && activeModule === 'war_room' && <WarRoomView />}
+          {isModuleAllowed && activeModule === 'approvals' && <ApprovalQueueView />}
+          {isModuleAllowed && activeModule === 'heatmap' && <CampusHeatmapView />}
+          {isModuleAllowed && activeModule === 'digest' && <AuditDigestView />}
+          {isModuleAllowed && activeModule === 'campaigns' && <EcoCampaignsView />}
+          {isModuleAllowed && activeModule === 'power_down' && <PowerDownChallengeView />}
+          {isModuleAllowed && activeModule === 'eco_rewards' && <EcoRewardsDeskView />}
+          {isModuleAllowed && activeModule === 'carbon_ledger' && <CarbonLedgerView />}
+          {isModuleAllowed && activeModule === 'tariff_optimizer' && <TariffOptimizerView />}
+          {isModuleAllowed && activeModule === 'calendar_tariff' && <CalendarTariffSimulatorView />}
+          {isModuleAllowed && activeModule === 'water_simulator' && <WaterSourceSimulatorView />}
+          {isModuleAllowed && activeModule === 'kiosk' && <LobbyKioskView />}
+          {isModuleAllowed && activeModule === 'public_scorecard' && <PublicScorecardView />}
+          {isModuleAllowed && activeModule === 'capex_planner' && <CapexPlannerView />}
+          {isModuleAllowed && activeModule === 'impact_studio' && <ImpactStudioView />}
+          {isModuleAllowed && activeModule === 'campus_3d' && <CampusTwin3DView />}
+          {isModuleAllowed && activeModule === 'general_campus' && <GeneralCampusWorkspace />}
+          {isModuleAllowed && activeModule === 'multi_campus_bench' && <MultiCampusBenchmarkView />}
+          {isModuleAllowed && activeModule === 'audit_workflow' && <ResourceAuditWorkflow />}
+          {isModuleAllowed && activeModule === 'review_inbox' && <FacultyReviewInbox />}
+          {isModuleAllowed && activeModule === 'bill_scanner' && <BillScannerPanel />}
+          {isModuleAllowed && activeModule === 'bill_reconciliation' && <BillReconciliationView />}
+          {isModuleAllowed && activeModule === 'canteen_waste' && <CanteenWasteTrackerView />}
+          {isModuleAllowed && activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
+          {isModuleAllowed && activeModule === 'solar_battery' && <SolarBatterySimulatorView />}
+          {isModuleAllowed && activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
+          {isModuleAllowed && activeModule === 'qr_log' && <QrFieldLoggerPanel />}
+          {isModuleAllowed && activeModule === 'qr_signage' && <QrSignageStudioView />}
+          {isModuleAllowed && activeModule === 'bms_telemetry' && <BmsTelemetryPanel />}
+          {isModuleAllowed && activeModule === 'scope3' && <Scope3YoYPanel />}
+          {isModuleAllowed && activeModule === 'mobility_planner' && <MobilityPlannerView />}
 
-          {(activeModule === 'electricity' ||
-            activeModule === 'water' ||
-            activeModule === 'waste' ||
-            activeModule === 'data_manager') && <ResourceAuditView mode={activeModule} />}
+          {isModuleAllowed &&
+            (activeModule === 'electricity' ||
+              activeModule === 'water' ||
+              activeModule === 'waste' ||
+              activeModule === 'data_manager') && <ResourceAuditView mode={activeModule} />}
 
-          {activeModule === 'ecomind' && <EcoMindPanel />}
+          {isModuleAllowed && activeModule === 'ecomind' && <EcoMindPanel />}
 
-          {activeModule !== 'overview' &&
+          {isModuleAllowed &&
+            activeModule !== 'overview' &&
             activeModule !== 'board_brief' &&
             activeModule !== 'war_room' &&
             activeModule !== 'approvals' &&

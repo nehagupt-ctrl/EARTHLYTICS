@@ -11,7 +11,7 @@ import {
   CartesianGrid,
   Legend,
 } from 'recharts';
-import { AlertTriangle, Award, CheckCircle2, ExternalLink, FileCheck2, Mail, Plus, RefreshCw, Send, Trophy, Webhook } from 'lucide-react';
+import { AlertTriangle, Award, Check, CheckCircle2, Download, ExternalLink, FileCheck2, Mail, Minus, Plus, RefreshCw, Search, Send, ShieldCheck, Stethoscope, Trophy, Webhook } from 'lucide-react';
 import { CAMPUS_ASSETS } from '../../data/assets';
 import { GOV_REFERENCE_MAP, GOV_REFERENCE_SOURCES } from '../../data/govReferences';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
@@ -19,6 +19,7 @@ import { computeLevel } from '../../lib/ecoState';
 import { buildMailtoAlertHref, detectMonthlySpikes } from '../../lib/campusUpgrades';
 import { BESCOM_TARIFF_CATALOG, CEA_GRID_PRESETS, computeBescomMonthlyBill } from '../../lib/bescomTariffs';
 import { exportNaacGreenAuditPdf } from '../../lib/exports';
+import { PERMISSION_MATRIX_ROWS, ROLE_CONFIG } from '../../lib/rolePermissions';
 import { BuildingPortrait } from '../PixelArt';
 import { CampusSiteMap } from './CampusSiteMap';
 import { CompostEnergyGuide } from './CompostEnergyGuide';
@@ -31,6 +32,7 @@ import type {
   DepartmentCode,
   EcoCheckinActivity,
   PlatformModule,
+  RoleMode,
   UserRole,
 } from '../../types/earthlytics';
 
@@ -140,6 +142,15 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
 
   // NAAC All-In-One Dossier PDF export loading state
   const [exportingNaac, setExportingNaac] = useState(false);
+
+  // Anomaly Diagnose & Plan UI state
+  const [openDiagId, setOpenDiagId] = useState<string | null>(null);
+  const [diagChecks, setDiagChecks] = useState<Record<string, boolean>>({});
+  const [diagTasksCreated, setDiagTasksCreated] = useState<Record<string, boolean>>({});
+
+  // Role Manager filter & search state
+  const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'viewer' | 'student'>('all');
+  const [userSearch, setUserSearch] = useState('');
 
   if (module === 'buildings') {
     return (
@@ -565,32 +576,185 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
         <div className="space-y-3">
           {anomalies.map((a) => {
             const b = buildings.find((x) => x.id === a.buildingId);
+            const diagOpen = openDiagId === a.id;
+            const likelyCauses =
+              a.resource === 'electricity'
+                ? [
+                    'HVAC chillers or lab ACs running past scheduled class hours or set below 24°C',
+                    'Unscheduled weekend / night equipment loads or failing power-factor capacitor bank',
+                    'Sub-meter CT drift or overlapping billing-cycle days against BESCOM invoice',
+                  ]
+                : a.resource === 'water'
+                  ? [
+                      'Continuous cistern/flush valve leak or underground supply pipe seepage',
+                      'Overhead tank float-valve stuck causing night-time overflow',
+                      'Unlogged extra tanker delivery or garden irrigation valve left open',
+                    ]
+                  : [
+                      'Event/canteen surge without wet-vs-dry segregation at source',
+                      'Compost pit maintenance pause diverting wet waste to municipal haul',
+                      'Double-weighed collection slip logged for the same period',
+                    ];
+            const checklist =
+              a.resource === 'electricity'
+                ? [
+                    `Audit main DB panel & evening load log in ${b?.shortName || a.buildingId.toUpperCase()}`,
+                    'Check AC thermostats (target 24–25°C) and auto-off timers',
+                    'Verify sub-meter dial photo against last verified entry',
+                  ]
+                : a.resource === 'water'
+                  ? [
+                      `Inspect washroom flush valves & rooftop tank float in ${b?.shortName || a.buildingId.toUpperCase()}`,
+                      'Compare overnight flowmeter delta between 11 PM and 5 AM',
+                      'Check rainwater recharge pit & STP recycling bypass line',
+                    ]
+                  : [
+                      `Audit bin segregation station at ${b?.shortName || a.buildingId.toUpperCase()}`,
+                      'Re-weigh wet organic vs dry recyclable streams for 3 days',
+                      'Confirm compost/biogas pit transfer log is up to date',
+                    ];
+            const autoTaskTitle =
+              a.resource === 'electricity'
+                ? `Investigate +${a.deviationPct}% power spike at ${b?.code || a.buildingId.toUpperCase()} & tune AC schedules`
+                : a.resource === 'water'
+                  ? `Leak check & flowmeter audit at ${b?.code || a.buildingId.toUpperCase()} (+${a.deviationPct}% surge)`
+                  : `Segregation & haul audit at ${b?.code || a.buildingId.toUpperCase()} (+${a.deviationPct}% waste spike)`;
+            const estSavings =
+              a.resource === 'electricity'
+                ? `${Math.max(120, Math.round(Math.abs(a.deviationPct) * 35))} kWh/mo`
+                : a.resource === 'water'
+                  ? `${Math.max(15, Math.round(Math.abs(a.deviationPct) * 3.5))} kL/mo`
+                  : `${Math.max(40, Math.round(Math.abs(a.deviationPct) * 12))} kg/mo`;
+            const taskKey = a.id;
+            const created = Boolean(diagTasksCreated[taskKey]);
+
             return (
-              <div key={a.id} className="bg-white border border-[#d9e2dc] rounded-xl p-5 flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-1 max-w-2xl">
-                  <div className="flex items-center gap-2 text-xs text-[#52635b]">
-                    <AlertTriangle className={`w-4 h-4 ${a.severity === 'high' ? 'text-[#a63d32]' : 'text-[#d99b26]'}`} />
-                    <span className="font-bold text-[#10201a] uppercase">{a.severity}</span>
-                    <span>·</span>
-                    <span>{b?.code || a.buildingId.toUpperCase()} ({a.resource})</span>
-                    <span>·</span>
-                    <span className="font-mono-tabular">+{a.deviationPct}%</span>
-                    <span>·</span>
-                    <span>{a.detectedAt}</span>
+              <div key={a.id} className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1 max-w-2xl">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#52635b]">
+                      <AlertTriangle className={`w-4 h-4 ${a.severity === 'high' ? 'text-[#a63d32]' : 'text-[#d99b26]'}`} />
+                      <span className="font-bold text-[#10201a] uppercase">{a.severity}</span>
+                      <span>·</span>
+                      <span>{b?.code || a.buildingId.toUpperCase()} ({a.resource})</span>
+                      <span>·</span>
+                      <span className="font-mono-tabular">+{a.deviationPct}%</span>
+                      <span>·</span>
+                      <span>{a.detectedAt}</span>
+                    </div>
+                    <p className="text-sm text-[#10201a] leading-relaxed">{a.summary}</p>
+                    <div className="text-xs text-[#52635b]">Status: <span className="capitalize font-semibold">{a.status}</span></div>
                   </div>
-                  <p className="text-sm text-[#10201a] leading-relaxed">{a.summary}</p>
-                  <div className="text-xs text-[#52635b]">Status: {a.status}</div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setOpenDiagId(diagOpen ? null : a.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer ${
+                        diagOpen
+                          ? 'bg-[#10201a] text-[#facc15] border-[#10201a]'
+                          : 'bg-[#f1f7f3] text-[#1b4d3a] border-[#1b4d3a]/30 hover:border-[#1b4d3a]'
+                      }`}
+                    >
+                      <Stethoscope className="w-3.5 h-3.5" />
+                      {diagOpen ? 'Hide Diagnosis' : 'Diagnose & Plan'}
+                    </button>
+                    {roleMode === 'manage' && (
+                      <select
+                        aria-label={`Status for anomaly ${a.id}`}
+                        value={a.status}
+                        onChange={(e) => void updateAnomalyStatus(a.id, e.target.value as typeof a.status)}
+                        className="px-3 py-1.5 text-xs bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg"
+                      >
+                        <option value="open">Open</option>
+                        <option value="investigating">Investigating</option>
+                        <option value="resolved">Resolved</option>
+                      </select>
+                    )}
+                  </div>
                 </div>
-                {roleMode === 'manage' && (
-                  <select
-                    value={a.status}
-                    onChange={(e) => void updateAnomalyStatus(a.id, e.target.value as typeof a.status)}
-                    className="px-3 py-1.5 text-xs bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg"
-                  >
-                    <option value="open">Open</option>
-                    <option value="investigating">Investigating</option>
-                    <option value="resolved">Resolved</option>
-                  </select>
+
+                {diagOpen && (
+                  <div className="pt-4 border-t border-[#edf2ee] grid md:grid-cols-2 gap-4 text-xs">
+                    <div className="space-y-2">
+                      <div className="font-bold uppercase tracking-wider text-[10px] text-[#52635b]">
+                        Likely Root Causes
+                      </div>
+                      <ul className="space-y-1.5 text-[#10201a]">
+                        {likelyCauses.map((cause) => (
+                          <li key={cause} className="flex items-start gap-2 bg-[#f6f8f5] px-3 py-2 rounded-lg">
+                            <span className="text-[#d99b26] font-bold">•</span>
+                            <span>{cause}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="space-y-3">
+                      <div>
+                        <div className="font-bold uppercase tracking-wider text-[10px] text-[#52635b] mb-2">
+                          Inspection Checklist
+                        </div>
+                        <div className="space-y-1.5">
+                          {checklist.map((step, idx) => {
+                            const ck = `${a.id}-${idx}`;
+                            const checked = Boolean(diagChecks[ck]);
+                            return (
+                              <label
+                                key={ck}
+                                className={`flex items-start gap-2.5 px-3 py-2 rounded-lg border cursor-pointer ${
+                                  checked
+                                    ? 'bg-[#eef6f1] border-[#b9d7c5] text-[#1b4d3a] line-through'
+                                    : 'bg-white border-[#d9e2dc] text-[#10201a]'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setDiagChecks((prev) => ({ ...prev, [ck]: !prev[ck] }))
+                                  }
+                                  className="mt-0.5 accent-[#1b4d3a]"
+                                />
+                                <span>{step}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {roleMode === 'manage' && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#edf2ee]">
+                          <span className="text-[11px] text-[#52635b]">
+                            Est. recovery: <strong className="font-mono-tabular text-[#1b4d3a]">{estSavings}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            disabled={created}
+                            onClick={async () => {
+                              await addTask({
+                                title: autoTaskTitle,
+                                buildingId: a.buildingId,
+                                departmentCode: a.resource === 'electricity' ? 'FAC' : 'ENV',
+                                priority: a.severity === 'high' ? 'high' : 'medium',
+                                status: 'planned',
+                                ownerName: 'Estate & Audit Lead',
+                                estimatedSavings: estSavings,
+                                dueDate: '2027-01-31',
+                              });
+                              if (a.status === 'open') {
+                                await updateAnomalyStatus(a.id, 'investigating');
+                              }
+                              setDiagTasksCreated((prev) => ({ ...prev, [taskKey]: true }));
+                              showToast(`Created task & marked ${a.buildingId.toUpperCase()} investigating`);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#1b4d3a] text-[#facc15] hover:bg-[#143b2c] disabled:opacity-60 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            {created ? 'Task Added to Queue' : 'Create Conservation Task'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
             );
@@ -987,65 +1151,128 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   }
 
   if (module === 'users') {
-    const canManageCloudRoles = isAdminVerified || roleMode === 'manage';
+    const canManageCloudRoles = roleMode === 'manage';
+    const safeCsv = (val: string) => {
+      const s = String(val ?? '');
+      const neutralized = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${neutralized.replace(/"/g, '""')}"`;
+    };
+    const filteredDirectory = directoryUsers.filter((u) => {
+      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      const q = userSearch.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        u.displayName.toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q) ||
+        u.uid.toLowerCase().includes(q) ||
+        u.departmentCode.toLowerCase().includes(q)
+      );
+    });
+    const adminCount = directoryUsers.filter((u) => u.role === 'admin').length;
+    const viewerCount = directoryUsers.filter((u) => u.role === 'viewer').length;
+    const studentCount = directoryUsers.filter((u) => u.role === 'student').length;
+
+    const handleExportCsv = () => {
+      const header = ['Name', 'UID', 'Email', 'Department', 'Role', 'Status'].join(',');
+      const rows = filteredDirectory.map((u) =>
+        [u.displayName, u.uid, u.email || '', u.departmentCode, u.role, u.status].map(safeCsv).join(',')
+      );
+      const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'earthlytics-role-directory.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported role directory CSV');
+    };
+
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-[#10201a]">Role Manager &amp; Faculty Access</h1>
             <p className="text-sm text-[#52635b] mt-0.5">
-              Promote faculty reviewers, assign department auditors, and manage cloud admin allowlist permissions directly inside Earthlytics.
+              Promote faculty reviewers, assign department auditors, compare role capabilities, and manage cloud admin allowlist permissions.
             </p>
           </div>
-          {!isAdminVerified && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setAccessModalOpen(true)}
-              className="px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] text-[#10201a] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
             >
-              Sign in to Sync Cloud Roles
+              <Download className="w-3.5 h-3.5" /> Export CSV
             </button>
-          )}
+            {!isAdminVerified && (
+              <button
+                type="button"
+                onClick={() => setAccessModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-[#facc15] rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" /> Sign in for Cloud Sync
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Account Verification & Sync Strip */}
-        <div className="grid sm:grid-cols-3 gap-4">
+        {/* Account Verification & Role Breakdown Strip */}
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white border border-[#d9e2dc] rounded-xl p-4">
             <div className="text-xs text-[#52635b]">Signed-In Account</div>
             <div className="text-sm font-bold text-[#10201a] mt-1 truncate">
               {user ? user.displayName || user.email : 'Guest Preview'}
             </div>
-            {user && (
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(user.uid);
-                  showToast('Copied your Firebase UID');
-                }}
-                className="text-[11px] font-mono-tabular text-[#1b4d3a] underline mt-1 cursor-pointer"
-                title={user.uid}
-              >
-                Copy UID: {user.uid.slice(0, 14)}...
-              </button>
-            )}
+            <div className="text-[11px] mt-1 flex items-center justify-between gap-2">
+              <span className={isAdminVerified ? 'font-bold text-[#1b4d3a]' : 'text-[#92400e] font-semibold'}>
+                {isAdminVerified ? 'Cloud Admin Verified' : 'Local Session Only'}
+              </span>
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(user.uid);
+                    showToast('Copied your Firebase UID');
+                  }}
+                  className="font-mono-tabular text-[#1b4d3a] underline cursor-pointer"
+                  title={user.uid}
+                >
+                  UID
+                </button>
+              )}
+            </div>
           </div>
           <div className="bg-white border border-[#d9e2dc] rounded-xl p-4">
-            <div className="text-xs text-[#52635b]">Cloud Admin Verification</div>
-            <div className="text-sm font-bold text-[#10201a] mt-1">
-              {isAdminVerified ? 'Verified Cloud Admin' : 'Session Only'}
+            <div className="text-xs text-[#52635b]">Admins (Manage)</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#1b4d3a] mt-1">
+              {Math.max(adminAllowlist.length, adminCount)}
             </div>
             <div className="text-[11px] text-[#52635b] mt-1">
-              Sync state: <span className="font-mono-tabular font-semibold capitalize">{cloudSyncStatus}</span>
+              {ROLE_CONFIG.manage.allowedModules.length} views · /admins allowlist
             </div>
           </div>
           <div className="bg-white border border-[#d9e2dc] rounded-xl p-4">
-            <div className="text-xs text-[#52635b]">Faculty Admins Listed</div>
-            <div className="font-mono-tabular text-2xl font-bold text-[#1b4d3a] mt-1">
-              {Math.max(adminAllowlist.length, directoryUsers.filter((u) => u.role === 'admin').length)}
+            <div className="text-xs text-[#52635b]">Faculty / Viewers</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#145b68] mt-1">{viewerCount}</div>
+            <div className="text-[11px] text-[#52635b] mt-1">
+              {ROLE_CONFIG.monitor.allowedModules.length} read-only views
             </div>
-            <div className="text-[11px] text-[#52635b] mt-1">Active reviewers across /admins</div>
+          </div>
+          <div className="bg-white border border-[#d9e2dc] rounded-xl p-4">
+            <div className="text-xs text-[#52635b]">Student Contributors</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#b47a10] mt-1">{studentCount}</div>
+            <div className="text-[11px] text-[#52635b] mt-1">
+              {ROLE_CONFIG.explore.allowedModules.length} field &amp; eco views
+            </div>
           </div>
         </div>
+
+        {/* Cloud sync notice when previewing locally */}
+        {!isAdminVerified && (
+          <div className="bg-[#fef9e7] border border-[#e6ad3a]/60 rounded-xl p-4 text-xs text-[#4a3208]">
+            <strong>Local Session Preview:</strong> Role updates made right now update this browser session only. To enforce cloud-wide permissions in Firestore (<span className="font-mono-tabular">/admins</span> and <span className="font-mono-tabular">/users</span>), sign in with a verified Admin account (sync status: <span className="font-mono-tabular capitalize">{cloudSyncStatus}</span>).
+          </div>
+        )}
 
         {/* Add / Grant Faculty Role Form */}
         {canManageCloudRoles && (
@@ -1072,7 +1299,7 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
             <div>
               <h2 className="text-sm font-bold text-[#10201a]">Grant or Register Faculty / Student Access</h2>
               <p className="text-xs text-[#52635b] mt-0.5">
-                Paste a campus member&apos;s Firebase UID (copied from their account banner above) to assign <span className="font-mono-tabular">admin</span>, <span className="font-mono-tabular">viewer</span>, or <span className="font-mono-tabular">student</span> permissions.
+                Paste a campus member&apos;s Firebase UID (copied from their Access Portal card) to assign <span className="font-mono-tabular">admin</span>, <span className="font-mono-tabular">viewer</span>, or <span className="font-mono-tabular">student</span> permissions.
               </p>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -1162,11 +1389,36 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
           </form>
         )}
 
-        {/* Member Role Directory */}
+        {/* Member Role Directory with Filter + Search */}
         <div className="bg-white border border-[#d9e2dc] rounded-xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-[#edf2ee] flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#10201a]">Campus Member &amp; Faculty Directory</h2>
-            <span className="text-xs text-[#52635b] font-mono-tabular">{directoryUsers.length} members</span>
+          <div className="px-5 py-3.5 border-b border-[#edf2ee] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-[#10201a] mr-2">Campus Directory</h2>
+              {(['all', 'admin', 'viewer', 'student'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setRoleFilter(r)}
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md capitalize cursor-pointer ${
+                    roleFilter === r
+                      ? 'bg-[#1b4d3a] text-[#facc15]'
+                      : 'bg-[#f6f8f5] text-[#52635b] hover:text-[#10201a]'
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <div className="relative min-w-[200px]">
+              <Search className="w-3.5 h-3.5 text-[#7c8f85] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Search name, email, dept..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+              />
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
@@ -1180,32 +1432,87 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#edf2ee]">
-                {directoryUsers.map((u) => (
-                  <tr key={u.uid}>
-                    <td className="py-3 px-4 font-semibold text-[#10201a]">{u.displayName}</td>
-                    <td className="py-3 px-4 font-mono-tabular text-[#52635b]">
-                      {u.email || u.uid}
+                {filteredDirectory.map((u) => {
+                  const isSelf = Boolean(user && u.uid === user.uid);
+                  return (
+                    <tr key={u.uid}>
+                      <td className="py-3 px-4 font-semibold text-[#10201a]">
+                        {u.displayName}
+                        {isSelf && <span className="ml-1.5 text-[10px] font-bold text-[#1b4d3a]">(You)</span>}
+                      </td>
+                      <td className="py-3 px-4 font-mono-tabular text-[#52635b]">
+                        {u.email || u.uid}
+                      </td>
+                      <td className="py-3 px-4 text-[#52635b]">{u.departmentCode}</td>
+                      <td className="py-3 px-4">
+                        {canManageCloudRoles && !isSelf ? (
+                          <select
+                            aria-label={`Role for ${u.displayName}`}
+                            value={u.role}
+                            onChange={(e) => void updateDirectoryUserRole(u.uid, e.target.value as UserRole)}
+                            className="px-2 py-1 bg-[#f6f8f5] border border-[#d9e2dc] rounded text-[#10201a]"
+                          >
+                            <option value="student">student</option>
+                            <option value="viewer">viewer</option>
+                            <option value="admin">admin</option>
+                          </select>
+                        ) : (
+                          <span className="capitalize font-semibold text-[#10201a]">
+                            {u.role}
+                            {isSelf ? ' (protected)' : ''}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-[#1b4d3a]">{u.status}</td>
+                    </tr>
+                  );
+                })}
+                {filteredDirectory.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-[#52635b]">
+                      No members match your current filter.
                     </td>
-                    <td className="py-3 px-4 text-[#52635b]">{u.departmentCode}</td>
-                    <td className="py-3 px-4">
-                      {canManageCloudRoles ? (
-                        <select
-                          aria-label={`Role for ${u.displayName}`}
-                          value={u.role}
-                          onChange={(e) => void updateDirectoryUserRole(u.uid, e.target.value as UserRole)}
-                          className="px-2 py-1 bg-[#f6f8f5] border border-[#d9e2dc] rounded text-[#10201a]"
-                        >
-                          <option value="student">student</option>
-                          <option value="viewer">viewer</option>
-                          <option value="admin">admin</option>
-                        </select>
-                      ) : (
-                        <span className="capitalize">{u.role}</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-[#1b4d3a]">{u.status}</td>
                   </tr>
-                ))}
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Inline Role Capability Matrix */}
+        <div className="bg-white border border-[#d9e2dc] rounded-xl overflow-hidden">
+          <div className="px-5 py-3 border-b border-[#edf2ee]">
+            <h2 className="text-sm font-bold text-[#10201a]">Permission Matrix (Admin vs Viewer vs Student)</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#f6f8f5] border-b border-[#d9e2dc] text-[#52635b]">
+                  <th className="py-2.5 px-4">Capability</th>
+                  <th className="py-2.5 px-4 text-center text-[#1b4d3a]">Admin ({ROLE_CONFIG.manage.allowedModules.length} views)</th>
+                  <th className="py-2.5 px-4 text-center text-[#145b68]">Viewer ({ROLE_CONFIG.monitor.allowedModules.length} views)</th>
+                  <th className="py-2.5 px-4 text-center text-[#b47a10]">Student ({ROLE_CONFIG.explore.allowedModules.length} views)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#edf2ee]">
+                {PERMISSION_MATRIX_ROWS.map((row) => {
+                  const cell = (mode: RoleMode) => {
+                    const ok = row.alwaysAllowed ? true : row.key ? ROLE_CONFIG[mode][row.key] : false;
+                    return ok ? (
+                      <Check className="w-4 h-4 text-[#15803d] mx-auto" aria-label="Allowed" />
+                    ) : (
+                      <Minus className="w-4 h-4 text-[#cbd5e1] mx-auto" aria-label="Restricted" />
+                    );
+                  };
+                  return (
+                    <tr key={row.label}>
+                      <td className="py-2.5 px-4 text-[#10201a]">{row.label}</td>
+                      <td className="py-2.5 px-4 text-center">{cell('manage')}</td>
+                      <td className="py-2.5 px-4 text-center">{cell('monitor')}</td>
+                      <td className="py-2.5 px-4 text-center">{cell('explore')}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

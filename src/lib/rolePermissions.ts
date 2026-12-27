@@ -211,9 +211,16 @@ export function canAccessModule(roleMode: RoleMode, moduleId: PlatformModule): b
   return ROLE_CONFIG[roleMode].allowedModules.includes(moduleId);
 }
 
+export function getRequiredRoleForModule(moduleId: PlatformModule): RoleMode {
+  if (STUDENT_MODULES.includes(moduleId)) return 'explore';
+  if (VIEWER_MODULES.includes(moduleId)) return 'monitor';
+  return 'manage';
+}
+
 export const PERMISSION_MATRIX_ROWS: Array<{
   label: string;
-  key: keyof Pick<
+  alwaysAllowed?: boolean;
+  key?: keyof Pick<
     RoleCapabilities,
     | 'canExportReports'
     | 'canSubmitFieldReadings'
@@ -223,10 +230,11 @@ export const PERMISSION_MATRIX_ROWS: Array<{
     | 'canEditSettings'
   >;
 }> = [
-  { label: 'View analytics, 3D Twin & Impact Studio', key: 'canExportReports' }, // handled separately as always-yes visually
+  { label: 'View campus dashboards, 3D Twin & Impact Studio', alwaysAllowed: true },
   { label: 'Submit QR field meter readings', key: 'canSubmitFieldReadings' },
   { label: 'Approve & publish pending submissions', key: 'canApproveSubmissions' },
   { label: 'Bulk CSV/Excel & Bill Scanner import', key: 'canBulkImport' },
   { label: 'Export PDF / Excel audit reports', key: 'canExportReports' },
   { label: 'Manage users, roles & campus settings', key: 'canManageUsers' },
 ];
+

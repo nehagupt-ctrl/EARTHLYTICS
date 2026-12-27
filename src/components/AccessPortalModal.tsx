@@ -1,5 +1,21 @@
-import { Eye, Compass, ShieldCheck, LogOut, X } from 'lucide-react';
+import { useState } from 'react';
+import {
+  BadgeCheck,
+  Check,
+  Compass,
+  Copy,
+  Eye,
+  Lock,
+  LogOut,
+  Minus,
+  ShieldCheck,
+} from 'lucide-react';
 import { useEarthlytics } from '../context/EarthlyticsContext';
+import {
+  ALL_PLATFORM_MODULES,
+  PERMISSION_MATRIX_ROWS,
+  ROLE_CONFIG,
+} from '../lib/rolePermissions';
 import { EarthPopupFrame } from './EarthPopupFrame';
 import type { RoleMode } from '../types/earthlytics';
 
@@ -17,158 +33,284 @@ export function AccessPortalModal() {
     authError,
     clearAuthError,
     navigateToModule,
+    showToast,
   } = useEarthlytics();
+
+  const [showMatrix, setShowMatrix] = useState(true);
 
   if (!accessModalOpen) return null;
 
   const modes: Array<{
     id: RoleMode;
-    title: string;
-    subtitle: string;
     icon: typeof ShieldCheck;
-    accent: string;
+    activeClass: string;
+    iconClass: string;
+    launchLabel: string;
   }> = [
     {
       id: 'manage',
-      title: 'Admin · Manage Mode',
-      subtitle: 'Edit buildings, log audits, upload CSV/Excel, manage tasks, anomalies & history.',
       icon: ShieldCheck,
-      accent: 'text-[#1b4d3a]',
+      activeClass: 'bg-[#eef6f1] border-[#1b4d3a]',
+      iconClass: 'text-[#1b4d3a]',
+      launchLabel: 'Enter Admin Command Center',
     },
     {
       id: 'monitor',
-      title: 'Faculty · Monitor Mode',
-      subtitle: 'Read-only live analytics, verified indicators, anomaly review & PDF/Excel exports.',
       icon: Eye,
-      accent: 'text-[#145b68]',
+      activeClass: 'bg-[#edf6f9] border-[#145b68]',
+      iconClass: 'text-[#145b68]',
+      launchLabel: 'Open Viewer Oversight Brief',
     },
     {
       id: 'explore',
-      title: 'Student / Guest · Explore Mode',
-      subtitle: 'Interactive campus map, eco tips, daily missions, quiz, and Eco Hub.',
       icon: Compass,
-      accent: 'text-[#d99b26]',
+      activeClass: 'bg-[#fdf8ea] border-[#d99b26]',
+      iconClass: 'text-[#b47a10]',
+      launchLabel: 'Open Student Action Hub',
     },
   ];
 
+  const activeMeta = modes.find((m) => m.id === roleMode) || modes[2];
+  const cloudBadgeLabel = !user
+    ? 'Local Sandbox'
+    : isAdminVerified
+      ? 'Cloud Admin Verified'
+      : userRole === 'viewer'
+        ? 'Cloud Viewer'
+        : 'Cloud Student';
+
+  const totalModules = ALL_PLATFORM_MODULES.length;
+
   return (
     <EarthPopupFrame
-      kicker="ROLE & ACCOUNT"
+      kicker="ROLE & ACCESS CONTROL"
       title="Earthlytics Access Portal"
       subtitle="Acharya Bangalore B-School (ABBS), Bengaluru"
       icon={<ShieldCheck className="w-5 h-5" />}
       onClose={() => setAccessModalOpen(false)}
       closeLabel="Close Access Portal"
-      maxWidthClass="max-w-xl"
-      bodyClassName="p-5 sm:p-6 space-y-5"
+      maxWidthClass="max-w-2xl"
+      bodyClassName="p-5 sm:p-6 space-y-5 max-h-[82vh] overflow-y-auto"
     >
-          {/* Firebase Auth Status */}
-          <div className="bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg p-4">
-            {user ? (
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#10201a] truncate">
-                    {user.displayName || 'ABBS Account'}
-                  </div>
-                  <div className="text-xs text-[#52635b] truncate">
-                    {user.email} · Verified role: {userRole}
-                    {isAdminVerified ? ' (Cloud Admin)' : ''}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void signOutUser()}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#a63d32] bg-white border border-[#d9e2dc] rounded-lg hover:bg-[#fee2e2]/40 shrink-0 cursor-pointer"
+      {/* Firebase Auth & Cloud Verification Status */}
+      <div className="bg-[#f6f8f5] border border-[#d9e2dc] rounded-xl p-4">
+        {user ? (
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold text-[#10201a] truncate">
+                  {user.displayName || 'ABBS Account'}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wide ${
+                    isAdminVerified
+                      ? 'bg-[#1b4d3a] text-[#facc15]'
+                      : 'bg-white border border-[#d9e2dc] text-[#52635b]'
+                  }`}
                 >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Sign out
-                </button>
+                  {isAdminVerified ? <BadgeCheck className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                  {cloudBadgeLabel}
+                </span>
               </div>
-            ) : (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-[#10201a]">Sign in with Google</div>
-                  <div className="text-xs text-[#52635b]">
-                    Connect your account to save roles and persist admin audit updates in Firestore.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void signInWithGoogle()}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-[#1b4d3a] rounded-lg hover:bg-[#143b2c] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Continue with Google
-                </button>
-              </div>
-            )}
-            {authError && (
-              <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[#a63d32] bg-[#fee2e2] px-3 py-2 rounded">
-                <span>{authError}</span>
-                <button type="button" onClick={clearAuthError} className="font-bold cursor-pointer">
-                  Dismiss
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Role Mode Switcher */}
-          <div>
-            <h3 className="text-xs font-semibold text-[#52635b] mb-2.5">Workspace Access Mode</h3>
-            <div className="space-y-2.5">
-              {modes.map((m) => {
-                const Icon = m.icon;
-                const active = roleMode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setRoleMode(m.id)}
-                    className={`w-full text-left flex items-start gap-3 p-3.5 rounded-lg border transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#e8efe9] border-[#1b4d3a]'
-                        : 'bg-white border-[#d9e2dc] hover:border-[#1b4d3a]/60'
-                    }`}
-                  >
-                    <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${m.accent}`} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-[#10201a]">{m.title}</span>
-                        {active && (
-                          <span className="text-xs font-semibold text-[#1b4d3a]">Active</span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[#52635b] mt-0.5">{m.subtitle}</p>
-                    </div>
-                  </button>
-                );
-              })}
+              <div className="text-xs text-[#52635b] truncate">{user.email}</div>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(user.uid);
+                  showToast('Copied your Firebase UID');
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#1b4d3a] hover:underline cursor-pointer"
+                title={user.uid}
+              >
+                <Copy className="w-3 h-3" />
+                Copy UID: {user.uid.slice(0, 16)}...
+              </button>
             </div>
-            {roleMode === 'manage' && !isAdminVerified && (
-              <p className="text-[11px] text-[#52635b] mt-2.5">
-                Previewing Manage Mode in this browser session. Cloud Firestore writes require your user UID to be registered under <span className="font-mono-tabular">/admins</span>.
-              </p>
-            )}
+            <button
+              type="button"
+              onClick={() => void signOutUser()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#a63d32] bg-white border border-[#d9e2dc] rounded-lg hover:bg-[#fee2e2]/40 shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign out
+            </button>
           </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-[#10201a]">Sign in with Google</span>
+                <span className="text-[10px] font-bold uppercase tracking-wide text-[#52635b] bg-white border border-[#d9e2dc] px-2 py-0.5 rounded">
+                  Local Sandbox
+                </span>
+              </div>
+              <div className="text-xs text-[#52635b] mt-0.5">
+                Connect your campus account to sync roles, proof photos, and cloud-verified audit logs.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void signInWithGoogle()}
+              className="px-4 py-2 text-xs font-semibold text-white bg-[#1b4d3a] rounded-lg hover:bg-[#143b2c] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Continue with Google
+            </button>
+          </div>
+        )}
+        {authError && (
+          <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[#a63d32] bg-[#fee2e2] px-3 py-2 rounded">
+            <span>{authError}</span>
+            <button type="button" onClick={clearAuthError} className="font-bold cursor-pointer">
+              Dismiss
+            </button>
+          </div>
+        )}
+      </div>
 
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#d9e2dc]">
-            <button
-              type="button"
-              onClick={() => {
-                setAccessModalOpen(false);
-                navigateToModule('overview');
-              }}
-              className="px-4 py-2 text-xs font-semibold text-[#10201a] bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer"
-            >
-              Open Analytics Dashboard
-            </button>
-            <button
-              type="button"
-              onClick={() => setAccessModalOpen(false)}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#1b4d3a] rounded-lg hover:bg-[#143b2c] cursor-pointer"
-            >
-              Done
-            </button>
+      {/* Role Mode Switcher */}
+      <div>
+        <div className="flex items-center justify-between mb-2.5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[#52635b]">
+            Active Workspace Role
+          </h3>
+          <span className="text-[11px] text-[#52635b]">
+            Sidebar, commands &amp; action buttons adapt instantly
+          </span>
+        </div>
+        <div className="space-y-2.5">
+          {modes.map((m) => {
+            const Icon = m.icon;
+            const cfg = ROLE_CONFIG[m.id];
+            const active = roleMode === m.id;
+            const isVerifiedCloud = m.id === 'manage' && isAdminVerified;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setRoleMode(m.id)}
+                className={`w-full text-left flex items-start gap-3 p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                  active ? m.activeClass : 'bg-white border-[#d9e2dc] hover:border-[#1b4d3a]/50'
+                }`}
+              >
+                <div
+                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${cfg.accentBg} ${cfg.accentText}`}
+                >
+                  <Icon className="w-4.5 h-4.5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#10201a]">{cfg.title}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono-tabular text-[11px] font-semibold text-[#52635b]">
+                        {cfg.allowedModules.length}/{totalModules} views
+                      </span>
+                      {active && (
+                        <span className="text-[11px] font-bold text-[#1b4d3a] bg-white border border-[#1b4d3a]/30 px-2 py-0.5 rounded">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs text-[#52635b] mt-0.5 leading-relaxed">{cfg.summary}</p>
+                  {m.id === 'manage' && (
+                    <div className="mt-1.5 text-[11px] font-semibold">
+                      {isVerifiedCloud ? (
+                        <span className="text-[#1b4d3a]">
+                          Cloud Firestore admin writes enabled for your account.
+                        </span>
+                      ) : (
+                        <span className="text-[#92400e]">
+                          Preview only in this browser — cloud writes still require a verified /admins UID.
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Expandable Permission Matrix */}
+      <div className="border border-[#d9e2dc] rounded-xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowMatrix((prev) => !prev)}
+          className="w-full px-4 py-2.5 bg-[#f6f8f5] flex items-center justify-between text-xs font-bold text-[#10201a] cursor-pointer"
+        >
+          <span>Role Permissions Comparison</span>
+          <span className="text-[#1b4d3a]">{showMatrix ? 'Hide' : 'Show'}</span>
+        </button>
+        {showMatrix && (
+          <div className="overflow-x-auto bg-white">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#edf2ee] text-[#52635b]">
+                  <th className="py-2.5 px-4 font-semibold">Capability</th>
+                  <th className="py-2.5 px-3 text-center font-bold text-[#1b4d3a]">Admin</th>
+                  <th className="py-2.5 px-3 text-center font-bold text-[#145b68]">Viewer</th>
+                  <th className="py-2.5 px-3 text-center font-bold text-[#b47a10]">Student</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#edf2ee]">
+                {PERMISSION_MATRIX_ROWS.map((row) => {
+                  const renderCell = (mode: RoleMode) => {
+                    const allowed = row.alwaysAllowed ? true : row.key ? ROLE_CONFIG[mode][row.key] : false;
+                    return allowed ? (
+                      <Check className="w-4 h-4 text-[#15803d] mx-auto" aria-label="Allowed" />
+                    ) : (
+                      <Minus className="w-4 h-4 text-[#cbd5e1] mx-auto" aria-label="Restricted" />
+                    );
+                  };
+                  return (
+                    <tr key={row.label}>
+                      <td className="py-2 px-4 text-[#10201a]">{row.label}</td>
+                      <td className="py-2 px-3 text-center">{renderCell('manage')}</td>
+                      <td className="py-2 px-3 text-center">{renderCell('monitor')}</td>
+                      <td className="py-2 px-3 text-center">{renderCell('explore')}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+        )}
+      </div>
+
+      {/* Role-Specific Footer Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#d9e2dc]">
+        <button
+          type="button"
+          onClick={() => {
+            setAccessModalOpen(false);
+            navigateToModule('public_scorecard');
+          }}
+          className="px-3.5 py-2 text-xs font-semibold text-[#1b4d3a] bg-[#f1f7f3] border border-[#1b4d3a]/25 rounded-lg hover:border-[#1b4d3a] cursor-pointer"
+        >
+          Public Scorecard
+        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setAccessModalOpen(false);
+              navigateToModule('overview');
+            }}
+            className="px-4 py-2 text-xs font-semibold text-white bg-[#1b4d3a] rounded-lg hover:bg-[#143b2c] cursor-pointer"
+          >
+            {activeMeta.launchLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => setAccessModalOpen(false)}
+            className="px-3.5 py-2 text-xs font-semibold text-[#10201a] bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
+      </div>
     </EarthPopupFrame>
   );
 }
+

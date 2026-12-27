@@ -66,7 +66,7 @@ export function FacultyReviewInbox() {
     [allItems, kindFilter, statusFilter]
   );
 
-  const canApprove = isAdminVerified || roleMode === 'manage';
+  const canApprove = roleMode === 'manage';
 
   const handleDecision = async (item: ReviewInboxItem, decision: 'approved' | 'rejected') => {
     setBusyKey(item.key);
