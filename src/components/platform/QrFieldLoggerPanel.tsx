@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import QRCode from 'qrcode';
-import { Check, CloudOff, Loader2, MapPin, Printer, QrCode, X } from 'lucide-react';
+import { Check, CloudOff, Loader2, MapPin, Mic, MicOff, Printer, QrCode, X } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
+import { useVoiceCapture } from '../../hooks/useVoiceCapture';
 import { buildQrDeepLinkUrl } from '../../lib/campusUpgrades';
+import { parseVoiceMeterTranscript } from '../../lib/voiceParser';
 import {
   captureCurrentGeoTag,
   formatGeoTag,
@@ -49,10 +51,25 @@ export function QrFieldLoggerPanel() {
   const [geoTag, setGeoTag] = useState<GeoTag | null>(null);
   const [capturingGeo, setCapturingGeo] = useState(false);
   const [geoStatusNote, setGeoStatusNote] = useState<string | null>(null);
+  const [voiceSummary, setVoiceSummary] = useState<string | null>(null);
   const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const unitForResource = resource === 'electricity' ? 'kWh' : resource === 'water' ? 'kL' : 'kg';
+
+  const voice = useVoiceCapture({
+    onTranscript: (transcript) => {
+      const parsed = parseVoiceMeterTranscript(transcript, nonConcept);
+      if (parsed.buildingId) setBuildingId(parsed.buildingId);
+      if (parsed.resource) setResource(parsed.resource);
+      if (parsed.month) setMonth(parsed.month);
+      if (parsed.value !== undefined) setValue(String(parsed.value));
+      if (parsed.notes) setNotes(parsed.notes);
+      setVoiceSummary(
+        `Heard "${transcript}" → ${parsed.buildingCode || 'keep block'} · ${parsed.resource || 'keep resource'} · ${parsed.value ?? 'value pending'}`
+      );
+    },
+  });
 
   useEffect(() => {
     let active = true;
@@ -276,7 +293,47 @@ export function QrFieldLoggerPanel() {
           onSubmit={(e) => void handleSubmit(e)}
           className="bg-white border border-[#d9e2dc] rounded-xl p-5 max-w-xl space-y-4 text-xs"
         >
-          <h2 className="text-sm font-bold text-[#10201a]">Submit Meter or Bin Reading</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#10201a]">Submit Meter or Bin Reading</h2>
+            {voice.supported && (
+              <button
+                type="button"
+                disabled={voice.isTranscribing}
+                onClick={() => void (voice.isListening ? voice.stopListening() : voice.startListening())}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                  voice.isListening
+                    ? 'bg-[#a63d32] text-white border-[#a63d32]'
+                    : 'bg-[#f6f8f5] text-[#10201a] border-[#d9e2dc] hover:border-[#1b4d3a]'
+                }`}
+              >
+                {voice.isListening ? (
+                  <>
+                    <MicOff className="w-3.5 h-3.5" /> Stop Listening
+                  </>
+                ) : voice.isTranscribing ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Transcribing...
+                  </>
+                ) : (
+                  <>
+                    <Mic className="w-3.5 h-3.5 text-[#1b4d3a]" /> Voice Meter Entry
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          {(voiceSummary || voice.voiceError) && (
+            <div
+              className={`px-3 py-2 rounded-lg border text-[11px] ${
+                voice.voiceError
+                  ? 'bg-[#fdf2f2] border-[#f5c2c0] text-[#a63d32]'
+                  : 'bg-[#eef6f1] border-[#b9d7c5] text-[#1b4d3a]'
+              }`}
+            >
+              {voice.voiceError || voiceSummary}
+            </div>
+          )}
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>

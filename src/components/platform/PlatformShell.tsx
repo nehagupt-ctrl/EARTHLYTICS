@@ -28,8 +28,10 @@ import {
   Home,
   Inbox,
   LayoutDashboard,
+  Leaf,
   Menu,
   QrCode,
+  Radio,
   Recycle,
   Settings,
   ShieldCheck,
@@ -51,6 +53,8 @@ import { BillScannerPanel } from './BillScannerPanel';
 import { SolarRainwaterPanel } from './SolarRainwaterPanel';
 import { NetZeroSimulatorPanel } from './NetZeroSimulatorPanel';
 import { QrFieldLoggerPanel } from './QrFieldLoggerPanel';
+import { BmsTelemetryPanel } from './BmsTelemetryPanel';
+import { Scope3YoYPanel } from './Scope3YoYPanel';
 import { FacultyReviewInbox } from './FacultyReviewInbox';
 import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
@@ -75,6 +79,7 @@ const NAV_GROUPS: Array<{
       { id: 'review_inbox', label: 'Faculty Review Inbox', icon: Inbox },
       { id: 'bill_scanner', label: 'Bill Scanner (OCR)', icon: FileScan },
       { id: 'qr_log', label: 'QR Field Logging', icon: QrCode },
+      { id: 'bms_telemetry', label: 'Smart-Meter API', icon: Radio },
       { id: 'electricity', label: 'Electricity Audit', icon: Zap },
       { id: 'water', label: 'Water Audit', icon: Droplets },
       { id: 'waste', label: 'Waste Management', icon: Recycle },
@@ -86,6 +91,7 @@ const NAV_GROUPS: Array<{
     title: 'Intelligence',
     items: [
       { id: 'analytics', label: 'Resource Analytics', icon: BarChart3 },
+      { id: 'scope3', label: 'Scope 3 & YoY Trends', icon: Leaf },
       { id: 'normalization', label: 'Normalization', icon: Gauge },
       { id: 'solar_rainwater', label: 'Solar & Rainwater', icon: Sun },
       { id: 'net_zero', label: 'Net-Zero Simulator', icon: SlidersHorizontal },
@@ -457,6 +463,8 @@ export function PlatformShell() {
           {activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
           {activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
           {activeModule === 'qr_log' && <QrFieldLoggerPanel />}
+          {activeModule === 'bms_telemetry' && <BmsTelemetryPanel />}
+          {activeModule === 'scope3' && <Scope3YoYPanel />}
 
           {(activeModule === 'electricity' ||
             activeModule === 'water' ||
@@ -472,6 +480,8 @@ export function PlatformShell() {
             activeModule !== 'solar_rainwater' &&
             activeModule !== 'net_zero' &&
             activeModule !== 'qr_log' &&
+            activeModule !== 'bms_telemetry' &&
+            activeModule !== 'scope3' &&
             activeModule !== 'electricity' &&
             activeModule !== 'water' &&
             activeModule !== 'waste' &&

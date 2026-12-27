@@ -17,11 +17,13 @@ import {
   SEED_ANOMALIES,
   SEED_BUILDINGS,
   SEED_DEPARTMENTS,
+  SEED_EWASTE_MANIFESTS,
   SEED_GUIDES,
   SEED_HISTORY,
   SEED_INTERVENTIONS,
   SEED_NOTIFICATIONS,
   SEED_OCCUPANCY_PERIODS,
+  SEED_SCOPE3_MOBILITY,
   SEED_SETTINGS,
   SEED_TASKS,
   generateSeedAuditLogs,
@@ -54,6 +56,8 @@ import {
   spikeToAnomalyAlert,
 } from '../lib/campusUpgrades';
 import type {
+  AlertChannelConfig,
+  AlertDispatchRecord,
   AnomalyAlert,
   AppPage,
   AuditAssumptions,
@@ -66,6 +70,7 @@ import type {
   ConservationTask,
   DepartmentCode,
   DepartmentRecord,
+  EwasteManifest,
   FieldMeterReading,
   GeoTag,
   GuideNPC,
@@ -75,6 +80,8 @@ import type {
   PlatformModule,
   ResourceType,
   RoleMode,
+  Scope3MobilityLog,
+  TelemetryIngestRecord,
   UserRole,
 } from '../types/earthlytics';
 
@@ -152,6 +159,8 @@ interface EarthlyticsContextValue {
   auditAssumptions: AuditAssumptions;
   changeRecords: BeforeAfterChangeRecord[];
   fieldReadings: FieldMeterReading[];
+  scope3Mobility: Scope3MobilityLog[];
+  ewasteManifests: EwasteManifest[];
   cloudSyncStatus: 'local' | 'syncing' | 'synced';
   isOnline: boolean;
   offlineQueue: OfflineFieldSubmission[];
@@ -159,6 +168,8 @@ interface EarthlyticsContextValue {
   syncOfflineQueueNow: () => Promise<number>;
   spikeThresholdPct: number;
   alertEmail: string;
+  alertChannelConfig: AlertChannelConfig;
+  alertDispatchHistory: AlertDispatchRecord[];
   lastSpikeScanAt: string | null;
   qrPresetBuildingCode: string | null;
   qrPresetResource: ResourceType | null;
@@ -189,6 +200,12 @@ interface EarthlyticsContextValue {
   runSpikeScan: (customThresholdPct?: number) => number;
   setSpikeThresholdPct: (pct: number) => void;
   setAlertEmail: (email: string) => void;
+  setAlertChannelConfig: (patch: Partial<AlertChannelConfig>) => void;
+  dispatchWebhookAlert: () => Promise<{ ok: boolean; error?: string }>;
+  addMobilityLog: (entry: Omit<Scope3MobilityLog, 'id' | 'submittedByUid' | 'submittedByName' | 'updatedAt'>) => void;
+  addEwasteManifest: (entry: Omit<EwasteManifest, 'id' | 'submittedByUid' | 'updatedAt'>) => void;
+  updateEwasteStatus: (id: string, form6Status: EwasteManifest['form6Status']) => void;
+  syncTelemetryReadings: (records: TelemetryIngestRecord[]) => Promise<number>;
   addOccupancyPeriod: (period: Omit<OccupancyPeriod, 'id'>) => void;
   updateDirectoryUserRole: (uid: string, role: UserRole) => Promise<void>;
   grantUserAccess: (entry: {
@@ -243,10 +260,21 @@ const STORAGE_KEY_ASSUMPTIONS = 'earthlytics_audit_assumptions_v1';
 const STORAGE_KEY_FIELD_READINGS = 'earthlytics_field_readings_v1';
 const STORAGE_KEY_SPIKE_THRESHOLD = 'earthlytics_spike_threshold_v1';
 const STORAGE_KEY_ALERT_EMAIL = 'earthlytics_alert_email_v1';
+const STORAGE_KEY_MOBILITY = 'earthlytics_scope3_mobility_v1';
+const STORAGE_KEY_EWASTE = 'earthlytics_ewaste_manifests_v1';
+const STORAGE_KEY_ALERT_CHANNEL = 'earthlytics_alert_channel_v1';
+const STORAGE_KEY_ALERT_DISPATCHES = 'earthlytics_alert_dispatches_v1';
+
+const DEFAULT_ALERT_CHANNEL: AlertChannelConfig = {
+  channelType: 'slack',
+  webhookUrl: '',
+  channelLabel: 'ABBS Estate Operations',
+  autoDispatchOnScan: false,
+};
 
 const VALID_MODULES = new Set<PlatformModule>([
   'overview', 'audit_workflow', 'bill_scanner', 'solar_rainwater', 'net_zero', 'qr_log', 'review_inbox',
-  'buildings', 'electricity', 'water', 'waste', 'data_manager', 'occupancy', 'analytics',
+  'bms_telemetry', 'scope3', 'buildings', 'electricity', 'water', 'waste', 'data_manager', 'occupancy', 'analytics',
   'normalization', 'ecomind', 'anomalies', 'tasks', 'interventions', 'gamification',
   'achievements', 'reports', 'history', 'users', 'departments', 'guidebook', 'notifications', 'settings',
 ]);
@@ -331,6 +359,12 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const [fieldReadings, setFieldReadings] = useState<FieldMeterReading[]>(() =>
     readStoredJson<FieldMeterReading[]>(STORAGE_KEY_FIELD_READINGS, [])
   );
+  const [scope3Mobility, setScope3Mobility] = useState<Scope3MobilityLog[]>(() =>
+    readStoredJson<Scope3MobilityLog[]>(STORAGE_KEY_MOBILITY, SEED_SCOPE3_MOBILITY)
+  );
+  const [ewasteManifests, setEwasteManifests] = useState<EwasteManifest[]>(() =>
+    readStoredJson<EwasteManifest[]>(STORAGE_KEY_EWASTE, SEED_EWASTE_MANIFESTS)
+  );
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'local' | 'syncing' | 'synced'>('local');
   const isOnline = useOnlineStatus();
   const [offlineQueue, setOfflineQueue] = useState<OfflineFieldSubmission[]>(() => loadOfflineQueue());
@@ -341,6 +375,12 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   );
   const [alertEmail, setAlertEmailState] = useState<string>(() =>
     readStoredJson<string>(STORAGE_KEY_ALERT_EMAIL, 'estate@abbs.edu.in')
+  );
+  const [alertChannelConfig, setAlertChannelConfigState] = useState<AlertChannelConfig>(() =>
+    readStoredJson<AlertChannelConfig>(STORAGE_KEY_ALERT_CHANNEL, DEFAULT_ALERT_CHANNEL)
+  );
+  const [alertDispatchHistory, setAlertDispatchHistory] = useState<AlertDispatchRecord[]>(() =>
+    readStoredJson<AlertDispatchRecord[]>(STORAGE_KEY_ALERT_DISPATCHES, [])
   );
   const [lastSpikeScanAt, setLastSpikeScanAt] = useState<string | null>(null);
 
@@ -435,6 +475,38 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       // Ignore storage quota errors
     }
   }, [alertEmail]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_MOBILITY, JSON.stringify(scope3Mobility));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [scope3Mobility]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_EWASTE, JSON.stringify(ewasteManifests));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [ewasteManifests]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_ALERT_CHANNEL, JSON.stringify(alertChannelConfig));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [alertChannelConfig]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_ALERT_DISPATCHES, JSON.stringify(alertDispatchHistory));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [alertDispatchHistory]);
 
   const [ecoHubOpen, setEcoHubOpen] = useState(false);
   const [ecoHubInitialTab, setEcoHubInitialTab] = useState('daily');
@@ -587,6 +659,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           departmentsSnap,
           changesSnap,
           readingsSnap,
+          mobilitySnap,
+          ewasteSnap,
         ] = await Promise.all([
           getDocs(query(collection(db, 'tasks'), limit(50))).catch(() => null),
           getDocs(query(collection(db, 'interventions'), limit(50))).catch(() => null),
@@ -602,6 +676,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
               ? query(collection(db, 'fieldReadings'), limit(50))
               : query(collection(db, 'fieldReadings'), where('submittedByUid', '==', user!.uid), limit(50))
           ).catch(() => null),
+          getDocs(query(collection(db, 'scope3Mobility'), limit(60))).catch(() => null),
+          getDocs(query(collection(db, 'ewasteManifests'), limit(60))).catch(() => null),
         ]);
 
         if (!cancelled && tasksSnap && !tasksSnap.empty) {
@@ -657,6 +733,34 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           setFieldReadings((prev) => {
             const byId = new Map(prev.map((r) => [r.id, r]));
             remoteReadings.forEach((r) => byId.set(r.id, { ...r, createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date().toISOString() }));
+            return [...byId.values()];
+          });
+        }
+
+        if (!cancelled && mobilitySnap && !mobilitySnap.empty) {
+          const remoteMobility = mobilitySnap.docs.map((d) => d.data() as Scope3MobilityLog);
+          setScope3Mobility((prev) => {
+            const byId = new Map(prev.map((m) => [m.id, m]));
+            remoteMobility.forEach((m) =>
+              byId.set(m.id, {
+                ...m,
+                updatedAt: typeof m.updatedAt === 'string' ? m.updatedAt : new Date().toISOString(),
+              })
+            );
+            return [...byId.values()];
+          });
+        }
+
+        if (!cancelled && ewasteSnap && !ewasteSnap.empty) {
+          const remoteEwaste = ewasteSnap.docs.map((d) => d.data() as EwasteManifest);
+          setEwasteManifests((prev) => {
+            const byId = new Map(prev.map((e) => [e.id, e]));
+            remoteEwaste.forEach((e) =>
+              byId.set(e.id, {
+                ...e,
+                updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : new Date().toISOString(),
+              })
+            );
             return [...byId.values()];
           });
         }
@@ -1495,6 +1599,219 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
     setAlertEmailState(email.trim().slice(0, 120));
   }, []);
 
+  const setAlertChannelConfig = useCallback((patch: Partial<AlertChannelConfig>) => {
+    setAlertChannelConfigState((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const dispatchWebhookAlert = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    const fbUser = auth.currentUser;
+    if (!fbUser) {
+      const msg = 'Sign in with Google to dispatch live webhook alerts.';
+      showToast(msg);
+      return { ok: false, error: msg };
+    }
+    const url = alertChannelConfig.webhookUrl.trim();
+    if (!url) {
+      const msg = 'Configure an HTTPS Slack, Teams, or Webhook URL first.';
+      showToast(msg);
+      return { ok: false, error: msg };
+    }
+
+    const spikes = detectMonthlySpikes(buildings, logs, spikeThresholdPct);
+    try {
+      const idToken = await fbUser.getIdToken();
+      const res = await fetch('/api/alerts/dispatch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          channelType: alertChannelConfig.channelType,
+          webhookUrl: url,
+          channelLabel: alertChannelConfig.channelLabel || 'ABBS Campus Operations',
+          thresholdPct: spikeThresholdPct,
+          recipientEmail: alertEmail,
+          campusName: settings.campusName,
+          spikes,
+        }),
+      });
+      const data = (await res.json()) as {
+        status?: 'sent' | 'failed';
+        httpStatus?: number;
+        targetSummary?: string;
+        dispatchedAt?: string;
+        error?: string;
+      };
+
+      const record: AlertDispatchRecord = {
+        id: `disp-${Date.now()}`,
+        channelType: alertChannelConfig.channelType,
+        targetSummary: data.targetSummary || url.replace(/^https?:\/\//, '').slice(0, 40),
+        spikesCount: spikes.length,
+        status: res.ok && data.status === 'sent' ? 'sent' : 'failed',
+        httpStatus: data.httpStatus ?? res.status,
+        dispatchedAt: data.dispatchedAt || new Date().toISOString(),
+        detail: res.ok
+          ? `Delivered ${spikes.length} spike alert(s) to ${alertChannelConfig.channelType.toUpperCase()}`
+          : data.error || `HTTP ${res.status}`,
+      };
+      setAlertDispatchHistory((prev) => [record, ...prev].slice(0, 30));
+
+      if (!res.ok) {
+        showToast(data.error || 'Webhook delivery failed');
+        return { ok: false, error: data.error || 'Webhook delivery failed' };
+      }
+
+      pushHistory(
+        'Dispatch Alert Webhook',
+        alertChannelConfig.channelType.toUpperCase(),
+        record.detail
+      );
+      showToast(`Alert dispatched to ${alertChannelConfig.channelType.toUpperCase()}`);
+      return { ok: true };
+    } catch {
+      const msg = 'Network error dispatching webhook alert.';
+      showToast(msg);
+      return { ok: false, error: msg };
+    }
+  }, [
+    alertChannelConfig,
+    alertEmail,
+    buildings,
+    logs,
+    pushHistory,
+    settings.campusName,
+    showToast,
+    spikeThresholdPct,
+  ]);
+
+  const addMobilityLog = useCallback(
+    (entry: Omit<Scope3MobilityLog, 'id' | 'submittedByUid' | 'submittedByName' | 'updatedAt'>) => {
+      const id = `mob-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+      const record: Scope3MobilityLog = {
+        ...entry,
+        id,
+        submittedByUid: user?.uid || 'local-session',
+        submittedByName: user?.displayName || 'Campus Reporter',
+        updatedAt: new Date().toISOString(),
+      };
+      setScope3Mobility((prev) => [record, ...prev]);
+      if (user?.emailVerified && authReady) {
+        void setDoc(doc(db, 'scope3Mobility', id), {
+          id,
+          month: record.month,
+          mode: record.mode,
+          participants: record.participants,
+          tripsPerWeek: record.tripsPerWeek,
+          avgDistanceKm: record.avgDistanceKm,
+          notes: (record.notes || '').slice(0, 300),
+          submittedByUid: user.uid,
+          submittedByName: record.submittedByName.slice(0, 120),
+          updatedAt: serverTimestamp(),
+        }).catch((err) => {
+          handleFirestoreError(err, OperationType.CREATE, `scope3Mobility/${id}`);
+        });
+      }
+      pushHistory('Log Scope 3 Commute', entry.mode, `Added ${entry.participants} commuters (${entry.avgDistanceKm} km avg).`);
+      showToast('Campus commute cohort logged');
+    },
+    [authReady, pushHistory, showToast, user]
+  );
+
+  const addEwasteManifest = useCallback(
+    (entry: Omit<EwasteManifest, 'id' | 'submittedByUid' | 'updatedAt'>) => {
+      const id = `ew-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+      const record: EwasteManifest = {
+        ...entry,
+        id,
+        submittedByUid: user?.uid || 'local-session',
+        updatedAt: new Date().toISOString(),
+      };
+      setEwasteManifests((prev) => [record, ...prev]);
+      if (user?.emailVerified && authReady) {
+        void setDoc(doc(db, 'ewasteManifests', id), {
+          id,
+          manifestCode: record.manifestCode.slice(0, 40),
+          buildingId: record.buildingId,
+          category: record.category,
+          weightKg: record.weightKg,
+          recyclerName: record.recyclerName.slice(0, 160),
+          form6Status: record.form6Status,
+          disposalDate: record.disposalDate.slice(0, 20),
+          hazardousRecoveryNote: (record.hazardousRecoveryNote || '').slice(0, 400),
+          submittedByUid: user.uid,
+          updatedAt: serverTimestamp(),
+        }).catch((err) => {
+          handleFirestoreError(err, OperationType.CREATE, `ewasteManifests/${id}`);
+        });
+      }
+      pushHistory('Log E-Waste Manifest', entry.manifestCode, `Logged ${entry.weightKg} kg (${entry.form6Status}).`);
+      showToast(`E-waste manifest ${entry.manifestCode} logged`);
+    },
+    [authReady, pushHistory, showToast, user]
+  );
+
+  const updateEwasteStatus = useCallback(
+    (id: string, form6Status: EwasteManifest['form6Status']) => {
+      const target = ewasteManifests.find((e) => e.id === id);
+      setEwasteManifests((prev) =>
+        prev.map((e) => (e.id === id ? { ...e, form6Status, updatedAt: new Date().toISOString() } : e))
+      );
+      if (isAdminVerified && user && target) {
+        void setDoc(
+          doc(db, 'ewasteManifests', id),
+          {
+            id: target.id,
+            manifestCode: target.manifestCode,
+            buildingId: target.buildingId,
+            category: target.category,
+            weightKg: target.weightKg,
+            recyclerName: target.recyclerName,
+            form6Status,
+            disposalDate: target.disposalDate,
+            hazardousRecoveryNote: target.hazardousRecoveryNote || '',
+            submittedByUid: target.submittedByUid,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ).catch((err) => {
+          handleFirestoreError(err, OperationType.UPDATE, `ewasteManifests/${id}`);
+        });
+      }
+      pushHistory('Update Form-6 Status', target?.manifestCode || id, `Marked e-waste manifest as ${form6Status}.`);
+      showToast(`Manifest status updated to ${form6Status.replace('_', ' ')}`);
+    },
+    [ewasteManifests, isAdminVerified, pushHistory, showToast, user]
+  );
+
+  const syncTelemetryReadings = useCallback(
+    async (records: TelemetryIngestRecord[]): Promise<number> => {
+      if (records.length === 0) return 0;
+      const codeMap = new Map(buildings.map((b) => [b.code.toUpperCase(), b]));
+      let imported = 0;
+      for (const rec of records) {
+        const b = codeMap.get(rec.buildingCode.toUpperCase());
+        if (!b) continue;
+        await addOrUpdateAuditLog({
+          buildingId: b.id,
+          month: rec.month,
+          resource: rec.resource,
+          value: rec.value,
+          unit: rec.unit,
+          notes: `BMS Telemetry (${rec.deviceId})${rec.notes ? `: ${rec.notes}` : ''}`,
+          verified: !b.isConcept,
+        });
+        imported += 1;
+      }
+      if (imported > 0) {
+        showToast(`Synced ${imported} smart-meter reading(s) into audit ledger`);
+      }
+      return imported;
+    },
+    [addOrUpdateAuditLog, buildings, showToast]
+  );
+
   const addOccupancyPeriod = useCallback(
     (period: Omit<OccupancyPeriod, 'id'>) => {
       setOccupancyPeriods((prev) => [{ ...period, id: `occ-${Date.now()}` }, ...prev]);
@@ -1739,11 +2056,15 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
     setSettings(SEED_SETTINGS);
     setAuditAssumptions(DEFAULT_AUDIT_ASSUMPTIONS);
     setChangeRecords(DEMO_CHANGE_RECORDS);
+    setScope3Mobility(SEED_SCOPE3_MOBILITY);
+    setEwasteManifests(SEED_EWASTE_MANIFESTS);
     try {
       window.localStorage.removeItem(STORAGE_KEY_LOGS);
       window.localStorage.removeItem(STORAGE_KEY_TASKS);
       window.localStorage.removeItem(STORAGE_KEY_CHANGES);
       window.localStorage.removeItem(STORAGE_KEY_ASSUMPTIONS);
+      window.localStorage.removeItem(STORAGE_KEY_MOBILITY);
+      window.localStorage.removeItem(STORAGE_KEY_EWASTE);
     } catch {
       // Ignore storage errors
     }
@@ -1795,6 +2116,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       auditAssumptions,
       changeRecords,
       fieldReadings,
+      scope3Mobility,
+      ewasteManifests,
       cloudSyncStatus,
       isOnline,
       offlineQueue,
@@ -1802,6 +2125,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       syncOfflineQueueNow,
       spikeThresholdPct,
       alertEmail,
+      alertChannelConfig,
+      alertDispatchHistory,
       lastSpikeScanAt,
       qrPresetBuildingCode: initialRoute.qrBuildingCode,
       qrPresetResource: initialRoute.qrResource,
@@ -1828,6 +2153,12 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       runSpikeScan,
       setSpikeThresholdPct,
       setAlertEmail,
+      setAlertChannelConfig,
+      dispatchWebhookAlert,
+      addMobilityLog,
+      addEwasteManifest,
+      updateEwasteStatus,
+      syncTelemetryReadings,
       addOccupancyPeriod,
       updateDirectoryUserRole,
       grantUserAccess,
@@ -1878,6 +2209,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       auditAssumptions,
       changeRecords,
       fieldReadings,
+      scope3Mobility,
+      ewasteManifests,
       cloudSyncStatus,
       isOnline,
       offlineQueue,
@@ -1885,6 +2218,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       syncOfflineQueueNow,
       spikeThresholdPct,
       alertEmail,
+      alertChannelConfig,
+      alertDispatchHistory,
       lastSpikeScanAt,
       initialRoute.qrBuildingCode,
       initialRoute.qrResource,
@@ -1911,6 +2246,12 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       runSpikeScan,
       setSpikeThresholdPct,
       setAlertEmail,
+      setAlertChannelConfig,
+      dispatchWebhookAlert,
+      addMobilityLog,
+      addEwasteManifest,
+      updateEwasteStatus,
+      syncTelemetryReadings,
       addOccupancyPeriod,
       updateDirectoryUserRole,
       grantUserAccess,

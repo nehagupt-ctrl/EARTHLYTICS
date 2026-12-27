@@ -4,6 +4,7 @@ import type {
   AuditLog,
   CampusBuilding,
   ConservationTask,
+  EcoMindExecutedAction,
   Intervention,
   RoleMode,
 } from '../types/earthlytics';
@@ -11,6 +12,7 @@ import type {
 export interface EcoMindMessage {
   role: 'user' | 'assistant';
   content: string;
+  actions?: EcoMindExecutedAction[];
 }
 
 export async function askEcoMind(params: {
@@ -23,7 +25,7 @@ export async function askEcoMind(params: {
   anomalies: AnomalyAlert[];
   tasks: ConservationTask[];
   interventions: Intervention[];
-}): Promise<{ answer: string; model: string }> {
+}): Promise<{ answer: string; model: string; actions: EcoMindExecutedAction[] }> {
   const { question, history, buildingFocus, roleMode, buildings, logs, anomalies, tasks, interventions } = params;
   const latestMonth = [...new Set(logs.map((l) => l.month))].sort().pop() || '2026-12';
   const latestLogs = logs.filter((l) => l.month === latestMonth);
@@ -90,19 +92,28 @@ export async function askEcoMind(params: {
     },
     body: JSON.stringify({
       question,
-      history: history.slice(-8),
+      history: history.slice(-8).map((m) => ({ role: m.role, content: m.content })),
       buildingFocus,
       roleMode,
       campusSnapshot,
     }),
   });
 
-  const data = (await res.json()) as { answer?: string; model?: string; error?: string };
+  const data = (await res.json()) as {
+    answer?: string;
+    model?: string;
+    actions?: EcoMindExecutedAction[];
+    error?: string;
+  };
   if (!res.ok || !data.answer) {
     if (res.status === 401 || res.status === 403) {
       throw new Error(data.error || 'Please sign in with your Google account to continue.');
     }
     throw new Error(data.error || 'EcoMind AI request failed.');
   }
-  return { answer: data.answer, model: data.model || 'gemini-helium' };
+  return {
+    answer: data.answer,
+    model: data.model || 'gemini-helium',
+    actions: Array.isArray(data.actions) ? data.actions : [],
+  };
 }

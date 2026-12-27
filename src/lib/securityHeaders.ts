@@ -43,7 +43,7 @@ export function buildSecurityHeaders(options: SecurityHeaderOptions): Record<str
     'Content-Security-Policy': buildContentSecurityPolicy({ isProd: options.isProd }),
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(self), geolocation=(self), microphone=()',
+    'Permissions-Policy': 'camera=(self), geolocation=(self), microphone=(self)',
     // Required for Firebase signInWithPopup to communicate with Google Auth popup
     'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     'X-DNS-Prefetch-Control': 'off',

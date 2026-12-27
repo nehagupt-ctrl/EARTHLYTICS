@@ -254,14 +254,83 @@ export interface CompostEnergyImpact {
   estimatedCo2AvoidedKgPerYear: number;
 }
 
+export interface Scope3MobilityLog {
+  id: string;
+  month: string; // YYYY-MM
+  mode: 'bicycle' | 'ev_shuttle' | 'campus_bus' | 'carpool' | 'petrol_two_wheeler' | 'solo_car';
+  participants: number;
+  tripsPerWeek: number;
+  avgDistanceKm: number;
+  notes?: string;
+  submittedByUid: string;
+  submittedByName: string;
+  updatedAt: string;
+}
+
+export interface EwasteManifest {
+  id: string;
+  manifestCode: string;
+  buildingId: string;
+  category: 'desktops_monitors' | 'batteries_ups' | 'lab_pcb_network' | 'printers_toner';
+  weightKg: number;
+  recyclerName: string;
+  form6Status: 'logged' | 'manifest_issued' | 'recycled_certified';
+  disposalDate: string;
+  hazardousRecoveryNote?: string;
+  submittedByUid: string;
+  updatedAt: string;
+}
+
+export type AlertChannelType = 'slack' | 'teams' | 'webhook';
+
+export interface AlertChannelConfig {
+  channelType: AlertChannelType;
+  webhookUrl: string;
+  channelLabel: string;
+  autoDispatchOnScan: boolean;
+}
+
+export interface AlertDispatchRecord {
+  id: string;
+  channelType: AlertChannelType | 'email';
+  targetSummary: string;
+  spikesCount: number;
+  status: 'sent' | 'failed';
+  httpStatus?: number;
+  dispatchedAt: string;
+  detail: string;
+}
+
+export interface TelemetryIngestRecord {
+  id: string;
+  deviceId: string;
+  buildingCode: string;
+  resource: ResourceType;
+  month: string;
+  value: number;
+  unit: 'kWh' | 'kL' | 'kg';
+  receivedAt: string;
+  notes?: string;
+  syncedToAudit?: boolean;
+}
+
+export interface EcoMindExecutedAction {
+  type: 'create_task' | 'update_anomaly' | 'log_meter_reading' | 'prepare_spike_alert';
+  summary: string;
+  targetModule: PlatformModule;
+  payload: Record<string, unknown>;
+}
+
 export type PlatformModule =
   | 'overview'
   | 'audit_workflow'
+  | 'review_inbox'
   | 'bill_scanner'
   | 'solar_rainwater'
   | 'net_zero'
   | 'qr_log'
-  | 'review_inbox'
+  | 'bms_telemetry'
+  | 'scope3'
   | 'buildings'
   | 'electricity'
   | 'water'

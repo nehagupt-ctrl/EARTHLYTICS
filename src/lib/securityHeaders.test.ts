@@ -22,6 +22,7 @@ test('buildSecurityHeaders emits COOP same-origin-allow-popups, nosniff, and con
   const httpHeaders = buildSecurityHeaders({ isProd: false, isHttps: false });
   assert.equal(httpHeaders['X-Content-Type-Options'], 'nosniff');
   assert.equal(httpHeaders['Cross-Origin-Opener-Policy'], 'same-origin-allow-popups');
+  assert.ok(httpHeaders['Permissions-Policy'].includes('microphone=(self)'));
   assert.equal(httpHeaders['Strict-Transport-Security'], undefined);
   assert.equal(httpHeaders['X-Frame-Options'], undefined);
 

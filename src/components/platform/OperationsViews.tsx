@@ -11,7 +11,7 @@ import {
   CartesianGrid,
   Legend,
 } from 'recharts';
-import { AlertTriangle, Award, CheckCircle2, ExternalLink, FileCheck2, Mail, Plus, RefreshCw, Trophy } from 'lucide-react';
+import { AlertTriangle, Award, CheckCircle2, ExternalLink, FileCheck2, Mail, Plus, RefreshCw, Send, Trophy, Webhook } from 'lucide-react';
 import { CAMPUS_ASSETS } from '../../data/assets';
 import { GOV_REFERENCE_MAP, GOV_REFERENCE_SOURCES } from '../../data/govReferences';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
@@ -21,7 +21,7 @@ import { exportNaacGreenAuditPdf } from '../../lib/exports';
 import { BuildingPortrait } from '../PixelArt';
 import { CompostEnergyGuide } from './CompostEnergyGuide';
 import { SimpleReportPanel } from './SimpleReportPanel';
-import type { DepartmentCode, PlatformModule, UserRole } from '../../types/earthlytics';
+import type { AlertChannelType, DepartmentCode, PlatformModule, UserRole } from '../../types/earthlytics';
 
 export function OperationsViews({ module }: { module: PlatformModule }) {
   const {
@@ -64,6 +64,10 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
     setSpikeThresholdPct,
     alertEmail,
     setAlertEmail,
+    alertChannelConfig,
+    setAlertChannelConfig,
+    alertDispatchHistory,
+    dispatchWebhookAlert,
     lastSpikeScanAt,
   } = useEarthlytics();
 
@@ -102,6 +106,10 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   const [grantDept, setGrantDept] = useState<DepartmentCode>('ENV');
   const [grantRole, setGrantRole] = useState<UserRole>('admin');
   const [savingRole, setSavingRole] = useState(false);
+
+  // Automated webhook dispatch UI state
+  const [dispatchingWebhook, setDispatchingWebhook] = useState(false);
+  const [webhookStatusMsg, setWebhookStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   if (module === 'buildings') {
     return (
@@ -309,6 +317,28 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
             >
               <RefreshCw className="w-3.5 h-3.5" /> Run Spike Scan
             </button>
+            <button
+              type="button"
+              disabled={dispatchingWebhook || !alertChannelConfig.webhookUrl.trim()}
+              onClick={() => {
+                setDispatchingWebhook(true);
+                setWebhookStatusMsg(null);
+                void dispatchWebhookAlert()
+                  .then((res) => {
+                    setWebhookStatusMsg({
+                      ok: res.ok,
+                      text: res.ok
+                        ? `Dispatched ${liveSpikes.length} spike alert(s) to ${alertChannelConfig.channelType.toUpperCase()}.`
+                        : res.error || 'Webhook delivery failed.',
+                    });
+                  })
+                  .finally(() => setDispatchingWebhook(false));
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#10201a] text-[#facc15] rounded-lg hover:bg-[#1b4d3a] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+            >
+              <Send className="w-3.5 h-3.5" />
+              {dispatchingWebhook ? 'Dispatching...' : `Dispatch ${alertChannelConfig.channelType.toUpperCase()} Alert`}
+            </button>
             {liveSpikes.length > 0 && (
               <a
                 href={mailtoHref}
@@ -339,7 +369,7 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
           </div>
           <div>
             <label htmlFor="spike-email" className="block font-semibold text-[#52635b] mb-1">
-              Alert Recipient Email
+              Fallback Escalation Email
             </label>
             <input
               id="spike-email"
@@ -355,6 +385,95 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
             {lastSpikeScanAt ? ` · Last scanned ${lastSpikeScanAt.slice(11, 16)}` : ''}
           </div>
         </div>
+
+        {/* Automated Slack / Teams / HTTPS Webhook Alert Channel */}
+        <section className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#10201a]">
+              <Webhook className="w-4 h-4 text-[#145b68]" /> Automated Alert Channel (Slack / Teams / HTTPS Webhook)
+            </div>
+            <span className="text-[11px] text-[#52635b]">
+              HTTPS public endpoints only · Signed-in faculty/admin required
+            </span>
+          </div>
+
+          <div className="grid sm:grid-cols-4 gap-3">
+            <div>
+              <label htmlFor="alert-channel-type" className="block font-semibold text-[#52635b] mb-1">
+                Channel Format
+              </label>
+              <select
+                id="alert-channel-type"
+                value={alertChannelConfig.channelType}
+                onChange={(e) => setAlertChannelConfig({ channelType: e.target.value as AlertChannelType })}
+                className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+              >
+                <option value="slack">Slack Incoming Webhook</option>
+                <option value="teams">Microsoft Teams Webhook</option>
+                <option value="webhook">Custom HTTPS JSON Webhook</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="alert-channel-label" className="block font-semibold text-[#52635b] mb-1">
+                Channel Name
+              </label>
+              <input
+                id="alert-channel-label"
+                type="text"
+                value={alertChannelConfig.channelLabel}
+                onChange={(e) => setAlertChannelConfig({ channelLabel: e.target.value })}
+                placeholder="#campus-estate-alerts"
+                className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="alert-webhook-url" className="block font-semibold text-[#52635b] mb-1">
+                HTTPS Webhook Endpoint URL
+              </label>
+              <input
+                id="alert-webhook-url"
+                type="url"
+                value={alertChannelConfig.webhookUrl}
+                onChange={(e) => setAlertChannelConfig({ webhookUrl: e.target.value })}
+                placeholder="https://hooks.slack.com/services/..."
+                className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg font-mono-tabular text-[#10201a]"
+              />
+            </div>
+          </div>
+
+          {webhookStatusMsg && (
+            <div
+              className={`px-3.5 py-2.5 rounded-lg border ${
+                webhookStatusMsg.ok
+                  ? 'bg-[#eef6f1] border-[#b9d7c5] text-[#1b4d3a]'
+                  : 'bg-[#fdf2f2] border-[#f5c2c0] text-[#a63d32]'
+              }`}
+            >
+              {webhookStatusMsg.text}
+            </div>
+          )}
+
+          {alertDispatchHistory.length > 0 && (
+            <div className="pt-3 border-t border-[#edf2ee]">
+              <div className="text-[11px] font-semibold text-[#52635b] mb-2">Recent Alert Dispatches</div>
+              <div className="space-y-1.5">
+                {alertDispatchHistory.slice(0, 4).map((d) => (
+                  <div
+                    key={d.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#f6f8f5] text-[11px]"
+                  >
+                    <span className="font-semibold text-[#10201a] uppercase">
+                      {d.channelType} · <span className="font-mono-tabular font-normal text-[#52635b]">{d.targetSummary}</span>
+                    </span>
+                    <span className={d.status === 'sent' ? 'text-[#1b4d3a] font-semibold' : 'text-[#a63d32] font-semibold'}>
+                      {d.status === 'sent' ? `Sent (${d.spikesCount} alerts)` : d.detail} · {d.dispatchedAt.slice(11, 16)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
 
         <div className="space-y-3">
           {anomalies.map((a) => {
