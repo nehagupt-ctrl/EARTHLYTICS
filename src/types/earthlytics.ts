@@ -435,6 +435,7 @@ export type PlatformModule =
   | 'solar_rainwater'
   | 'net_zero'
   | 'qr_log'
+  | 'qr_signage'
   | 'bms_telemetry'
   | 'scope3'
   | 'buildings'

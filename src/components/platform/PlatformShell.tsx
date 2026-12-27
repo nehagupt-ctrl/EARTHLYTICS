@@ -37,6 +37,7 @@ import {
   Megaphone,
   Menu,
   MonitorPlay,
+  Printer,
   QrCode,
   Radio,
   Recycle,
@@ -83,6 +84,8 @@ import { LobbyKioskView } from './LobbyKioskView';
 import { TariffOptimizerView } from './TariffOptimizerView';
 import { GeneralCampusWorkspace } from '../anycampus/GeneralCampusWorkspace';
 import { CommandPaletteModal } from './CommandPaletteModal';
+import { BengaluruWeatherWidget } from './BengaluruWeatherWidget';
+import { QrSignageStudioView } from './QrSignageStudioView';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -110,6 +113,7 @@ const NAV_GROUPS: Array<{
       { id: 'approvals', label: 'Field Approval Queue', icon: ShieldCheck },
       { id: 'bill_scanner', label: 'Bill Scanner (OCR)', icon: FileScan },
       { id: 'qr_log', label: 'QR Field Logging', icon: QrCode },
+      { id: 'qr_signage', label: 'QR Signage Studio', icon: Printer },
       { id: 'bms_telemetry', label: 'Smart-Meter API', icon: Radio },
       { id: 'electricity', label: 'Electricity Audit', icon: Zap },
       { id: 'water', label: 'Water Audit', icon: Droplets },
@@ -580,6 +584,9 @@ export function PlatformShell() {
                 </div>
               </div>
 
+              {/* Live Bengaluru Weather & Comfort Overlay */}
+              <BengaluruWeatherWidget />
+
               {/* Trend Chart + Priority Alerts */}
               <div className="grid lg:grid-cols-3 gap-5">
                 <div className="lg:col-span-2 bg-white border border-[#d9e2dc] rounded-xl p-5">
@@ -646,6 +653,7 @@ export function PlatformShell() {
           {activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
           {activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
           {activeModule === 'qr_log' && <QrFieldLoggerPanel />}
+          {activeModule === 'qr_signage' && <QrSignageStudioView />}
           {activeModule === 'bms_telemetry' && <BmsTelemetryPanel />}
           {activeModule === 'scope3' && <Scope3YoYPanel />}
 
@@ -675,6 +683,7 @@ export function PlatformShell() {
             activeModule !== 'solar_rainwater' &&
             activeModule !== 'net_zero' &&
             activeModule !== 'qr_log' &&
+            activeModule !== 'qr_signage' &&
             activeModule !== 'bms_telemetry' &&
             activeModule !== 'scope3' &&
             activeModule !== 'electricity' &&
