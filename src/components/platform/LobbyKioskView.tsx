@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Flag,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
+import { detectMonthlySpikes } from '../../lib/campusUpgrades';
 import { computeDepartmentRecap } from '../../lib/livingCampus';
 import { LivingTree } from '../LivingTree';
 import type { DepartmentCode } from '../../types/earthlytics';
@@ -32,6 +34,7 @@ export function LobbyKioskView() {
     changeRecords,
     settings,
     anomalies,
+    spikeThresholdPct,
   } = useEarthlytics();
   const { t } = useTranslation();
   const [slide, setSlide] = useState(0);
@@ -86,6 +89,11 @@ export function LobbyKioskView() {
       .then(setQrUrl)
       .catch(() => {});
   }, []);
+
+  const liveSpikes = useMemo(
+    () => detectMonthlySpikes(buildings, logs, spikeThresholdPct),
+    [buildings, logs, spikeThresholdPct]
+  );
 
   const deptStandings = useMemo(() => {
     const data = {
@@ -282,6 +290,31 @@ export function LobbyKioskView() {
           </button>
         </div>
       </div>
+
+      {/* Live Spike Alert Ticker */}
+      {liveSpikes.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-rose-950/80 border border-rose-400/50 text-xs">
+          <div className="flex items-center gap-2 text-rose-100 font-semibold">
+            <AlertTriangle className="w-4 h-4 text-[#facc15] shrink-0" />
+            <span className="font-pixel-ui text-[9px] text-[#facc15]">
+              {t('alerts.kioskStripLabel')}
+            </span>
+            <span>
+              {t('alerts.kioskStripSummary', {
+                count: liveSpikes.length,
+                threshold: spikeThresholdPct,
+              })}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-[11px] text-rose-200">
+            {liveSpikes.slice(0, 3).map((s) => (
+              <span key={s.id} className="px-2 py-0.5 rounded bg-rose-900/80 border border-rose-400/30">
+                {s.buildingCode} · {s.resource} +{s.deviationPct}%
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Main Slide */}
       <div className="my-8 max-w-5xl">

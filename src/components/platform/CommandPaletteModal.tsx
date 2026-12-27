@@ -10,6 +10,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import {
   ROLE_CONFIG,
@@ -43,6 +44,7 @@ export function CommandPaletteModal({
     setActivePage,
     setSelectedBuildingId,
   } = useEarthlytics();
+  const { t } = useTranslation();
 
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -70,24 +72,24 @@ export function CommandPaletteModal({
       [
         {
           id: 'qa-field',
-          label: 'Launch Mobile Field-Audit Mode',
-          hint: 'Offline-ready meter walk & camera proof',
+          label: t('palette.qaField'),
+          hint: t('palette.qaFieldHint'),
           icon: Smartphone,
           allowed: true,
           run: () => setActivePage('field_mode'),
         },
         {
           id: 'qa-explore',
-          label: 'Explore 2D Pixel Campus',
-          hint: 'Interactive ABBS map with live alerts',
+          label: t('palette.qaExplore'),
+          hint: t('palette.qaExploreHint'),
           icon: Compass,
           allowed: true,
           run: () => setActivePage('explore'),
         },
         {
           id: 'qa-brief',
-          label: 'Open Executive Board Brief',
-          hint: 'What-If budget optimizer & playbooks',
+          label: t('palette.qaBrief'),
+          hint: t('palette.qaBriefHint'),
           icon: Sparkles,
           allowed: canAccessModule(roleMode, 'board_brief'),
           run: () => {
@@ -97,8 +99,8 @@ export function CommandPaletteModal({
         },
         {
           id: 'qa-compliance',
-          label: 'Open Compliance Engine',
-          hint: 'NAAC 7.1, NIRF, ISO 14001 & GHG dossiers',
+          label: t('palette.qaCompliance'),
+          hint: t('palette.qaComplianceHint'),
           icon: FileText,
           allowed: canAccessModule(roleMode, 'reports'),
           run: () => {
@@ -113,7 +115,7 @@ export function CommandPaletteModal({
             a.label.toLowerCase().includes(q) ||
             a.hint.toLowerCase().includes(q))
       ),
-    [q, roleMode, setActiveModule, setActivePage]
+    [q, roleMode, setActiveModule, setActivePage, t]
   );
 
   const matchedModules = useMemo(() => {
@@ -153,7 +155,7 @@ export function CommandPaletteModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Quick command palette"
+      aria-label={t('palette.ariaLabel')}
     >
       <div
         className="w-full max-w-xl bg-white rounded-2xl border border-[#d9e2dc] shadow-2xl overflow-hidden"
@@ -166,7 +168,7 @@ export function CommandPaletteModal({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to a tool, building (e.g. ARY, CPL), or action..."
+            placeholder={t('palette.placeholder')}
             className="flex-1 bg-transparent text-sm text-[#10201a] placeholder:text-[#7c8f85] focus:outline-none"
           />
           <span className="text-[10px] font-bold uppercase tracking-wide text-[#52635b] bg-[#f6f8f5] border border-[#d9e2dc] px-2 py-0.5 rounded shrink-0">
@@ -175,7 +177,7 @@ export function CommandPaletteModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close search"
+            aria-label={t('palette.closeSearch')}
             className="p-1 text-[#52635b] hover:text-[#10201a] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -186,7 +188,7 @@ export function CommandPaletteModal({
           {quickActions.length > 0 && (
             <div>
               <div className="px-3 py-1 text-[10px] font-bold tracking-wider uppercase text-[#7c8f85]">
-                Quick Actions
+                {t('palette.quickActions')}
               </div>
               <div className="space-y-0.5">
                 {quickActions.map((action) => {
@@ -225,7 +227,7 @@ export function CommandPaletteModal({
           {matchedModules.length > 0 && (
             <div>
               <div className="px-3 py-1 text-[10px] font-bold tracking-wider uppercase text-[#7c8f85]">
-                Platform Views
+                {t('palette.platformViews')}
               </div>
               <div className="space-y-0.5">
                 {matchedModules.map((mod) => {
@@ -255,7 +257,7 @@ export function CommandPaletteModal({
                         </span>
                       </span>
                       <span className="text-[11px] text-[#52635b] shrink-0">
-                        {allowed ? mod.workspace : `Requires ${ROLE_CONFIG[required].shortLabel}`}
+                        {allowed ? mod.workspace : t('palette.requiresRole', { role: ROLE_CONFIG[required].shortLabel })}
                       </span>
                     </button>
                   );
@@ -267,7 +269,7 @@ export function CommandPaletteModal({
           {matchedBuildings.length > 0 && (
             <div>
               <div className="px-3 py-1 text-[10px] font-bold tracking-wider uppercase text-[#7c8f85]">
-                Buildings &amp; Stations
+                {t('palette.buildingsStations')}
               </div>
               <div className="space-y-0.5">
                 {matchedBuildings.map((b) => (
@@ -299,13 +301,13 @@ export function CommandPaletteModal({
             matchedModules.length === 0 &&
             matchedBuildings.length === 0 && (
               <div className="py-10 text-center text-xs text-[#52635b]">
-                No matches for &ldquo;{query}&rdquo;. Try a building code like ARY, or a tool like Solar or NAAC.
+                {t('palette.noMatches', { query })}
               </div>
             )}
         </div>
 
         <div className="px-4 py-2 border-t border-[#edf2ee] bg-[#f6f8f5] flex items-center justify-between text-[11px] text-[#52635b]">
-          <span>Press Esc to close</span>
+          <span>{t('palette.escToClose')}</span>
           <span className="font-mono-tabular">Ctrl / ⌘ + K</span>
         </div>
       </div>

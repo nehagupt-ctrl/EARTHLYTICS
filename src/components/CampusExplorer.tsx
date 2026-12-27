@@ -15,6 +15,7 @@ import {
   Plus,
   X,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { CAMPUS_ASSETS } from '../data/assets';
 import { useEarthlytics } from '../context/EarthlyticsContext';
 import { computeLevel } from '../lib/ecoState';
@@ -54,6 +55,7 @@ export function CampusExplorer() {
     openEcoHub,
     showToast,
   } = useEarthlytics();
+  const { t } = useTranslation();
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
@@ -673,11 +675,11 @@ export function CampusExplorer() {
             onClick={() => setActivePage('home')}
             className="inline-flex items-center gap-1 font-pixel-ui text-[10px] hover:text-[#facc15] cursor-pointer"
           >
-            <Home className="w-3.5 h-3.5" /> Home
+            <Home className="w-3.5 h-3.5" /> {t('explorer.home')}
           </button>
           <span className="text-white/30">|</span>
           <span className="font-pixel-ui text-[10px] text-[#facc15] whitespace-nowrap">
-            LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 Blocks
+            LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 {t('explorer.blocksLabel')}
           </span>
           <div className="hidden sm:block w-20 h-2 bg-white/15 border border-white/40 overflow-hidden">
             <div
@@ -693,28 +695,28 @@ export function CampusExplorer() {
             onClick={() => setAtlasOpen(true)}
             className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] px-3 py-2 bg-[#1e3a8a] text-white border-2 border-[#facc15] cursor-pointer hover:brightness-110"
           >
-            <MapIcon className="w-3.5 h-3.5" /> Atlas
+            <MapIcon className="w-3.5 h-3.5" /> {t('explorer.atlas')}
           </button>
           <button
             type="button"
             onClick={() => openEcoHub('daily')}
             className="font-pixel-ui text-[10px] px-3 py-2 bg-[#facc15] text-[#10201a] border-2 border-[#10201a] cursor-pointer hover:brightness-105"
           >
-            Eco Hub
+            {t('explorer.ecoHub')}
           </button>
           <button
             type="button"
             onClick={() => navigateToModule('overview')}
             className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] px-3 py-2 bg-[#1b4d3a] text-white border-2 border-[#10201a] cursor-pointer hover:bg-[#143b2c]"
           >
-            <LayoutDashboard className="w-3.5 h-3.5" /> Dashboard
+            <LayoutDashboard className="w-3.5 h-3.5" /> {t('explorer.dashboard')}
           </button>
         </div>
       </div>
 
       {/* Role Mode Indicator Chip */}
       <div className="fixed top-16 left-3 z-20 font-pixel-ui text-[9px] px-2.5 py-1 bg-[#10201a]/88 text-[#86efac] border border-[#86efac]/60 pointer-events-none">
-        Mode: {roleMode.toUpperCase()} · WASD / Arrows / Click to walk
+        {t('explorer.modeChip', { mode: roleMode.toUpperCase() })}
       </div>
 
       {/* Welcome Back / Campus Entry Banner */}
@@ -723,39 +725,39 @@ export function CampusExplorer() {
           <div className="pointer-events-auto w-full max-w-[520px]">
             <EarthPopupFrame
               inline
-              kicker={visitInfo.isReturning ? `VISIT #${visitInfo.count}` : 'FIRST VISIT'}
+              kicker={visitInfo.isReturning ? t('explorer.visitN', { count: visitInfo.count }) : t('explorer.firstVisit')}
               title={
                 visitInfo.isReturning
-                  ? `Welcome back${user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ', Explorer'}!`
-                  : `Welcome to ABBS${user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}!`
+                  ? t('explorer.welcomeBack', { name: user?.displayName ? `, ${user.displayName.split(' ')[0]}` : '' })
+                  : t('explorer.welcomeFirst', { name: user?.displayName ? `, ${user.displayName.split(' ')[0]}` : '' })
               }
-              subtitle={`Active Mode: ${roleMode.toUpperCase()} · Acharya Bangalore B-School`}
+              subtitle={t('explorer.welcomeSub', { mode: roleMode.toUpperCase() })}
               icon={<EcoMascotSVG size={28} className="pixelated" />}
               onClose={() => setWelcomeOpen(false)}
-              closeLabel="Dismiss welcome message"
+              closeLabel={t('explorer.dismissWelcome')}
               maxWidthClass="max-w-[520px]"
               bodyClassName="p-4 sm:p-5 space-y-3"
               footer={
                 <>
                   <span className="font-mono-tabular text-[11px] font-semibold text-[#1b4d3a]">
-                    LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 blocks · {ecoProgress.orbsFound.length}/5 orbs
+                    LV.{levelInfo.level} · {ecoProgress.visitedBuildings.length}/13 {t('explorer.blocksLabel')} · {ecoProgress.orbsFound.length}/5 orbs
                   </span>
                   <button
                     type="button"
                     onClick={() => setWelcomeOpen(false)}
                     className="font-pixel-ui text-[10px] px-3.5 py-1.5 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
                   >
-                    Let&apos;s Explore!
+                    {t('explorer.letsExplore')}
                   </button>
                 </>
               }
             >
               <EarthPopupCheckGrid
                 items={[
-                  'WASD / Arrow keys or click to walk',
-                  'Press E near buildings or guides',
-                  'Visit Atlas to fast-travel anywhere',
-                  'Chat with strolling campus guides',
+                  t('explorer.tipWalk'),
+                  t('explorer.tipInteract'),
+                  t('explorer.tipAtlas'),
+                  t('explorer.tipGuides'),
                 ]}
               />
             </EarthPopupFrame>
@@ -772,7 +774,7 @@ export function CampusExplorer() {
             className="inline-flex items-center gap-2 font-pixel-ui text-xs px-4 py-2.5 bg-[#facc15] text-[#10201a] border-2 border-[#10201a] pixel-box cursor-pointer hover:scale-105 transition-transform"
           >
             {nearby.type === 'ecomind' && <Bot className="w-4 h-4" />}
-            <span>[E] Open {nearby.label}</span>
+            <span>{t('explorer.openTarget', { label: nearby.label })}</span>
           </button>
         </div>
       )}
@@ -782,7 +784,7 @@ export function CampusExplorer() {
         <button
           type="button"
           onClick={() => adjustZoom(0.15)}
-          aria-label="Zoom in"
+          aria-label={t('explorer.zoomIn')}
           className="p-2 bg-[#10201a]/92 text-white border-2 border-[#facc15] cursor-pointer hover:bg-[#1b4d3a]"
         >
           <Plus className="w-4 h-4" />
@@ -793,7 +795,7 @@ export function CampusExplorer() {
         <button
           type="button"
           onClick={() => adjustZoom(-0.15)}
-          aria-label="Zoom out"
+          aria-label={t('explorer.zoomOut')}
           className="p-2 bg-[#10201a]/92 text-white border-2 border-[#facc15] cursor-pointer hover:bg-[#1b4d3a]"
         >
           <Minus className="w-4 h-4" />
@@ -808,7 +810,7 @@ export function CampusExplorer() {
           onPointerDown={() => setDir(0, -1)}
           onPointerUp={() => setDir(0, 0)}
           onPointerLeave={() => setDir(0, 0)}
-          aria-label="Move up"
+          aria-label={t('explorer.moveUp')}
           className="p-2 bg-[#10201a]/88 text-white border border-[#facc15] flex items-center justify-center active:bg-[#facc15] active:text-[#10201a]"
         >
           <ArrowUp className="w-4 h-4" />
@@ -819,7 +821,7 @@ export function CampusExplorer() {
           onPointerDown={() => setDir(-1, 0)}
           onPointerUp={() => setDir(0, 0)}
           onPointerLeave={() => setDir(0, 0)}
-          aria-label="Move left"
+          aria-label={t('explorer.moveLeft')}
           className="p-2 bg-[#10201a]/88 text-white border border-[#facc15] flex items-center justify-center active:bg-[#facc15] active:text-[#10201a]"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -829,7 +831,7 @@ export function CampusExplorer() {
           onPointerDown={() => setDir(0, 1)}
           onPointerUp={() => setDir(0, 0)}
           onPointerLeave={() => setDir(0, 0)}
-          aria-label="Move down"
+          aria-label={t('explorer.moveDown')}
           className="p-2 bg-[#10201a]/88 text-white border border-[#facc15] flex items-center justify-center active:bg-[#facc15] active:text-[#10201a]"
         >
           <ArrowDown className="w-4 h-4" />
@@ -839,7 +841,7 @@ export function CampusExplorer() {
           onPointerDown={() => setDir(1, 0)}
           onPointerUp={() => setDir(0, 0)}
           onPointerLeave={() => setDir(0, 0)}
-          aria-label="Move right"
+          aria-label={t('explorer.moveRight')}
           className="p-2 bg-[#10201a]/88 text-white border border-[#facc15] flex items-center justify-center active:bg-[#facc15] active:text-[#10201a]"
         >
           <ArrowRight className="w-4 h-4" />
@@ -852,12 +854,12 @@ export function CampusExplorer() {
           <div className="pointer-events-auto w-full max-w-lg">
             <EarthPopupFrame
               inline
-              kicker="CAMPUS GUIDE"
+              kicker={t('explorer.guideKicker')}
               title={activeNpc.name}
               subtitle={activeNpc.title}
               icon={<Compass className="w-5 h-5" />}
               onClose={() => setActiveNpc(null)}
-              closeLabel="Close dialogue"
+              closeLabel={t('explorer.closeDialogue')}
               maxWidthClass="max-w-lg"
               bodyClassName="p-5 space-y-3"
               footer={
@@ -871,23 +873,23 @@ export function CampusExplorer() {
                     }}
                     className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#1b4d3a] text-[#facc15] border border-[#10201a] cursor-pointer"
                   >
-                    Inspect Nearby Station
+                    {t('explorer.inspectStation')}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setActiveNpc(null);
-                      showToast(`Thanks for chatting with ${activeNpc.name}!`);
+                      showToast(t('explorer.thanksChat', { name: activeNpc.name }));
                     }}
                     className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#f4faf3] text-[#1e2f26] border border-[#9db4a4] hover:border-[#1b4d3a] cursor-pointer"
                   >
-                    Got it
+                    {t('explorer.gotIt')}
                   </button>
                 </>
               }
             >
               <p className="text-[14px] text-[#1e2f26] leading-relaxed">{activeNpc.greeting}</p>
-              <EarthPopupFocusBox label="Quick Eco Tip">{activeNpc.tips[0]}</EarthPopupFocusBox>
+              <EarthPopupFocusBox label={t('explorer.quickTip')}>{activeNpc.tips[0]}</EarthPopupFocusBox>
             </EarthPopupFrame>
           </div>
         </div>
@@ -896,12 +898,12 @@ export function CampusExplorer() {
       {/* Fast-Travel Campus Atlas Overlay */}
       {atlasOpen && (
         <EarthPopupFrame
-          kicker="FAST-TRAVEL MAP"
-          title="ABBS Fast-Travel Atlas"
-          subtitle="Click any campus pin or guide dot to teleport instantly"
+          kicker={t('explorer.atlasKicker')}
+          title={t('explorer.atlasTitle')}
+          subtitle={t('explorer.atlasSub')}
           icon={<Compass className="w-5 h-5" />}
           onClose={() => setAtlasOpen(false)}
-          closeLabel="Close Atlas"
+          closeLabel={t('explorer.closeAtlas')}
           maxWidthClass="max-w-5xl"
           bodyClassName="p-4 sm:p-5 space-y-3"
           headerActions={
@@ -911,18 +913,18 @@ export function CampusExplorer() {
               rel="noreferrer"
               className="inline-flex items-center gap-1 font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#1e3a8a] text-white border border-[#facc15] whitespace-nowrap"
             >
-              Real 360° Tour <ExternalLink className="w-3 h-3" />
+              {t('explorer.realTour')} <ExternalLink className="w-3 h-3" />
             </a>
           }
           footer={
             <>
               <div className="flex flex-wrap items-center gap-4 text-xs text-[#273830]">
-                <span><strong className="text-[#8f6a1e]">Yellow Pin:</strong> Campus Block</span>
-                <span><strong className="text-[#1b6b46]">Green Pin:</strong> Concept Kiosk</span>
-                <span><strong className="text-[#0c4a6e]">Blue Dot:</strong> Guide NPC</span>
-                <span><strong className="text-rose-700">Red Dot:</strong> Player</span>
+                <span><strong className="text-[#8f6a1e]">{t('explorer.pinYellow')}</strong> {t('explorer.pinYellowDesc')}</span>
+                <span><strong className="text-[#1b6b46]">{t('explorer.pinGreen')}</strong> {t('explorer.pinGreenDesc')}</span>
+                <span><strong className="text-[#0c4a6e]">{t('explorer.dotBlue')}</strong> {t('explorer.dotBlueDesc')}</span>
+                <span><strong className="text-rose-700">{t('explorer.dotRed')}</strong> {t('explorer.dotRedDesc')}</span>
               </div>
-              <span className="text-xs text-[#4b5f54]">Click any pin to fast-travel</span>
+              <span className="text-xs text-[#4b5f54]">{t('explorer.atlasFooterHint')}</span>
             </>
           }
         >

@@ -11,12 +11,12 @@ import {
   CartesianGrid,
   Legend,
 } from 'recharts';
-import { AlertTriangle, Award, Check, CheckCircle2, Download, ExternalLink, FileCheck2, Mail, Minus, Plus, RefreshCw, Search, Send, ShieldCheck, Stethoscope, Trophy, Webhook } from 'lucide-react';
+import { AlertTriangle, Award, Check, CheckCircle2, Download, ExternalLink, FileCheck2, Mail, MessageCircle, Minus, Plus, RefreshCw, Search, Send, ShieldCheck, Stethoscope, Trophy, Webhook } from 'lucide-react';
 import { CAMPUS_ASSETS } from '../../data/assets';
 import { GOV_REFERENCE_MAP, GOV_REFERENCE_SOURCES } from '../../data/govReferences';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { computeLevel } from '../../lib/ecoState';
-import { buildMailtoAlertHref, detectMonthlySpikes } from '../../lib/campusUpgrades';
+import { buildMailtoAlertHref, buildWhatsAppAlertHref, detectMonthlySpikes } from '../../lib/campusUpgrades';
 import { BESCOM_TARIFF_CATALOG, CEA_GRID_PRESETS, computeBescomMonthlyBill } from '../../lib/bescomTariffs';
 import { exportNaacGreenAuditPdf } from '../../lib/exports';
 import { PERMISSION_MATRIX_ROWS, ROLE_CONFIG } from '../../lib/rolePermissions';
@@ -26,6 +26,8 @@ import { CompostEnergyGuide } from './CompostEnergyGuide';
 import { SimpleReportPanel } from './SimpleReportPanel';
 import { ComplianceEngineView } from './ComplianceEngineView';
 import { BackupRestoreCard } from './BackupRestoreCard';
+import { AuditTrailCard } from './AuditTrailCard';
+import { GreenCertificateModal } from './GreenCertificateModal';
 import type {
   AlertChannelType,
   BescomTariffCategory,
@@ -152,6 +154,7 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   // Role Manager filter & search state
   const [roleFilter, setRoleFilter] = useState<'all' | 'admin' | 'viewer' | 'student'>('all');
   const [userSearch, setUserSearch] = useState('');
+  const [certOpen, setCertOpen] = useState(false);
 
   if (module === 'buildings') {
     return (
@@ -342,6 +345,10 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
       campusName: settings.campusName,
       spikes: liveSpikes,
     });
+    const whatsappHref = buildWhatsAppAlertHref({
+      campusName: settings.campusName,
+      spikes: liveSpikes,
+    });
 
     return (
       <div className="space-y-5">
@@ -427,12 +434,22 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
               {dispatchingEmail === 'faculty_digest' ? 'Sending Digest...' : 'Send Faculty Digest'}
             </button>
             {liveSpikes.length > 0 && (
-              <a
-                href={mailtoHref}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#52635b] underline whitespace-nowrap"
-              >
-                Mailto Fallback
-              </a>
+              <>
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#15803d] hover:bg-[#166534] text-white rounded-lg whitespace-nowrap"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Alert
+                </a>
+                <a
+                  href={mailtoHref}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#52635b] underline whitespace-nowrap"
+                >
+                  Mailto Fallback
+                </a>
+              </>
             )}
           </div>
         </div>
@@ -647,6 +664,22 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
                     <div className="text-xs text-[#52635b]">Status: <span className="capitalize font-semibold">{a.status}</span></div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(`*Earthlytics ${a.severity.toUpperCase()} Alert*\n${b?.code || a.buildingId.toUpperCase()} (${a.resource}, +${a.deviationPct}%)\n${a.summary}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[#15803d] hover:bg-[#166534] text-white"
+                      title="Share alert on WhatsApp"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                    </a>
+                    <a
+                      href={`mailto:${encodeURIComponent(alertEmail || 'estate@abbs.edu.in')}?subject=${encodeURIComponent(`[Earthlytics] ${b?.code || a.buildingId.toUpperCase()} ${a.resource} +${a.deviationPct}%`)}&body=${encodeURIComponent(a.summary)}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white border border-[#d9e2dc] hover:border-[#1b4d3a] text-[#10201a]"
+                      title="Send alert email"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[#145b68]" /> Email
+                    </a>
                     <button
                       type="button"
                       onClick={() => setOpenDiagId(diagOpen ? null : a.id)}
@@ -929,13 +962,23 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
             </h1>
             <p className="text-sm text-[#52635b]">Level {levelInfo.level} · {levelInfo.title} · {ecoProgress.xp} XP</p>
           </div>
-          <button
-            type="button"
-            onClick={() => openEcoHub('pledge')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#1b4d3a] text-[#facc15] rounded-lg cursor-pointer"
-          >
-            <Award className="w-4 h-4" /> Open Eco Hub & Certificate
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCertOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] border border-[#7d5a12] rounded-lg cursor-pointer"
+            >
+              <Trophy className="w-4 h-4" /> Monthly Green Certificate
+            </button>
+            <button
+              type="button"
+              onClick={() => openEcoHub('pledge')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#1b4d3a] text-[#facc15] rounded-lg cursor-pointer"
+            >
+              <Award className="w-4 h-4" /> Open Eco Hub &amp; Certificate
+            </button>
+          </div>
+          <GreenCertificateModal open={certOpen} onClose={() => setCertOpen(false)} />
         </div>
         <div className="grid sm:grid-cols-3 gap-4">
           <div className="bg-white border border-[#d9e2dc] rounded-xl p-5">
@@ -1134,19 +1177,7 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   if (module === 'history') {
     return (
       <div className="space-y-5">
-        <h1 className="text-2xl font-bold text-[#10201a]">Data History & Audit Trail</h1>
-        <div className="bg-white border border-[#d9e2dc] rounded-xl divide-y divide-[#edf2ee]">
-          {history.map((h) => (
-            <div key={h.id} className="p-4 flex flex-wrap justify-between gap-2 text-xs">
-              <div>
-                <span className="font-bold text-[#10201a]">{h.action}</span>
-                <span className="text-[#52635b]"> · {h.entity} · {h.actorName}</span>
-                <p className="text-[#52635b] mt-0.5">{h.summary}</p>
-              </div>
-              <span className="font-mono-tabular text-[#52635b]">{h.timestamp.slice(0, 16).replace('T', ' ')}</span>
-            </div>
-          ))}
-        </div>
+        <AuditTrailCard />
       </div>
     );
   }
@@ -1716,6 +1747,7 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
           </div>
         </form>
         <BackupRestoreCard />
+        <AuditTrailCard />
       </div>
     );
   }
