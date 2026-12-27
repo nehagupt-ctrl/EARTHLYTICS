@@ -6,12 +6,14 @@ import { PlatformShell } from './components/platform/PlatformShell';
 import { BuildingTerminal } from './components/BuildingTerminal';
 import { EcoHubModal } from './components/EcoHubModal';
 import { AccessPortalModal } from './components/AccessPortalModal';
+import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 
 function EarthlyticsRouter() {
   const { activePage, toast } = useEarthlytics();
 
   return (
     <>
+      <OfflineIndicator />
       {activePage === 'home' && <HomeScreen />}
       {activePage === 'explore' && <CampusExplorer />}
       {activePage === 'platform' && <PlatformShell />}

@@ -209,6 +209,12 @@ export interface BeforeAfterChangeRecord {
   updatedAt: string;
 }
 
+export interface GeoTag {
+  lat: number;
+  lng: number;
+  accuracyMeters?: number;
+}
+
 export interface FieldMeterReading {
   id: string;
   buildingId: string;
@@ -220,6 +226,13 @@ export interface FieldMeterReading {
   notes: string;
   hasPhotoProof: boolean;
   photoFileName?: string;
+  photoMimeType?: string;
+  photoUrl?: string;
+  storagePath?: string;
+  geoTag?: GeoTag;
+  capturedAt?: string;
+  reviewedBy?: string;
+  reviewedNote?: string;
   source: 'qr_scan' | 'bill_scan' | 'manual';
   approvalStatus: 'pending' | 'approved' | 'rejected';
   submittedByUid: string;
@@ -248,6 +261,7 @@ export type PlatformModule =
   | 'solar_rainwater'
   | 'net_zero'
   | 'qr_log'
+  | 'review_inbox'
   | 'buildings'
   | 'electricity'
   | 'water'

@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, FileScan, Loader2, LogIn, Upload } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { standardizeReadingValue } from '../../lib/auditWorkflow';
+import { prepareEvidenceFile, type PreparedEvidenceAsset } from '../../lib/evidenceStorage';
 import type { ResourceType } from '../../types/earthlytics';
 
 interface ScannedBillResult {
@@ -35,6 +36,7 @@ export function BillScannerPanel() {
   const [fileName, setFileName] = useState<string>('');
   const [mimeType, setMimeType] = useState<string>('');
   const [fileBase64, setFileBase64] = useState<string>('');
+  const [preparedAsset, setPreparedAsset] = useState<PreparedEvidenceAsset | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -77,6 +79,10 @@ export function BillScannerPanel() {
       setPreviewUrl(file.type.startsWith('image/') ? result : null);
     };
     reader.readAsDataURL(file);
+
+    void prepareEvidenceFile(file)
+      .then((asset) => setPreparedAsset(asset))
+      .catch(() => setPreparedAsset(null));
   };
 
   const handleScanBill = async () => {
@@ -171,8 +177,12 @@ export function BillScannerPanel() {
         unit: standardized.unit,
         notes: noteParts,
         hasPhotoProof: Boolean(fileName),
-        photoFileName: fileName || undefined,
+        photoFileName: preparedAsset?.fileName || fileName || undefined,
+        photoMimeType: preparedAsset?.mimeType || mimeType || undefined,
+        capturedAt: new Date().toISOString(),
         source: 'bill_scan',
+        evidenceBlob: preparedAsset?.blob,
+        evidenceDataUrl: preparedAsset?.dataUrl,
       });
 
       if (entry.approvalStatus === 'approved') {
@@ -277,7 +287,7 @@ export function BillScannerPanel() {
           )}
 
           <p className="text-xs text-[#52635b] leading-relaxed">
-            Privacy note: Bill images are processed transiently to read numbers and are never stored inside the database. Only the confirmed reading metadata is saved.
+            Evidence note: OCR extraction runs transiently over TLS. Confirmed bills from signed-in auditors upload to private campus Storage for faculty verification; guest submissions stay local.
           </p>
         </section>
 

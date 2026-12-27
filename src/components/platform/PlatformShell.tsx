@@ -26,6 +26,7 @@ import {
   Gauge,
   History,
   Home,
+  Inbox,
   LayoutDashboard,
   Menu,
   QrCode,
@@ -43,14 +44,17 @@ import {
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { exportAuditExcel, exportAuditPdf } from '../../lib/exports';
+import { summarizeReviewCounts, buildUnifiedReviewInbox } from '../../lib/reviewQueue';
 import { ResourceAuditView } from './ResourceAuditView';
 import { ResourceAuditWorkflow } from './ResourceAuditWorkflow';
 import { BillScannerPanel } from './BillScannerPanel';
 import { SolarRainwaterPanel } from './SolarRainwaterPanel';
 import { NetZeroSimulatorPanel } from './NetZeroSimulatorPanel';
 import { QrFieldLoggerPanel } from './QrFieldLoggerPanel';
+import { FacultyReviewInbox } from './FacultyReviewInbox';
 import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
+import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
 const NAV_GROUPS: Array<{
@@ -68,6 +72,7 @@ const NAV_GROUPS: Array<{
     title: 'Resource Auditing',
     items: [
       { id: 'audit_workflow', label: 'Audit Workflow', icon: ClipboardCheck },
+      { id: 'review_inbox', label: 'Faculty Review Inbox', icon: Inbox },
       { id: 'bill_scanner', label: 'Bill Scanner (OCR)', icon: FileScan },
       { id: 'qr_log', label: 'QR Field Logging', icon: QrCode },
       { id: 'electricity', label: 'Electricity Audit', icon: Zap },
@@ -102,7 +107,7 @@ const NAV_GROUPS: Array<{
     items: [
       { id: 'reports', label: 'Audit Reports', icon: FileText },
       { id: 'history', label: 'Data History', icon: History },
-      { id: 'users', label: 'User Management', icon: ShieldCheck },
+      { id: 'users', label: 'Role Manager', icon: ShieldCheck },
       { id: 'departments', label: 'Departments', icon: FileSpreadsheet },
       { id: 'guidebook', label: 'Knowledge Base', icon: BookOpen },
       { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -125,6 +130,7 @@ export function PlatformShell() {
     settings,
     notifications,
     changeRecords,
+    fieldReadings,
     auditAssumptions,
     setSelectedBuildingId,
     showToast,
@@ -140,6 +146,10 @@ export function PlatformShell() {
   const totalS = latestLogs.filter((l) => l.resource === 'waste').reduce((s, l) => s + l.value, 0);
   const openAnomalies = anomalies.filter((a) => a.status !== 'resolved').length;
   const unreadNotifs = notifications.filter((n) => !n.read).length;
+  const pendingReviewCount = useMemo(
+    () => summarizeReviewCounts(buildUnifiedReviewInbox(fieldReadings, changeRecords)).pending,
+    [changeRecords, fieldReadings]
+  );
 
   const trendData = useMemo(
     () =>
@@ -223,6 +233,11 @@ export function PlatformShell() {
                         {openAnomalies}
                       </span>
                     )}
+                    {item.id === 'review_inbox' && pendingReviewCount > 0 && (
+                      <span className="font-mono-tabular text-[10px] text-[#facc15] font-bold">
+                        {pendingReviewCount}
+                      </span>
+                    )}
                     {item.id === 'notifications' && unreadNotifs > 0 && (
                       <span className="font-mono-tabular text-[10px] text-[#facc15] font-bold">
                         {unreadNotifs}
@@ -281,6 +296,7 @@ export function PlatformShell() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton compact />
             <button
               type="button"
               onClick={() =>
@@ -436,6 +452,7 @@ export function PlatformShell() {
           )}
 
           {activeModule === 'audit_workflow' && <ResourceAuditWorkflow />}
+          {activeModule === 'review_inbox' && <FacultyReviewInbox />}
           {activeModule === 'bill_scanner' && <BillScannerPanel />}
           {activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
           {activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
@@ -450,6 +467,7 @@ export function PlatformShell() {
 
           {activeModule !== 'overview' &&
             activeModule !== 'audit_workflow' &&
+            activeModule !== 'review_inbox' &&
             activeModule !== 'bill_scanner' &&
             activeModule !== 'solar_rainwater' &&
             activeModule !== 'net_zero' &&

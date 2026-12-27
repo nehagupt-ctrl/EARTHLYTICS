@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import QRCode from 'qrcode';
-import { Check, Printer, QrCode, X } from 'lucide-react';
+import { Check, CloudOff, Loader2, MapPin, Printer, QrCode, X } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { buildQrDeepLinkUrl } from '../../lib/campusUpgrades';
-import type { ResourceType } from '../../types/earthlytics';
+import {
+  captureCurrentGeoTag,
+  formatGeoTag,
+  prepareEvidenceFile,
+  type PreparedEvidenceAsset,
+} from '../../lib/evidenceStorage';
+import type { GeoTag, ResourceType } from '../../types/earthlytics';
 
 export function QrFieldLoggerPanel() {
   const {
@@ -13,6 +19,8 @@ export function QrFieldLoggerPanel() {
     reviewFieldReading,
     runSpikeScan,
     roleMode,
+    isOnline,
+    offlineQueue,
     qrPresetBuildingCode,
     qrPresetResource,
   } = useEarthlytics();
@@ -36,7 +44,11 @@ export function QrFieldLoggerPanel() {
   const [month, setMonth] = useState('2026-12');
   const [value, setValue] = useState('');
   const [notes, setNotes] = useState('');
-  const [photoName, setPhotoName] = useState('');
+  const [evidence, setEvidence] = useState<PreparedEvidenceAsset | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const [geoTag, setGeoTag] = useState<GeoTag | null>(null);
+  const [capturingGeo, setCapturingGeo] = useState(false);
+  const [geoStatusNote, setGeoStatusNote] = useState<string | null>(null);
   const [submittedMsg, setSubmittedMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -67,9 +79,39 @@ export function QrFieldLoggerPanel() {
     };
   }, [nonConcept, stickerResource]);
 
-  const handlePhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    setPhotoName(file ? file.name.slice(0, 100) : '');
+    if (!file) {
+      setEvidence(null);
+      return;
+    }
+    setPreparingPhoto(true);
+    try {
+      const prepared = await prepareEvidenceFile(file);
+      setEvidence(prepared);
+    } catch (err) {
+      setSubmittedMsg(err instanceof Error ? err.message : 'Could not prepare selected photo.');
+      setEvidence(null);
+    } finally {
+      setPreparingPhoto(false);
+    }
+  };
+
+  const handleCaptureGeo = async () => {
+    setCapturingGeo(true);
+    setGeoStatusNote(null);
+    try {
+      const captured = await captureCurrentGeoTag(5000);
+      if (captured) {
+        setGeoTag(captured);
+        setGeoStatusNote(`Tagged ${formatGeoTag(captured)}`);
+      } else {
+        setGeoTag(null);
+        setGeoStatusNote('Location unavailable or denied — you can still submit without GPS.');
+      }
+    } finally {
+      setCapturingGeo(false);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -90,20 +132,29 @@ export function QrFieldLoggerPanel() {
         value: num,
         unit: unitForResource,
         notes: notes.trim(),
-        hasPhotoProof: Boolean(photoName),
-        photoFileName: photoName || undefined,
+        hasPhotoProof: Boolean(evidence),
+        photoFileName: evidence?.fileName,
+        photoMimeType: evidence?.mimeType,
+        geoTag: geoTag || undefined,
+        capturedAt: new Date().toISOString(),
         source: 'qr_scan',
+        evidenceBlob: evidence?.blob,
+        evidenceDataUrl: evidence?.dataUrl,
       });
       if (entry.approvalStatus === 'approved') {
         runSpikeScan();
       }
       setValue('');
       setNotes('');
-      setPhotoName('');
+      setEvidence(null);
+      setGeoTag(null);
+      setGeoStatusNote(null);
       setSubmittedMsg(
-        entry.approvalStatus === 'approved'
-          ? `Recorded ${num.toLocaleString()} ${unitForResource} for ${target.code} (${month}).`
-          : `Submitted ${num.toLocaleString()} ${unitForResource} for ${target.code} — awaiting faculty approval.`
+        !isOnline
+          ? `Saved ${num.toLocaleString()} ${unitForResource} for ${target.code} offline — it will upload automatically once Wi-Fi returns.`
+          : entry.approvalStatus === 'approved'
+            ? `Recorded ${num.toLocaleString()} ${unitForResource} for ${target.code} (${month}).`
+            : `Submitted ${num.toLocaleString()} ${unitForResource} for ${target.code} — awaiting faculty approval.`
       );
     } finally {
       setSubmitting(false);
@@ -118,7 +169,7 @@ export function QrFieldLoggerPanel() {
         <div>
           <h1 className="text-2xl font-bold text-[#10201a]">QR-Code Field Logging</h1>
           <p className="text-sm text-[#52635b] mt-0.5">
-            Print QR stickers for meters, hostels, or compost bins so volunteers can scan on a phone and submit readings with proof.
+            Print QR stickers for meters, hostels, or compost bins so volunteers can scan on a phone, attach compressed GPS-tagged proof photos, and log even offline in basements.
           </p>
         </div>
 
@@ -143,6 +194,15 @@ export function QrFieldLoggerPanel() {
           </button>
         </div>
       </div>
+
+      {!isOnline && (
+        <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-[#fef9e7] border border-[#e6ad3a]/70 text-xs text-[#4a3208]">
+          <CloudOff className="w-4 h-4 shrink-0" />
+          <span>
+            <strong>Offline logging active:</strong> Meter values and compressed evidence photos are cached on this device ({offlineQueue.length} queued) and sync cleanly when you regain campus Wi-Fi.
+          </span>
+        </div>
+      )}
 
       {tab === 'stickers' && (
         <div className="space-y-4">
@@ -284,19 +344,55 @@ export function QrFieldLoggerPanel() {
             </div>
           </div>
 
-          <div>
-            <label htmlFor="qr-photo" className="block font-semibold text-[#52635b] mb-1">
-              Photo Proof (optional metadata log)
-            </label>
-            <input
-              id="qr-photo"
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handlePhotoChange}
-              className="w-full text-xs text-[#52635b] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#d9e2dc] file:bg-[#f6f8f5] file:text-[#10201a] file:font-semibold"
-            />
-            {photoName && <div className="text-[11px] text-[#1b4d3a] mt-1">Attached proof: {photoName}</div>}
+          {/* Evidence Photo (Compressed for Firebase Storage + Offline Sync) & GPS Geo-Tag */}
+          <div className="space-y-2.5 p-3.5 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc]">
+            <div>
+              <label htmlFor="qr-photo" className="block font-semibold text-[#10201a] mb-1">
+                Meter Photo Proof (auto-compressed for NAAC verification)
+              </label>
+              <input
+                id="qr-photo"
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => void handlePhotoChange(e)}
+                className="w-full text-xs text-[#52635b] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[#d9e2dc] file:bg-white file:text-[#10201a] file:font-semibold"
+              />
+              {preparingPhoto && (
+                <div className="flex items-center gap-1.5 text-[11px] text-[#52635b] mt-1.5">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Compressing meter image...
+                </div>
+              )}
+              {evidence && (
+                <div className="mt-2 flex items-center gap-3">
+                  {evidence.dataUrl && (
+                    <img
+                      src={evidence.dataUrl}
+                      alt="Compressed meter proof preview"
+                      className="w-12 h-12 rounded border border-[#d9e2dc] object-cover"
+                    />
+                  )}
+                  <div className="text-[11px] text-[#1b4d3a]">
+                    Ready: <strong>{evidence.fileName}</strong> ({Math.max(1, Math.round(evidence.byteSize / 1024))} KB)
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-[#e2eae5] flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={capturingGeo}
+                onClick={() => void handleCaptureGeo()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] text-[#10201a] cursor-pointer"
+              >
+                {capturingGeo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5 text-[#145b68]" />}
+                {geoTag ? 'Refresh GPS Tag' : 'Attach Campus GPS Tag'}
+              </button>
+              {geoStatusNote && (
+                <span className="text-[11px] font-mono-tabular text-[#52635b]">{geoStatusNote}</span>
+              )}
+            </div>
           </div>
 
           <div>
@@ -321,14 +417,16 @@ export function QrFieldLoggerPanel() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || preparingPhoto}
             className="w-full py-2.5 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] disabled:opacity-50 cursor-pointer"
           >
             {submitting
-              ? 'Submitting...'
-              : roleMode === 'manage'
-                ? 'Log Reading Now'
-                : 'Submit for Faculty Approval'}
+              ? 'Saving Reading...'
+              : !isOnline
+                ? 'Save Offline to Sync Queue'
+                : roleMode === 'manage'
+                  ? 'Log Reading Now'
+                  : 'Submit for Faculty Approval'}
           </button>
         </form>
       )}
@@ -353,7 +451,7 @@ export function QrFieldLoggerPanel() {
                   <th className="py-2.5 px-4">Block · Source</th>
                   <th className="py-2.5 px-4">Period</th>
                   <th className="py-2.5 px-4 text-right">Reading</th>
-                  <th className="py-2.5 px-4">Proof</th>
+                  <th className="py-2.5 px-4">Evidence &amp; GPS</th>
                   <th className="py-2.5 px-4">Status</th>
                   <th className="py-2.5 px-4 text-right">Action</th>
                 </tr>
@@ -368,7 +466,25 @@ export function QrFieldLoggerPanel() {
                     <td className="py-2.5 px-4 text-right font-mono-tabular font-semibold text-[#10201a]">
                       {r.value.toLocaleString()} {r.unit}
                     </td>
-                    <td className="py-2.5 px-4 text-[#52635b]">{r.hasPhotoProof ? r.photoFileName || 'Yes' : '—'}</td>
+                    <td className="py-2.5 px-4 text-[#52635b]">
+                      <div className="flex items-center gap-2">
+                        {r.photoUrl && r.photoMimeType !== 'application/pdf' && (
+                          <img
+                            src={r.photoUrl}
+                            alt={`Proof for ${r.buildingCode}`}
+                            className="w-7 h-7 rounded border border-[#d9e2dc] object-cover shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate max-w-[160px]">{r.hasPhotoProof ? r.photoFileName || 'Attached' : '—'}</div>
+                          {r.geoTag && (
+                            <div className="text-[10px] font-mono-tabular text-[#145b68]">
+                              {formatGeoTag(r.geoTag)}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
                     <td className="py-2.5 px-4 capitalize text-[#10201a]">{r.approvalStatus}</td>
                     <td className="py-2.5 px-4 text-right">
                       {r.approvalStatus === 'pending' && roleMode === 'manage' ? (

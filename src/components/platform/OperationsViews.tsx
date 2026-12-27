@@ -36,6 +36,10 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
     notifications,
     settings,
     directoryUsers,
+    adminAllowlist,
+    user,
+    isAdminVerified,
+    cloudSyncStatus,
     roleMode,
     ecoProgress,
     setSelectedBuildingId,
@@ -48,6 +52,9 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
     updateSettings,
     addOccupancyPeriod,
     updateDirectoryUserRole,
+    grantUserAccess,
+    setAccessModalOpen,
+    showToast,
     openEcoHub,
     resetDemoState,
     auditAssumptions,
@@ -87,6 +94,14 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   // NAAC sign-off names
   const [naacCoordinator, setNaacCoordinator] = useState('Dr. Kavitha Nair (Audit Coordinator)');
   const [naacPrincipal, setNaacPrincipal] = useState('Principal, ABBS Bengaluru');
+
+  // Role Manager form state
+  const [grantUid, setGrantUid] = useState('');
+  const [grantName, setGrantName] = useState('');
+  const [grantEmail, setGrantEmail] = useState('');
+  const [grantDept, setGrantDept] = useState<DepartmentCode>('ENV');
+  const [grantRole, setGrantRole] = useState<UserRole>('admin');
+  const [savingRole, setSavingRole] = useState(false);
 
   if (module === 'buildings') {
     return (
@@ -729,45 +744,228 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   }
 
   if (module === 'users') {
+    const canManageCloudRoles = isAdminVerified || roleMode === 'manage';
     return (
-      <div className="space-y-5">
-        <h1 className="text-2xl font-bold text-[#10201a]">User Management</h1>
-        <p className="text-xs text-[#52635b]">Production Cloud Admin access is controlled strictly via Firestore <span className="font-mono-tabular">/admins</span>.</p>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#10201a]">Role Manager &amp; Faculty Access</h1>
+            <p className="text-sm text-[#52635b] mt-0.5">
+              Promote faculty reviewers, assign department auditors, and manage cloud admin allowlist permissions directly inside Earthlytics.
+            </p>
+          </div>
+          {!isAdminVerified && (
+            <button
+              type="button"
+              onClick={() => setAccessModalOpen(true)}
+              className="px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
+            >
+              Sign in to Sync Cloud Roles
+            </button>
+          )}
+        </div>
+
+        {/* Account Verification & Sync Strip */}
+        <div className="grid sm:grid-cols-3 gap-4">
+          <div className="bg-white border border-[#d9e2dc] rounded-xl p-4">
+            <div className="text-xs text-[#52635b]">Signed-In Account</div>
+            <div className="text-sm font-bold text-[#10201a] mt-1 truncate">
+              {user ? user.displayName || user.email : 'Guest Preview'}
+            </div>
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(user.uid);
+                  showToast('Copied your Firebase UID');
+                }}
+                className="text-[11px] font-mono-tabular text-[#1b4d3a] underline mt-1 cursor-pointer"
+                title={user.uid}
+              >
+                Copy UID: {user.uid.slice(0, 14)}...
+              </button>
+            )}
+          </div>
+          <div className="bg-white border border-[#d9e2dc] rounded-xl p-4">
+            <div className="text-xs text-[#52635b]">Cloud Admin Verification</div>
+            <div className="text-sm font-bold text-[#10201a] mt-1">
+              {isAdminVerified ? 'Verified Cloud Admin' : 'Session Only'}
+            </div>
+            <div className="text-[11px] text-[#52635b] mt-1">
+              Sync state: <span className="font-mono-tabular font-semibold capitalize">{cloudSyncStatus}</span>
+            </div>
+          </div>
+          <div className="bg-white border border-[#d9e2dc] rounded-xl p-4">
+            <div className="text-xs text-[#52635b]">Faculty Admins Listed</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#1b4d3a] mt-1">
+              {Math.max(adminAllowlist.length, directoryUsers.filter((u) => u.role === 'admin').length)}
+            </div>
+            <div className="text-[11px] text-[#52635b] mt-1">Active reviewers across /admins</div>
+          </div>
+        </div>
+
+        {/* Add / Grant Faculty Role Form */}
+        {canManageCloudRoles && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!grantUid.trim() || !grantName.trim()) return;
+              setSavingRole(true);
+              void grantUserAccess({
+                uid: grantUid,
+                displayName: grantName,
+                email: grantEmail || undefined,
+                departmentCode: grantDept,
+                role: grantRole,
+              }).finally(() => {
+                setSavingRole(false);
+                setGrantUid('');
+                setGrantName('');
+                setGrantEmail('');
+              });
+            }}
+            className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-3 text-xs"
+          >
+            <div>
+              <h2 className="text-sm font-bold text-[#10201a]">Grant or Register Faculty / Student Access</h2>
+              <p className="text-xs text-[#52635b] mt-0.5">
+                Paste a campus member&apos;s Firebase UID (copied from their account banner above) to assign <span className="font-mono-tabular">admin</span>, <span className="font-mono-tabular">viewer</span>, or <span className="font-mono-tabular">student</span> permissions.
+              </p>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div>
+                <label htmlFor="role-uid" className="block font-semibold text-[#52635b] mb-1">
+                  User UID
+                </label>
+                <input
+                  id="role-uid"
+                  type="text"
+                  required
+                  value={grantUid}
+                  onChange={(e) => setGrantUid(e.target.value)}
+                  placeholder="Firebase UID"
+                  className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg font-mono-tabular text-[#10201a]"
+                />
+              </div>
+              <div>
+                <label htmlFor="role-name" className="block font-semibold text-[#52635b] mb-1">
+                  Full Name
+                </label>
+                <input
+                  id="role-name"
+                  type="text"
+                  required
+                  value={grantName}
+                  onChange={(e) => setGrantName(e.target.value)}
+                  placeholder="Dr. / Prof. Name"
+                  className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+                />
+              </div>
+              <div>
+                <label htmlFor="role-email" className="block font-semibold text-[#52635b] mb-1">
+                  Email (optional)
+                </label>
+                <input
+                  id="role-email"
+                  type="email"
+                  value={grantEmail}
+                  onChange={(e) => setGrantEmail(e.target.value)}
+                  placeholder="faculty@abbs.edu.in"
+                  className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+                />
+              </div>
+              <div>
+                <label htmlFor="role-dept" className="block font-semibold text-[#52635b] mb-1">
+                  Department
+                </label>
+                <select
+                  id="role-dept"
+                  value={grantDept}
+                  onChange={(e) => setGrantDept(e.target.value as DepartmentCode)}
+                  className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+                >
+                  {(['ENV', 'CSE', 'SCI', 'MEC', 'ADM', 'FAC'] as DepartmentCode[]).map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="role-level" className="block font-semibold text-[#52635b] mb-1">
+                  Access Role
+                </label>
+                <select
+                  id="role-level"
+                  value={grantRole}
+                  onChange={(e) => setGrantRole(e.target.value as UserRole)}
+                  className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+                >
+                  <option value="admin">admin (Faculty Approver)</option>
+                  <option value="viewer">viewer (Monitor)</option>
+                  <option value="student">student (Field Logger)</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingRole}
+                className="px-4 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] disabled:opacity-50 cursor-pointer"
+              >
+                {savingRole ? 'Saving Role...' : 'Save Role Assignment'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Member Role Directory */}
         <div className="bg-white border border-[#d9e2dc] rounded-xl overflow-hidden">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#f6f8f5] border-b border-[#d9e2dc] text-[#52635b]">
-                <th className="py-3 px-4">Member</th>
-                <th className="py-3 px-4">Department</th>
-                <th className="py-3 px-4">Role</th>
-                <th className="py-3 px-4">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#edf2ee]">
-              {directoryUsers.map((u) => (
-                <tr key={u.uid}>
-                  <td className="py-3 px-4 font-semibold text-[#10201a]">{u.displayName}</td>
-                  <td className="py-3 px-4 text-[#52635b]">{u.departmentCode}</td>
-                  <td className="py-3 px-4">
-                    {roleMode === 'manage' ? (
-                      <select
-                        value={u.role}
-                        onChange={(e) => updateDirectoryUserRole(u.uid, e.target.value as UserRole)}
-                        className="px-2 py-1 bg-[#f6f8f5] border border-[#d9e2dc] rounded"
-                      >
-                        <option value="student">student</option>
-                        <option value="viewer">viewer</option>
-                        <option value="admin">admin</option>
-                      </select>
-                    ) : (
-                      <span className="capitalize">{u.role}</span>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-[#1b4d3a]">{u.status}</td>
+          <div className="px-5 py-3 border-b border-[#edf2ee] flex items-center justify-between">
+            <h2 className="text-sm font-bold text-[#10201a]">Campus Member &amp; Faculty Directory</h2>
+            <span className="text-xs text-[#52635b] font-mono-tabular">{directoryUsers.length} members</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#f6f8f5] border-b border-[#d9e2dc] text-[#52635b]">
+                  <th className="py-3 px-4">Member</th>
+                  <th className="py-3 px-4">UID / Email</th>
+                  <th className="py-3 px-4">Department</th>
+                  <th className="py-3 px-4">Role</th>
+                  <th className="py-3 px-4">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[#edf2ee]">
+                {directoryUsers.map((u) => (
+                  <tr key={u.uid}>
+                    <td className="py-3 px-4 font-semibold text-[#10201a]">{u.displayName}</td>
+                    <td className="py-3 px-4 font-mono-tabular text-[#52635b]">
+                      {u.email || u.uid}
+                    </td>
+                    <td className="py-3 px-4 text-[#52635b]">{u.departmentCode}</td>
+                    <td className="py-3 px-4">
+                      {canManageCloudRoles ? (
+                        <select
+                          aria-label={`Role for ${u.displayName}`}
+                          value={u.role}
+                          onChange={(e) => void updateDirectoryUserRole(u.uid, e.target.value as UserRole)}
+                          className="px-2 py-1 bg-[#f6f8f5] border border-[#d9e2dc] rounded text-[#10201a]"
+                        >
+                          <option value="student">student</option>
+                          <option value="viewer">viewer</option>
+                          <option value="admin">admin</option>
+                        </select>
+                      ) : (
+                        <span className="capitalize">{u.role}</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-[#1b4d3a]">{u.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     );

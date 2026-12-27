@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 
-export function useOnlineStatus() {
-  const [isOnline, setIsOnline] = useState(
+export function useOnlineStatus(): boolean {
+  const [online, setOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
 
   useEffect(() => {
-    const onOnline = () => setIsOnline(true);
-    const onOffline = () => setIsOnline(false);
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     return () => {
@@ -16,5 +17,5 @@ export function useOnlineStatus() {
     };
   }, []);
 
-  return isOnline;
+  return online;
 }
