@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
   ArrowRight,
   BookOpen,
   Building2,
@@ -29,6 +28,7 @@ import { APP_LANGUAGES } from '../lib/i18n';
 import { soundEngine } from '../lib/sound';
 import { EarthlyticsLogoBadge, GuidePixelSprite } from './PixelArt';
 import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from './EarthPopupFrame';
+import { ThemeToggle } from './ThemeToggle';
 import type { CampusBuilding, GuideNPC } from '../types/earthlytics';
 
 type SkyMood = 'day' | 'sunset' | 'night';
@@ -76,8 +76,8 @@ const PLAQUES: PlaqueConfig[] = [
     buildingId: 'adm',
     title: 'ADMIN',
     subtitle: 'Administrative Block',
-    x: 34.5,
-    y: 47,
+    x: 38.5,
+    y: 50,
     icon: Shield,
     iconBg: 'bg-[#2c4f41] border-[#86efac]/50 text-[#d1fae5]',
     ring: 'shadow-[0_0_0_6px_rgba(255,255,255,0.16)]',
@@ -188,7 +188,6 @@ export function HomeScreen() {
     setActivePage,
     navigateToModule,
     openEcoHub,
-    openSpotModal,
     setAccessModalOpen,
     ecoProgress,
     collectOrb,
@@ -722,14 +721,17 @@ export function HomeScreen() {
             </button>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => setAccessModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-[11px] font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {t('cta.getStarted')}
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggle variant="home" />
+            <button
+              type="button"
+              onClick={() => setAccessModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-[11px] font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {t('cta.getStarted')}
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -851,63 +853,42 @@ export function HomeScreen() {
       </div>
 
       {/* LEFT FLOATING DARK-FOREST HERO CARD */}
-      <section className="fixed top-[124px] md:top-[100px] left-3 sm:left-8 z-30 w-[calc(100vw-24px)] max-w-[424px] rounded-2xl bg-[#182c24]/92 backdrop-blur-md border border-[#f5e3a3]/24 p-5 sm:p-6 shadow-[0_14px_38px_rgba(0,0,0,0.5)] animate-enter-hero">
-        <div className="flex items-center gap-3.5">
-          <EarthlyticsLogoBadge size={44} />
+      <section className="fixed top-[120px] md:top-[82px] left-3 sm:left-5 z-30 w-[calc(100vw-24px)] max-w-[360px] lg:max-w-[344px] rounded-2xl bg-[#182c24]/92 backdrop-blur-md border border-[#f5e3a3]/24 p-4 sm:p-4.5 shadow-[0_14px_38px_rgba(0,0,0,0.5)] animate-enter-hero">
+        <div className="flex items-center gap-3">
+          <EarthlyticsLogoBadge size={38} />
           <div>
-            <h1 className="font-pixel-title text-base sm:text-lg text-[#f7e08a] tracking-wide leading-tight">
+            <h1 className="font-pixel-title text-sm sm:text-base text-[#f7e08a] tracking-wide leading-tight">
               EARTHLYTICS
             </h1>
-            <p className="font-pixel-ui text-[11px] text-[#ebe6d4] mt-1">
+            <p className="font-pixel-ui text-[10px] sm:text-[11px] text-[#ebe6d4] mt-0.5">
               {t('hero.tagline')}
             </p>
           </div>
         </div>
 
-        <p className="text-[13px] sm:text-sm text-[#dbe3dc] leading-relaxed mt-4">
+        <p className="text-[12px] sm:text-[12.5px] text-[#dbe3dc] leading-snug mt-3">
           {t('hero.subtitle')}
         </p>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
               soundEngine.playChime(659);
               setActivePage('explore');
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-xs font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-[11px] font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Gamepad2 className="w-4 h-4" />
+            <Gamepad2 className="w-3.5 h-3.5" />
             {t('cta.exploreCampus')}
           </button>
           <button
             type="button"
             onClick={() => navigateToModule('audit_workflow')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#273d34]/85 hover:bg-[#324d42] border border-[#9db0a5]/45 text-[#f3efe0] font-pixel-ui text-xs transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#273d34]/85 hover:bg-[#324d42] border border-[#9db0a5]/45 text-[#f3efe0] font-pixel-ui text-[11px] transition-colors whitespace-nowrap cursor-pointer"
           >
             {t('cta.auditWorkflow')}
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => openSpotModal()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#3d1e1d]/90 hover:bg-[#522625] border border-[#fca5a5]/55 text-[#fee2e2] font-pixel-ui text-[11px] transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <AlertCircle className="w-3.5 h-3.5 text-[#fca5a5]" />
-            {t('cta.spotLeak')}
-            {spotIssues.filter((s) => s.status === 'open').length > 0 && (
-              <span className="font-mono-tabular font-bold text-[#facc15]">
-                ({spotIssues.filter((s) => s.status === 'open').length})
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigateToModule('general_campus')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#133b45]/90 hover:bg-[#1a4e5b] border border-[#7dd3fc]/45 text-[#e0f2fe] font-pixel-ui text-[11px] transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Globe2 className="w-3.5 h-3.5 text-[#7dd3fc]" />
-            {t('nav.anyCampus')}
+            <ArrowRight className="w-3 h-3" />
           </button>
         </div>
       </section>

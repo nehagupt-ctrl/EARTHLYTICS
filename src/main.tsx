@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import App from './App.tsx';
 import './index.css';
 
 function renderBootFallback(rootEl: HTMLElement, message: string) {
@@ -68,13 +69,11 @@ if (rootEl) {
     onBootError(event.reason);
   });
 
-  import('./App.tsx')
-    .then(({ default: App }) => {
-      createRoot(rootEl).render(<App />);
-      mounted = true;
-    })
-    .catch((err) => {
-      console.error('Earthlytics boot error:', err);
-      onBootError(err);
-    });
+  try {
+    createRoot(rootEl).render(<App />);
+    mounted = true;
+  } catch (err) {
+    console.error('Earthlytics boot error:', err);
+    onBootError(err);
+  }
 }

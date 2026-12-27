@@ -68,6 +68,7 @@ import {
   type TranslationKey,
 } from '../lib/i18n';
 import i18n, { setAppLanguage } from '../i18n';
+import { ALL_PLATFORM_MODULES } from '../lib/rolePermissions';
 import type {
   AlertChannelConfig,
   AlertDispatchRecord,
@@ -361,12 +362,7 @@ const DEFAULT_ALERT_CHANNEL: AlertChannelConfig = {
   autoDispatchOnScan: false,
 };
 
-const VALID_MODULES = new Set<PlatformModule>([
-  'overview', 'general_campus', 'green_grades', 'audit_workflow', 'bill_scanner', 'solar_rainwater', 'net_zero', 'qr_log', 'review_inbox',
-  'bms_telemetry', 'scope3', 'buildings', 'electricity', 'water', 'waste', 'data_manager', 'occupancy', 'analytics',
-  'normalization', 'ecomind', 'anomalies', 'tasks', 'interventions', 'gamification',
-  'achievements', 'reports', 'history', 'users', 'departments', 'guidebook', 'notifications', 'settings',
-]);
+const VALID_MODULES = new Set<PlatformModule>(ALL_PLATFORM_MODULES);
 
 function readStoredJson<T>(key: string, fallback: T): T {
   try {
@@ -396,6 +392,9 @@ function getInitialRoute(): {
     const openSpotOnLoad = params.get('spot') === '1';
     if (params.get('kiosk') === '1') {
       return { page: 'kiosk', module: 'overview', qrBuildingCode, qrResource, openSpotOnLoad: false };
+    }
+    if (params.get('scorecard') === '1') {
+      return { page: 'platform', module: 'public_scorecard', qrBuildingCode, qrResource, openSpotOnLoad: false };
     }
     if (modParam && VALID_MODULES.has(modParam)) {
       return { page: 'platform', module: modParam, qrBuildingCode, qrResource, openSpotOnLoad };
