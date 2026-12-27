@@ -1406,6 +1406,56 @@
         "totalCount",
         "updatedByUid"
       ]
+    },
+    "LivePulseRecord": {
+      "title": "LivePulseRecord",
+      "description": "Non-PII real-time audience pledge or spot alert shown on the live 3D campus twin and public report card.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "pledge",
+            "spot_lights",
+            "spot_leak",
+            "spot_waste"
+          ]
+        },
+        "buildingCode": {
+          "type": "string",
+          "maxLength": 12,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "submittedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "buildingCode",
+        "label",
+        "createdAtMs",
+        "submittedByUid",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -1540,6 +1590,12 @@
         "$ref": "NightSweepRecord"
       },
       "description": "Daily IST evening shutdown sweep status."
+    },
+    "/livePulses/{pulseId}": {
+      "schema": {
+        "$ref": "#/entities/LivePulseRecord"
+      },
+      "description": "Real-time live Spot & Pledge pulses for interactive campus demos (non-PII public read, verified create, owner/admin delete)."
     }
   }
 }

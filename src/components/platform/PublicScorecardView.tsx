@@ -29,6 +29,7 @@ import { buildCampusImpactReceipts, computeSolarAndRainAutopilot } from '../../l
 import { computeEwasteTotals, computeMobilityTotals } from '../../lib/scope3';
 import { useBengaluruWeather } from '../../hooks/useBengaluruWeather';
 import { ImpactReceiptsStrip } from '../ImpactReceiptsStrip';
+import { LivePulsePanel } from '../LivePulsePanel';
 import { GreenCertificateModal } from './GreenCertificateModal';
 
 const POWERDOWN_STORAGE_KEY = 'earthlytics_powerdown_history_v1';
@@ -553,6 +554,12 @@ export function PublicScorecardView({
             ))}
           </div>
         </section>
+
+        {/* Live Interactive Audience Spot & Pledge Pulse */}
+        <LivePulsePanel
+          buildingCodes={blockGrades.map((bg) => bg.code.toUpperCase())}
+          defaultBuildingCode={blockGrades[0]?.code.toUpperCase()}
+        />
 
         {/* Framework Progress + Student Action */}
         <div className="grid lg:grid-cols-12 gap-5">

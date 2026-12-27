@@ -359,6 +359,19 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    // Live Audience Spot & Pledge Pulses (non-PII, public showcase)
+    function isValidLivePulse(data, pulseId) {
+      return data.keys().hasAll(['id', 'type', 'buildingCode', 'label', 'createdAtMs', 'submittedByUid', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'type', 'buildingCode', 'label', 'createdAtMs', 'submittedByUid', 'createdAt']) &&
+        data.id is string && data.id.size() <= 64 && data.id == pulseId && data.id.matches('^[a-zA-Z0-9_-]+$') &&
+        data.type in ['pledge', 'spot_lights', 'spot_leak', 'spot_waste'] &&
+        data.buildingCode is string && data.buildingCode.size() >= 1 && data.buildingCode.size() <= 12 && data.buildingCode.matches('^[a-zA-Z0-9_-]+$') &&
+        data.label is string && data.label.size() <= 80 &&
+        data.createdAtMs is number && data.createdAtMs > 0 &&
+        data.submittedByUid is string && data.submittedByUid.size() <= 128 && data.submittedByUid == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
     // Connection health check doc
     match /test/connection {
       allow get: if true;
@@ -678,6 +691,19 @@ service cloud.firestore {
           'checkedTokens', 'completedCount', 'totalCount', 'updatedByUid', 'updatedAt'
         ]);
       allow delete: if isValidId(dateKey) && isAdmin();
+    }
+
+    // Real-Time Audience Spot & Pledge Pulses (non-PII public read, verified create, immutable, owner/admin delete)
+    match /livePulses/{pulseId} {
+      allow get: if isValidId(pulseId);
+      allow list: if resource.data.type in ['pledge', 'spot_lights', 'spot_leak', 'spot_waste'];
+      allow create: if isValidId(pulseId) && isVerified() &&
+        isValidLivePulse(incoming(), pulseId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(pulseId) && (
+        isAdmin() || (isVerified() && existing().submittedByUid == request.auth.uid)
+      );
     }
   }
 }

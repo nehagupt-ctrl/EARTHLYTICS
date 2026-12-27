@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { CampusBuilding } from '../../types/earthlytics';
 
-export type TwinLens = 'architecture' | 'electricity' | 'water' | 'waste' | 'anomalies';
+export type TwinLens = 'architecture' | 'xray' | 'electricity' | 'water' | 'waste' | 'anomalies';
 export type TwinLighting = 'day' | 'sunset' | 'night';
 
 export interface BuildingLiveMetrics {
@@ -26,6 +26,8 @@ export interface BuildingMeshHandle {
   hitBox: THREE.Mesh;
   beaconMat: THREE.MeshStandardMaterial;
   beaconMesh: THREE.Mesh;
+  haloMat: THREE.MeshBasicMaterial;
+  haloMesh: THREE.Mesh;
   windowMats: THREE.MeshStandardMaterial[];
   baseEmissiveMats: Array<{ mat: THREE.MeshStandardMaterial; baseColor: number }>;
   focusPos: THREE.Vector3;
@@ -599,12 +601,32 @@ export function buildCampusBuildings(
     contact.position.y = 0.04;
     group.add(contact);
 
+    // Expanding thermal/pulse ring halo around the building base (visible in X-Ray, Outage, or Live Pulse)
+    const haloRadius = Math.max(boxW, boxD) * 0.62 + 1.2;
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0x22c55e,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const haloMesh = new THREE.Mesh(
+      new THREE.RingGeometry(haloRadius - 0.55, haloRadius, 36),
+      haloMat
+    );
+    haloMesh.rotation.x = -Math.PI / 2;
+    haloMesh.position.y = 0.16;
+    haloMesh.name = `halo_${b.id}`;
+    group.add(haloMesh);
+
     handles.push({
       id: b.id,
       group,
       hitBox,
       beaconMat,
       beaconMesh,
+      haloMat,
+      haloMesh,
       windowMats,
       baseEmissiveMats,
       focusPos: new THREE.Vector3(wx, boxH * 0.42, wz),
