@@ -19,6 +19,7 @@ import {
   Briefcase,
   Building2,
   Calculator,
+  CalendarDays,
   CheckSquare,
   ClipboardCheck,
   Compass,
@@ -55,6 +56,7 @@ import {
   Wallet,
   X,
   Zap,
+  ZapOff,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { exportAuditExcel, exportAuditPdf } from '../../lib/exports';
@@ -86,6 +88,8 @@ import { GeneralCampusWorkspace } from '../anycampus/GeneralCampusWorkspace';
 import { CommandPaletteModal } from './CommandPaletteModal';
 import { BengaluruWeatherWidget } from './BengaluruWeatherWidget';
 import { QrSignageStudioView } from './QrSignageStudioView';
+import { PowerDownChallengeView } from './PowerDownChallengeView';
+import { CalendarTariffSimulatorView } from './CalendarTariffSimulatorView';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -130,6 +134,7 @@ const NAV_GROUPS: Array<{
       { id: 'carbon_ledger', label: 'Carbon Ledger', icon: Leaf },
       { id: 'scope3', label: 'Scope 3 & YoY Trends', icon: TrendingUp },
       { id: 'tariff_optimizer', label: 'BESCOM Tariff Optimizer', icon: Calculator },
+      { id: 'calendar_tariff', label: 'Exam/Holiday Tariff', icon: CalendarDays },
       { id: 'capex_planner', label: 'CapEx ROI Planner', icon: Wallet },
       { id: 'normalization', label: 'Normalization', icon: Gauge },
       { id: 'solar_rainwater', label: 'Solar & Rainwater', icon: Sun },
@@ -144,6 +149,7 @@ const NAV_GROUPS: Array<{
       { id: 'tasks', label: 'Conservation Tasks', icon: CheckSquare },
       { id: 'interventions', label: 'Impact Tracker', icon: TrendingUp },
       { id: 'campaigns', label: 'Eco Campaigns', icon: Megaphone },
+      { id: 'power_down', label: 'Power-Down Challenge', icon: ZapOff },
       { id: 'gamification', label: 'Campus Gamification', icon: Award },
       { id: 'achievements', label: 'Achievements & Ranks', icon: Trophy },
     ],
@@ -640,8 +646,10 @@ export function PlatformShell() {
           {activeModule === 'heatmap' && <CampusHeatmapView />}
           {activeModule === 'digest' && <AuditDigestView />}
           {activeModule === 'campaigns' && <EcoCampaignsView />}
+          {activeModule === 'power_down' && <PowerDownChallengeView />}
           {activeModule === 'carbon_ledger' && <CarbonLedgerView />}
           {activeModule === 'tariff_optimizer' && <TariffOptimizerView />}
+          {activeModule === 'calendar_tariff' && <CalendarTariffSimulatorView />}
           {activeModule === 'kiosk' && <LobbyKioskView />}
           {activeModule === 'capex_planner' && <CapexPlannerView />}
           {activeModule === 'impact_studio' && <ImpactStudioView />}
@@ -670,8 +678,10 @@ export function PlatformShell() {
             activeModule !== 'heatmap' &&
             activeModule !== 'digest' &&
             activeModule !== 'campaigns' &&
+            activeModule !== 'power_down' &&
             activeModule !== 'carbon_ledger' &&
             activeModule !== 'tariff_optimizer' &&
+            activeModule !== 'calendar_tariff' &&
             activeModule !== 'kiosk' &&
             activeModule !== 'capex_planner' &&
             activeModule !== 'impact_studio' &&
