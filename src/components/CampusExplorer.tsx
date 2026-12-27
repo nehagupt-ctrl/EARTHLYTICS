@@ -507,14 +507,20 @@ export function CampusExplorer() {
           if (cl.x > WORLD_W + 200) cl.x = -200;
         });
 
-        // Sync role-aware badges & anomaly visibility
-        this.badgeTexts.forEach((item) => {
+        // Sync role-aware badges & pulsing anomaly visibility
+        this.badgeTexts.forEach((item, idx) => {
           const b = stateRef.current.buildings.find((x) => x.id === item.bId);
           if (!b) return;
           const wanted = this.getBadgeLabel(b);
           if (item.txt.text !== wanted) item.txt.setText(wanted);
           const hasAnomaly = stateRef.current.anomalies.some((a) => a.buildingId === b.id && a.status !== 'resolved');
           item.alertDot.setVisible(hasAnomaly);
+          if (hasAnomaly) {
+            const pulse = 1 + Math.sin(time * 0.008 + idx) * 0.16;
+            item.alertDot.setScale(pulse);
+          } else {
+            item.alertDot.setScale(1);
+          }
         });
 
         // Proximity detection (throttled to ~6 Hz)

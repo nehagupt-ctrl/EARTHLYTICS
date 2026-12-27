@@ -417,6 +417,7 @@ export interface CustomCampus {
 
 export type PlatformModule =
   | 'overview'
+  | 'board_brief'
   | 'approvals'
   | 'heatmap'
   | 'digest'

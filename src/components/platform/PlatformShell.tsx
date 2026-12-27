@@ -15,7 +15,10 @@ import {
   Bell,
   BookOpen,
   Bot,
+  Box,
+  Briefcase,
   Building2,
+  Calculator,
   CheckSquare,
   ClipboardCheck,
   Compass,
@@ -23,24 +26,30 @@ import {
   FileScan,
   FileSpreadsheet,
   FileText,
+  Flame,
   Gauge,
+  Globe2,
   History,
   Home,
   Inbox,
   LayoutDashboard,
   Leaf,
+  Megaphone,
   Menu,
+  MonitorPlay,
   QrCode,
   Radio,
   Recycle,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   TrendingUp,
   Trophy,
   Upload,
   Users,
+  Wallet,
   X,
   Zap,
 } from 'lucide-react';
@@ -59,6 +68,18 @@ import { FacultyReviewInbox } from './FacultyReviewInbox';
 import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
 import { CampusSiteMap } from './CampusSiteMap';
+import { BoardBriefView } from './BoardBriefView';
+import { ApprovalQueueView } from './ApprovalQueueView';
+import { AuditDigestView } from './AuditDigestView';
+import { CampusHeatmapView } from './CampusHeatmapView';
+import { CampusTwin3DView } from './CampusTwin3DView';
+import { CapexPlannerView } from './CapexPlannerView';
+import { CarbonLedgerView } from './CarbonLedgerView';
+import { EcoCampaignsView } from './EcoCampaignsView';
+import { ImpactStudioView } from './ImpactStudioView';
+import { LobbyKioskView } from './LobbyKioskView';
+import { TariffOptimizerView } from './TariffOptimizerView';
+import { GeneralCampusWorkspace } from '../anycampus/GeneralCampusWorkspace';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -67,10 +88,15 @@ const NAV_GROUPS: Array<{
   items: Array<{ id: PlatformModule; label: string; icon: typeof LayoutDashboard }>;
 }> = [
   {
-    title: 'Campus',
+    title: 'Campus & Executive',
     items: [
       { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
+      { id: 'board_brief', label: 'Executive Board Brief', icon: Briefcase },
+      { id: 'campus_3d', label: '3D Campus Twin', icon: Box },
+      { id: 'heatmap', label: 'Thermal & Load Heatmap', icon: Flame },
+      { id: 'kiosk', label: 'Lobby Kiosk Display', icon: MonitorPlay },
       { id: 'buildings', label: 'Building Management', icon: Building2 },
+      { id: 'general_campus', label: 'Any-Campus Workspace', icon: Globe2 },
     ],
   },
   {
@@ -78,6 +104,7 @@ const NAV_GROUPS: Array<{
     items: [
       { id: 'audit_workflow', label: 'Audit Workflow', icon: ClipboardCheck },
       { id: 'review_inbox', label: 'Faculty Review Inbox', icon: Inbox },
+      { id: 'approvals', label: 'Field Approval Queue', icon: ShieldCheck },
       { id: 'bill_scanner', label: 'Bill Scanner (OCR)', icon: FileScan },
       { id: 'qr_log', label: 'QR Field Logging', icon: QrCode },
       { id: 'bms_telemetry', label: 'Smart-Meter API', icon: Radio },
@@ -89,10 +116,14 @@ const NAV_GROUPS: Array<{
     ],
   },
   {
-    title: 'Intelligence',
+    title: 'Intelligence & Finance',
     items: [
       { id: 'analytics', label: 'Resource Analytics', icon: BarChart3 },
-      { id: 'scope3', label: 'Scope 3 & YoY Trends', icon: Leaf },
+      { id: 'impact_studio', label: 'Impact Studio', icon: Sparkles },
+      { id: 'carbon_ledger', label: 'Carbon Ledger', icon: Leaf },
+      { id: 'scope3', label: 'Scope 3 & YoY Trends', icon: TrendingUp },
+      { id: 'tariff_optimizer', label: 'BESCOM Tariff Optimizer', icon: Calculator },
+      { id: 'capex_planner', label: 'CapEx ROI Planner', icon: Wallet },
       { id: 'normalization', label: 'Normalization', icon: Gauge },
       { id: 'solar_rainwater', label: 'Solar & Rainwater', icon: Sun },
       { id: 'net_zero', label: 'Net-Zero Simulator', icon: SlidersHorizontal },
@@ -101,10 +132,11 @@ const NAV_GROUPS: Array<{
     ],
   },
   {
-    title: 'Conservation',
+    title: 'Conservation & Community',
     items: [
       { id: 'tasks', label: 'Conservation Tasks', icon: CheckSquare },
       { id: 'interventions', label: 'Impact Tracker', icon: TrendingUp },
+      { id: 'campaigns', label: 'Eco Campaigns', icon: Megaphone },
       { id: 'gamification', label: 'Campus Gamification', icon: Award },
       { id: 'achievements', label: 'Achievements & Ranks', icon: Trophy },
     ],
@@ -112,6 +144,7 @@ const NAV_GROUPS: Array<{
   {
     title: 'Management',
     items: [
+      { id: 'digest', label: 'Audit Digest', icon: FileText },
       { id: 'reports', label: 'Audit Reports', icon: FileText },
       { id: 'history', label: 'Data History', icon: History },
       { id: 'users', label: 'Role Manager', icon: ShieldCheck },
@@ -157,6 +190,16 @@ export function PlatformShell() {
     () => summarizeReviewCounts(buildUnifiedReviewInbox(fieldReadings, changeRecords)).pending,
     [changeRecords, fieldReadings]
   );
+  const provenanceSummary = useMemo(() => {
+    const conceptIds = new Set(buildings.filter((b) => b.isConcept).map((b) => b.id));
+    const refIds = new Set(buildings.filter((b) => b.isNearCampusRef).map((b) => b.id));
+    const verified = latestLogs.filter(
+      (l) => l.verified && !conceptIds.has(l.buildingId) && !refIds.has(l.buildingId)
+    ).length;
+    const refs = latestLogs.filter((l) => refIds.has(l.buildingId)).length;
+    const concepts = latestLogs.filter((l) => conceptIds.has(l.buildingId)).length;
+    return { verified, refs, concepts };
+  }, [buildings, latestLogs]);
 
   const trendData = useMemo(
     () =>
@@ -275,11 +318,11 @@ export function PlatformShell() {
   return (
     <div className="min-h-screen flex bg-[#f6f8f5] text-[#10201a]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 h-screen sticky top-0">{sidebarContent}</aside>
+      <aside className="hidden lg:block w-64 shrink-0 h-screen sticky top-0 print:hidden">{sidebarContent}</aside>
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
           <div className="w-72 max-w-[82vw] h-full">{sidebarContent}</div>
           <div className="flex-1 bg-[#10201a]/60" onClick={() => setMobileMenuOpen(false)} />
         </div>
@@ -287,7 +330,7 @@ export function PlatformShell() {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-14 px-5 bg-white border-b border-[#d9e2dc] flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-14 px-5 bg-white border-b border-[#d9e2dc] flex items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -337,17 +380,41 @@ export function PlatformShell() {
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-bold text-[#10201a]">Campus Sustainability Overview</h1>
-                  <p className="text-sm text-[#52635b] mt-0.5">
-                    {settings.campusName} · Latest period {latestMonth}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#52635b] mt-1">
+                    <span>{settings.campusName}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Period {latestMonth}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#1b4d3a] font-medium">
+                      {provenanceSummary.verified} verified records
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{provenanceSummary.refs} ref (HST)</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{provenanceSummary.concepts} concept estimates</span>
+                  </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setActiveModule('audit_workflow')}
+                    onClick={() => setActiveModule('board_brief')}
+                    className="px-3.5 py-2 text-xs font-semibold bg-[#10201a] text-[#facc15] rounded-lg hover:bg-[#1b4d3a] cursor-pointer whitespace-nowrap"
+                  >
+                    Board Brief
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveModule('campus_3d')}
                     className="px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
                   >
-                    Open Audit Workflow
+                    3D Twin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveModule('impact_studio')}
+                    className="px-3 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
+                  >
+                    Impact Studio
                   </button>
                   <button
                     type="button"
@@ -460,6 +527,18 @@ export function PlatformShell() {
             </div>
           )}
 
+          {activeModule === 'board_brief' && <BoardBriefView />}
+          {activeModule === 'approvals' && <ApprovalQueueView />}
+          {activeModule === 'heatmap' && <CampusHeatmapView />}
+          {activeModule === 'digest' && <AuditDigestView />}
+          {activeModule === 'campaigns' && <EcoCampaignsView />}
+          {activeModule === 'carbon_ledger' && <CarbonLedgerView />}
+          {activeModule === 'tariff_optimizer' && <TariffOptimizerView />}
+          {activeModule === 'kiosk' && <LobbyKioskView />}
+          {activeModule === 'capex_planner' && <CapexPlannerView />}
+          {activeModule === 'impact_studio' && <ImpactStudioView />}
+          {activeModule === 'campus_3d' && <CampusTwin3DView />}
+          {activeModule === 'general_campus' && <GeneralCampusWorkspace />}
           {activeModule === 'audit_workflow' && <ResourceAuditWorkflow />}
           {activeModule === 'review_inbox' && <FacultyReviewInbox />}
           {activeModule === 'bill_scanner' && <BillScannerPanel />}
@@ -477,6 +556,18 @@ export function PlatformShell() {
           {activeModule === 'ecomind' && <EcoMindPanel />}
 
           {activeModule !== 'overview' &&
+            activeModule !== 'board_brief' &&
+            activeModule !== 'approvals' &&
+            activeModule !== 'heatmap' &&
+            activeModule !== 'digest' &&
+            activeModule !== 'campaigns' &&
+            activeModule !== 'carbon_ledger' &&
+            activeModule !== 'tariff_optimizer' &&
+            activeModule !== 'kiosk' &&
+            activeModule !== 'capex_planner' &&
+            activeModule !== 'impact_studio' &&
+            activeModule !== 'campus_3d' &&
+            activeModule !== 'general_campus' &&
             activeModule !== 'audit_workflow' &&
             activeModule !== 'review_inbox' &&
             activeModule !== 'bill_scanner' &&
