@@ -6,7 +6,8 @@ import { computeLevel } from '../lib/ecoState';
 import { soundEngine } from '../lib/sound';
 import { PixelAvatarSVG } from './PixelArt';
 import { EarthPopupFrame } from './EarthPopupFrame';
-import type { AvatarConfig } from '../types/earthlytics';
+import { SemesterRecapModal } from './SemesterRecapModal';
+import type { AvatarConfig, DepartmentCode } from '../types/earthlytics';
 
 const TABS = [
   { id: 'daily', label: 'Daily' },
@@ -56,6 +57,7 @@ export function EcoHubModal() {
   const [compareLed, setCompareLed] = useState(50);
   const [compareWater, setCompareWater] = useState(50);
   const [compareWaste, setCompareWaste] = useState(50);
+  const [recapScope, setRecapScope] = useState<DepartmentCode | 'ALL' | null>(null);
 
   useEffect(() => {
     if (ecoHubOpen) {
@@ -202,6 +204,7 @@ export function EcoHubModal() {
   };
 
   return (
+    <>
     <EarthPopupFrame
       kicker={`LEVEL ${levelInfo.level} · ${ecoProgress.xp} XP`}
       title="Eco Hub"
@@ -661,16 +664,28 @@ export function EcoHubModal() {
 
           {tab === 'houses' && (
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-[#1b4d3a] mb-2">
-                <Trophy className="w-4 h-4" />
-                <h3 className="font-pixel-ui text-xs">ABBS Department Sustainability Leaderboard</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2 text-[#1b4d3a]">
+                  <Trophy className="w-4 h-4" />
+                  <h3 className="font-pixel-ui text-xs">ABBS Department Sustainability Leaderboard</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRecapScope('ALL')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] border border-[#7d5a12] font-pixel-ui text-[10px] font-bold cursor-pointer"
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  Semester Recap
+                </button>
               </div>
               {[...departments]
                 .sort((a, b) => b.points - a.points)
                 .map((d, idx) => (
-                  <div
+                  <button
                     key={d.code}
-                    className="flex items-center justify-between gap-4 bg-white border border-[#d9e2dc] rounded-lg px-4 py-3"
+                    type="button"
+                    onClick={() => setRecapScope(d.code)}
+                    className="w-full text-left flex items-center justify-between gap-4 bg-white hover:bg-[#f1f7f3] border border-[#d9e2dc] hover:border-[#1b4d3a] rounded-lg px-4 py-3 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="font-pixel-title text-xs text-[#d99b26] w-7">#{idx + 1}</span>
@@ -687,13 +702,21 @@ export function EcoHubModal() {
                       <div className="font-mono-tabular text-sm font-bold text-[#1b4d3a]">
                         {d.points.toLocaleString()} pts
                       </div>
-                      <div className="text-[11px] text-[#52635b]">{d.membersCount} members</div>
+                      <div className="text-[11px] text-[#52635b]">View recap →</div>
                     </div>
-                  </div>
+                  </button>
                 ))}
             </div>
           )}
         </div>
     </EarthPopupFrame>
+    {recapScope !== null && (
+      <SemesterRecapModal
+        open
+        onClose={() => setRecapScope(null)}
+        initialScope={recapScope}
+      />
+    )}
+    </>
   );
 }

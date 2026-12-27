@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   BookOpen,
   Box,
   Building2,
@@ -15,6 +16,7 @@ import {
   Moon,
   Radio,
   Recycle,
+  RefreshCw,
   Shield,
   SlidersHorizontal,
   Sparkles,
@@ -31,9 +33,16 @@ import { CAMPUS_ASSETS } from '../data/assets';
 import { useEarthlytics } from '../context/EarthlyticsContext';
 import { setAppLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n';
 import { soundEngine } from '../lib/sound';
+import {
+  BUILDING_PRIMARY_DEPT,
+  buildGuideLiveSpeech,
+  computeAllBuildingHealth,
+} from '../lib/livingCampus';
 import { EarthlyticsLogoBadge, GuidePixelSprite } from './PixelArt';
 import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from './EarthPopupFrame';
-import type { CampusBuilding, GuideNPC } from '../types/earthlytics';
+import { LivingTree } from './LivingTree';
+import { SemesterRecapModal } from './SemesterRecapModal';
+import type { CampusBuilding, DepartmentCode, GuideNPC } from '../types/earthlytics';
 
 type SkyMood = 'day' | 'sunset' | 'night';
 type WeatherMode = 'sunny' | 'breezy' | 'monsoon';
@@ -189,6 +198,11 @@ export function HomeScreen() {
     logs,
     anomalies,
     interventions,
+    tasks,
+    departmentLeaderboard,
+    fieldReadings,
+    ewasteManifests,
+    settings,
     setActivePage,
     navigateToModule,
     openEcoHub,
@@ -211,8 +225,11 @@ export function HomeScreen() {
   const [panoramaFailed, setPanoramaFailed] = useState(false);
   const [infoBuilding, setInfoBuilding] = useState<CampusBuilding | null>(null);
   const [activeGuide, setActiveGuide] = useState<GuideNPC | null>(null);
+  const [guideTipIndex, setGuideTipIndex] = useState(0);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [recapOpen, setRecapOpen] = useState(false);
+  const [recapScope, setRecapScope] = useState<DepartmentCode | 'ALL'>('ENV');
 
   const [ripples, setRipples] = useState<Array<{ id: number; x: number; y: number }>>([]);
   const [leafBursts, setLeafBursts] = useState<Array<{ id: number; x: number; y: number }>>([]);
@@ -251,6 +268,41 @@ export function HomeScreen() {
     });
     return map;
   }, [openAnomalies]);
+
+  const buildingHealthMap = useMemo(
+    () => computeAllBuildingHealth(buildings, logs, anomalies, interventions, tasks),
+    [buildings, logs, anomalies, interventions, tasks]
+  );
+
+  const liveGuideSpeeches = useMemo(() => {
+    const data = {
+      buildings,
+      logs,
+      anomalies,
+      interventions,
+      tasks,
+      departments: departmentLeaderboard,
+      fieldReadings,
+      ewasteManifests,
+      settings,
+    };
+    return {
+      eco: buildGuideLiveSpeech('eco', data),
+      wattson: buildGuideLiveSpeech('wattson', data),
+      aqua: buildGuideLiveSpeech('aqua', data),
+      recy: buildGuideLiveSpeech('recy', data),
+    };
+  }, [
+    buildings,
+    logs,
+    anomalies,
+    interventions,
+    tasks,
+    departmentLeaderboard,
+    fieldReadings,
+    ewasteManifests,
+    settings,
+  ]);
 
   const metrics = useMemo(() => {
     const latestMonth = [...new Set(logs.map((l) => l.month))].sort().pop() || '2026-12';
@@ -350,6 +402,7 @@ export function HomeScreen() {
     const found = guides.find((g) => g.id === guideId);
     if (found) {
       setActiveGuide(found);
+      setGuideTipIndex(0);
       soundEngine.playChime(650);
     }
   };
@@ -943,6 +996,19 @@ export function HomeScreen() {
         <button
           type="button"
           onClick={() => {
+            soundEngine.playOrb();
+            setRecapScope('ENV');
+            setRecapOpen(true);
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#e6ad3a]/55 text-[#fde68a] hover:border-[#facc15] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Award className="w-3.5 h-3.5 text-[#facc15]" />
+          {t('toolbar.recap')}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
             soundEngine.playChime(720);
             navigateToModule('campus_3d');
           }}
@@ -1131,6 +1197,18 @@ export function HomeScreen() {
         const isTourSpot = tourIndex !== null && TOUR_STOPS[tourIndex] === b.id;
         const alert = anomalyByBuilding.get(b.id);
         const isHigh = alert?.severity === 'high';
+        const health = buildingHealthMap[b.id];
+        const treeState = health?.state ?? 'healthy';
+        const treeVariant = idx % 3 === 0 ? 'jacaranda' : idx % 3 === 1 ? 'rain' : 'neem';
+        const scoreBadgeTone =
+          treeState === 'blooming'
+            ? 'bg-[#15803d] text-[#dcfce7] border-[#86efac]/70'
+            : treeState === 'healthy'
+              ? 'bg-[#166534] text-[#bbf7d0] border-[#4ade80]/50'
+              : treeState === 'stressed'
+                ? 'bg-[#b45309] text-[#fef3c7] border-[#facc15]/60'
+                : 'bg-[#991b1b] text-[#fee2e2] border-[#f87171]/60';
+
         return (
           <button
             key={plaque.buildingId}
@@ -1148,7 +1226,12 @@ export function HomeScreen() {
               animationIterationCount: 'infinite',
               animationDelay: `${idx * -0.65}s`,
             }}
-            className={`fixed z-20 flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#162922]/94 border text-left transition-colors hover:border-[#facc15] cursor-pointer animate-ambient ${
+            title={
+              health
+                ? `${b.name}: ${health.score}% (${t(`treeStates.${treeState}`)}) — ${health.reason}`
+                : b.name
+            }
+            className={`fixed z-20 flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[#162922]/94 border text-left transition-colors hover:border-[#facc15] cursor-pointer animate-ambient ${
               alert
                 ? isHigh
                   ? 'border-[#ef4444] shadow-[0_0_18px_rgba(239,68,68,0.55)]'
@@ -1168,7 +1251,7 @@ export function HomeScreen() {
             <div className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${plaque.iconBg}`}>
               <Icon className="w-3.5 h-3.5" />
             </div>
-            <div className="pr-1 leading-tight">
+            <div className="pr-0.5 leading-tight">
               <div className="font-pixel-ui text-[10px] font-bold text-[#f7f4e8] whitespace-nowrap">
                 {plaque.title}
               </div>
@@ -1178,6 +1261,22 @@ export function HomeScreen() {
                   : t(`plaques.${plaque.buildingId}`, { defaultValue: plaque.subtitle })}
               </div>
             </div>
+            {/* Living Campus Tree reacts to building score (blooms / healthy / stressed / wilts) */}
+            {health && (
+              <div className="flex flex-col items-center pl-1 border-l border-white/12 shrink-0">
+                <LivingTree
+                  state={treeState}
+                  size={24}
+                  variant={treeVariant}
+                  label={`${b.name} living tree (${t(`treeStates.${treeState}`)})`}
+                />
+                <span
+                  className={`-mt-0.5 px-1 rounded text-[8px] font-mono-tabular font-bold border leading-tight ${scoreBadgeTone}`}
+                >
+                  {health.score}
+                </span>
+              </div>
+            )}
           </button>
         );
       })}
@@ -1185,12 +1284,10 @@ export function HomeScreen() {
       {/* 4 CUTE PIXEL GUIDE SPRITES STROLLING & WAVING HELLO */}
       {GUIDE_SPOTS.map((spot, idx) => {
         const isSayingHello = helloTick % GUIDE_SPOTS.length === idx;
-        const localizedGreetings = t(`guides.greetings.${spot.id}`, {
-          returnObjects: true,
-          defaultValue: spot.greetings,
-        });
-        const greetingList = Array.isArray(localizedGreetings) ? localizedGreetings : spot.greetings;
-        const greeting = greetingList[Math.floor(helloTick / GUIDE_SPOTS.length) % greetingList.length];
+        const liveBubbles =
+          liveGuideSpeeches[spot.id as 'eco' | 'wattson' | 'aqua' | 'recy']?.shortBubbles ??
+          spot.greetings;
+        const greeting = liveBubbles[Math.floor(helloTick / GUIDE_SPOTS.length) % liveBubbles.length];
         const patrolAnim = spot.dir === 'right' ? 'guidePatrolRight' : 'guidePatrolLeft';
         const stepAnim = spot.dir === 'right' ? 'guideStepRight' : 'guideStepLeft';
 
@@ -1425,15 +1522,9 @@ export function HomeScreen() {
             const dockIds = ['eco', 'wattson', 'aqua', 'recy'] as const;
             const dockActiveId = dockIds[(helloTick + 2) % dockIds.length];
             const dockSpot = GUIDE_SPOTS.find((g) => g.id === dockActiveId) ?? GUIDE_SPOTS[2];
-            const localizedDockGreetings = t(`guides.greetings.${dockSpot.id}`, {
-              returnObjects: true,
-              defaultValue: dockSpot.greetings,
-            });
-            const dockGreetingList = Array.isArray(localizedDockGreetings)
-              ? localizedDockGreetings
-              : dockSpot.greetings;
+            const liveDockBubbles = liveGuideSpeeches[dockActiveId]?.shortBubbles ?? dockSpot.greetings;
             const dockGreeting =
-              dockGreetingList[Math.floor((helloTick + 2) / dockIds.length) % dockGreetingList.length];
+              liveDockBubbles[Math.floor((helloTick + 2) / dockIds.length) % liveDockBubbles.length];
 
             return (
               <div className="flex flex-col items-end gap-1.5 max-w-full">
@@ -1495,46 +1586,102 @@ export function HomeScreen() {
         </div>
       </footer>
 
-      {/* GUIDE DIALOGUE POPUP */}
-      {activeGuide && (
-        <div className="fixed bottom-20 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
-          <div className="pointer-events-auto w-full max-w-lg">
-            <EarthPopupFrame
-              inline
-              kicker={t('popups.guide.kicker')}
-              title={activeGuide.name}
-              subtitle={activeGuide.title}
-              icon={<GuidePixelSprite guideId={activeGuide.id} size={26} headOnly />}
-              onClose={() => setActiveGuide(null)}
-              closeLabel={t('popups.guide.closeLabel')}
-              maxWidthClass="max-w-lg"
-              bodyClassName="p-5 space-y-3.5"
-              footer={
-                <>
-                  <span className="text-xs text-[#4b5f54]">
-                    {t('popups.guide.meetText', { name: activeGuide.name })}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveGuide(null);
-                      setActivePage('explore');
-                    }}
-                    className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
-                  >
-                    {t('popups.guide.meetCta')}
-                  </button>
-                </>
-              }
-            >
-              <p className="text-[14px] text-[#1e2f26] leading-relaxed">{activeGuide.greeting}</p>
-              <EarthPopupFocusBox label={t('popups.guide.tipLabel')}>
-                {activeGuide.tips[0]}
-              </EarthPopupFocusBox>
-            </EarthPopupFrame>
+      {/* GUIDE DIALOGUE POPUP (Live Campus Data Tips) */}
+      {activeGuide && (() => {
+        const speech =
+          liveGuideSpeeches[activeGuide.id as 'eco' | 'wattson' | 'aqua' | 'recy'] ||
+          liveGuideSpeeches.eco;
+        const tipObj = speech.tips[guideTipIndex % speech.tips.length];
+        const chipToneClass = (tone: 'good' | 'warn' | 'alert' | 'info') =>
+          tone === 'good'
+            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+            : tone === 'warn'
+              ? 'bg-amber-50 border-amber-300 text-amber-900'
+              : tone === 'alert'
+                ? 'bg-rose-50 border-rose-300 text-rose-900'
+                : 'bg-sky-50 border-sky-300 text-sky-900';
+        return (
+          <div className="fixed bottom-20 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
+            <div className="pointer-events-auto w-full max-w-xl">
+              <EarthPopupFrame
+                inline
+                kicker={t('popups.guide.kicker')}
+                title={activeGuide.name}
+                subtitle={activeGuide.title}
+                icon={<GuidePixelSprite guideId={activeGuide.id} size={26} headOnly />}
+                onClose={() => setActiveGuide(null)}
+                closeLabel={t('popups.guide.closeLabel')}
+                maxWidthClass="max-w-xl"
+                bodyClassName="p-5 space-y-3.5"
+                footer={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGuideTipIndex((i) => i + 1);
+                        soundEngine.playChime(680);
+                      }}
+                      className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#f4faf3] border border-[#9db4a4] text-[#1e2f26] hover:border-[#1b4d3a] cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      {t('popups.guide.nextTip')}
+                    </button>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {activeGuide.id === 'eco' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveGuide(null);
+                            setRecapScope('ALL');
+                            setRecapOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 font-pixel-ui text-[10px] px-3 py-2 rounded-lg bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] border border-[#7d5a12] font-bold cursor-pointer"
+                        >
+                          <Award className="w-3.5 h-3.5" />
+                          {t('popups.guide.openRecap')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveGuide(null);
+                          navigateToModule(tipObj.targetModule);
+                        }}
+                        className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
+                      >
+                        {t(`popups.guide.ctas.${tipObj.ctaKey}`, { defaultValue: t('popups.guide.meetCta') })}
+                      </button>
+                    </div>
+                  </>
+                }
+              >
+                {/* Live metric strip */}
+                <div className="grid grid-cols-3 gap-2">
+                  {speech.chips.map((ch) => (
+                    <div
+                      key={ch.label}
+                      className={`rounded-lg border px-2.5 py-2 text-center ${chipToneClass(ch.tone)}`}
+                    >
+                      <div className="text-[9px] font-bold uppercase tracking-wider opacity-75 truncate">
+                        {ch.label}
+                      </div>
+                      <div className="font-mono-tabular text-xs font-extrabold mt-0.5 truncate">
+                        {ch.value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[14px] font-semibold text-[#1e2f26] leading-relaxed">
+                  {tipObj.headline}
+                </p>
+                <EarthPopupFocusBox label={t('popups.guide.tipLabel')}>
+                  {tipObj.tip}
+                </EarthPopupFocusBox>
+              </EarthPopupFrame>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* INFO-ONLY Building Overview Card */}
       {infoBuilding && (
@@ -1608,6 +1755,54 @@ export function HomeScreen() {
           }
         >
           <p className="text-[14px] text-[#1e2f26] leading-relaxed">{infoBuilding.description}</p>
+          {/* Living Campus Tree Health status card */}
+          {(() => {
+            const health = buildingHealthMap[infoBuilding.id];
+            if (!health) return null;
+            const deptCode = BUILDING_PRIMARY_DEPT[infoBuilding.id] || 'ENV';
+            const barColor =
+              health.state === 'blooming'
+                ? 'bg-[#16a34a]'
+                : health.state === 'healthy'
+                  ? 'bg-[#65a30d]'
+                  : health.state === 'stressed'
+                    ? 'bg-[#d97706]'
+                    : 'bg-[#dc2626]';
+            return (
+              <div className="flex items-center gap-3.5 rounded-xl bg-[#f4faf3] border border-[#9db4a4] p-3">
+                <LivingTree state={health.state} size={40} variant="jacaranda" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-pixel-ui text-[10px] font-bold text-[#10201a]">
+                      {t('popups.building.treeHealthLabel', {
+                        score: health.score,
+                        state: t(`treeStates.${health.state}`),
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInfoBuilding(null);
+                        setTourIndex(null);
+                        setRecapScope(deptCode);
+                        setRecapOpen(true);
+                      }}
+                      className="text-[10px] font-bold text-[#1b4d3a] hover:underline whitespace-nowrap cursor-pointer"
+                    >
+                      {deptCode} Recap →
+                    </button>
+                  </div>
+                  <div className="h-2 rounded-full bg-[#d9e2dc] overflow-hidden mt-1.5">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                      style={{ width: `${health.score}%` }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#4b5f54] mt-1">{health.reason}</p>
+                </div>
+              </div>
+            );
+          })()}
           <EarthPopupCheckGrid
             items={
               infoBuilding.interiorRooms.length >= 4
@@ -1684,6 +1879,13 @@ export function HomeScreen() {
           </EarthPopupFocusBox>
         </EarthPopupFrame>
       )}
+
+      {/* Shareable Department Semester Recap Card Modal */}
+      <SemesterRecapModal
+        open={recapOpen}
+        onClose={() => setRecapOpen(false)}
+        initialScope={recapScope}
+      />
     </div>
   );
 }

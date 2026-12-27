@@ -39,6 +39,7 @@
     "stop": "STOP",
     "ecoHub": "ECO HUB",
     "studio": "STUDIO",
+    "recap": "RECAP",
     "mode3d": "3D",
     "openLegend": "Open campus legend",
     "languageLabel": "Language"
@@ -103,13 +104,33 @@
     "openCompass": "Open campus compass and legend",
     "north": "N"
   },
+  "treeStates": {
+    "blooming": "Blooming",
+    "healthy": "Healthy",
+    "stressed": "Stressed",
+    "wilting": "Wilting"
+  },
   "popups": {
     "guide": {
-      "kicker": "CAMPUS GUIDE",
+      "kicker": "CAMPUS GUIDE · LIVE DATA",
       "closeLabel": "Close guide card",
       "meetText": "Meet {{name}} inside the campus map",
       "meetCta": "Meet in Explore Campus",
-      "tipLabel": "Sustainability Tip"
+      "tipLabel": "Live Campus Insight",
+      "nextTip": "Next live tip",
+      "openRecap": "Semester Recap",
+      "ctas": {
+        "inspectAlert": "Inspect Alert",
+        "openPower": "Open Electricity",
+        "openTariff": "Tariff Optimizer",
+        "openWater": "Open Water",
+        "openWaterSim": "Water Simulator",
+        "openWaste": "Canteen Tracker",
+        "openWasteHub": "Open Waste",
+        "openOverview": "Campus Overview",
+        "openApprovals": "Approvals Queue",
+        "openRecap": "Eco Campaigns"
+      }
     },
     "building": {
       "openAirKicker": "OPEN AIR ZONE",
@@ -129,7 +150,8 @@
       ],
       "conceptFocus": "Proposed concept kiosk designed to model future solar, rainwater harvesting, and waste-sorting workflows on the ABBS green lawns.",
       "gardenFocus": "Healthy green cover supports local biodiversity, naturally cools surrounding pathways, and encourages outdoor community gatherings.",
-      "defaultFocus": "Resource auditing tracks electricity, water, and waste efficiency across {{name}} ({{floors}} floor(s), {{area}} sq m) to guide campus conservation targets."
+      "defaultFocus": "Resource auditing tracks electricity, water, and waste efficiency across {{name}} ({{floors}} floor(s), {{area}} sq m) to guide campus conservation targets.",
+      "treeHealthLabel": "Living Tree Health · {{score}}% ({{state}})"
     },
     "notice": {
       "kicker": "CAMPUS BULLETIN",
