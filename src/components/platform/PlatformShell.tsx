@@ -43,6 +43,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Sun,
   TrendingUp,
@@ -231,21 +232,30 @@ export function PlatformShell() {
         </button>
       </div>
 
-      {/* Quick switch to pixel world */}
-      <div className="px-3 py-3 border-b border-white/10 grid grid-cols-2 gap-1.5">
+      {/* Quick switch to pixel world & mobile field mode */}
+      <div className="px-3 py-3 border-b border-white/10 space-y-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActivePage('home')}
+            className="inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-white/10 hover:bg-white/15 rounded-lg cursor-pointer"
+          >
+            <Home className="w-3.5 h-3.5" /> Home
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePage('explore')}
+            className="inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-[#1b4d3a] text-[#facc15] hover:bg-[#226048] rounded-lg cursor-pointer"
+          >
+            <Compass className="w-3.5 h-3.5" /> Explore
+          </button>
+        </div>
         <button
           type="button"
-          onClick={() => setActivePage('home')}
-          className="inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-white/10 hover:bg-white/15 rounded-lg cursor-pointer"
+          onClick={() => setActivePage('field_mode')}
+          className="w-full inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-white/8 hover:bg-white/15 text-[#d9f99d] border border-white/10 rounded-lg cursor-pointer"
         >
-          <Home className="w-3.5 h-3.5" /> Home
-        </button>
-        <button
-          type="button"
-          onClick={() => setActivePage('explore')}
-          className="inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-[#1b4d3a] text-[#facc15] hover:bg-[#226048] rounded-lg cursor-pointer"
-        >
-          <Compass className="w-3.5 h-3.5" /> Explore
+          <Smartphone className="w-3.5 h-3.5" /> Mobile Field-Audit Mode
         </button>
       </div>
 
@@ -347,6 +357,13 @@ export function PlatformShell() {
 
           <div className="flex items-center gap-2 shrink-0">
             <PWAInstallButton compact />
+            <button
+              type="button"
+              onClick={() => setActivePage('field_mode')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold border border-[#1b4d3a]/40 bg-[#f1f7f3] text-[#1b4d3a] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
+            >
+              <Smartphone className="w-3.5 h-3.5" /> Field Mode
+            </button>
             <button
               type="button"
               onClick={() =>

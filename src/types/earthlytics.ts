@@ -164,7 +164,7 @@ export interface AvatarConfig {
   accessory: 'none' | 'leaf_cap' | 'backpack' | 'tote';
 }
 
-export type AppPage = 'home' | 'explore' | 'platform';
+export type AppPage = 'home' | 'explore' | 'platform' | 'field_mode';
 
 export type NormalizationBasis = 'occupancy' | 'floor_area';
 

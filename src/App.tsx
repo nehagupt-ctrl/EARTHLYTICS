@@ -3,6 +3,7 @@ import { EarthlyticsProvider, useEarthlytics } from './context/EarthlyticsContex
 import { HomeScreen } from './components/HomeScreen';
 import { CampusExplorer } from './components/CampusExplorer';
 import { PlatformShell } from './components/platform/PlatformShell';
+import { MobileFieldAuditMode } from './components/field/MobileFieldAuditMode';
 import { BuildingTerminal } from './components/BuildingTerminal';
 import { EcoHubModal } from './components/EcoHubModal';
 import { AccessPortalModal } from './components/AccessPortalModal';
@@ -17,6 +18,7 @@ function EarthlyticsRouter() {
       {activePage === 'home' && <HomeScreen />}
       {activePage === 'explore' && <CampusExplorer />}
       {activePage === 'platform' && <PlatformShell />}
+      {activePage === 'field_mode' && <MobileFieldAuditMode />}
 
       <BuildingTerminal />
       <EcoHubModal />
