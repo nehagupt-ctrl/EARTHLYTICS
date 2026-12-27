@@ -10,6 +10,7 @@ import {
   Droplets,
   Gamepad2,
   Globe2,
+  Languages,
   Leaf,
   Moon,
   Radio,
@@ -25,8 +26,10 @@ import {
   Wind,
   Zap,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { CAMPUS_ASSETS } from '../data/assets';
 import { useEarthlytics } from '../context/EarthlyticsContext';
+import { setAppLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n';
 import { soundEngine } from '../lib/sound';
 import { EarthlyticsLogoBadge, GuidePixelSprite } from './PixelArt';
 import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from './EarthPopupFrame';
@@ -196,6 +199,9 @@ export function HomeScreen() {
     themeMode,
     toggleTheme,
   } = useEarthlytics();
+  const { t, i18n } = useTranslation();
+  const currentLang: SupportedLanguage =
+    i18n.language === 'kn' || i18n.language === 'hi' ? i18n.language : 'en';
 
   const [sky, setSky] = useState<SkyMood>('day');
   const [weather, setWeather] = useState<WeatherMode>('sunny');
@@ -291,7 +297,7 @@ export function HomeScreen() {
     const next = !sfxOn;
     setSfxOn(next);
     soundEngine.setEnabled(next);
-    showToast(next ? 'Ambient chimes enabled' : 'Sound muted');
+    showToast(next ? t('toolbar.toastSfxOn') : t('toolbar.toastSfxOff'));
   };
 
   const cycleSeason = () => {
@@ -374,7 +380,7 @@ export function HomeScreen() {
       {openAnomalies.length >= 2 && sky !== 'night' && (
         <div
           className="fixed inset-0 pointer-events-none transition-opacity duration-700 bg-amber-600/10"
-          title="Elevated campus anomalies creating warm amber haze"
+          title={t('diorama.anomalyHazeTitle')}
         />
       )}
       <div className="fixed inset-0 pointer-events-none bg-gradient-to-b from-[#10201a]/28 via-transparent to-[#10201a]/38" />
@@ -601,9 +607,9 @@ export function HomeScreen() {
             type="button"
             onClick={() => {
               soundEngine.playChime(784);
-              showToast('Fluffy Bengaluru cloud puffed!');
+              showToast(t('diorama.cloudToast'));
             }}
-            aria-label="Clickable pixel cloud"
+            aria-label={t('diorama.cloudAria')}
             className="pointer-events-auto absolute cursor-pointer opacity-80 hover:opacity-100 transition-opacity animate-ambient"
             style={{
               top: `${cl.top}px`,
@@ -714,8 +720,8 @@ export function HomeScreen() {
           soundEngine.playChime(880);
           openEcoHub('daily');
         }}
-        title="Paper plane — open Daily Eco Mission"
-        aria-label="Open Daily Mission from paper plane"
+        title={t('diorama.paperPlaneTitle')}
+        aria-label={t('diorama.paperPlaneAria')}
         className="fixed left-0 top-[24%] z-20 cursor-pointer hover:scale-125 transition-transform hidden md:block animate-ambient"
         style={{
           animationName: 'paperPlaneFlight',
@@ -744,13 +750,13 @@ export function HomeScreen() {
             </span>
           </button>
 
-          <nav className="hidden lg:flex items-center gap-4 xl:gap-6 font-pixel-ui text-[11px] text-[#dbe3dc]">
+          <nav className="hidden lg:flex items-center gap-3 xl:gap-5 font-pixel-ui text-[11px] text-[#dbe3dc]">
             <button
               type="button"
               onClick={() => setActivePage('home')}
               className="px-3.5 py-1.5 rounded-lg bg-[#5e5128]/75 border border-[#e6ad3a] text-[#fde68a] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Home
+              {t('nav.home')}
             </button>
             <button
               type="button"
@@ -760,21 +766,21 @@ export function HomeScreen() {
               }}
               className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Explore Campus
+              {t('nav.exploreCampus')}
             </button>
             <button
               type="button"
               onClick={() => navigateToModule('audit_workflow')}
               className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Audit Workflow
+              {t('nav.auditWorkflow')}
             </button>
             <button
               type="button"
               onClick={() => navigateToModule('guidebook')}
               className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Knowledge Base
+              {t('nav.knowledgeBase')}
             </button>
             <button
               type="button"
@@ -782,18 +788,18 @@ export function HomeScreen() {
               className="inline-flex items-center gap-1.5 hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Globe2 className="w-3.5 h-3.5 text-[#7dd3fc]" />
-              Any Campus
+              {t('nav.anyCampus')}
             </button>
             <button
               type="button"
               onClick={() => setAccessModalOpen(true)}
               className="hover:text-[#f7e08a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Access Portal
+              {t('nav.accessPortal')}
             </button>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
             <button
               type="button"
               onClick={() => {
@@ -801,11 +807,11 @@ export function HomeScreen() {
                 const nextSky: SkyMood = themeMode === 'dark' ? 'day' : 'night';
                 setSky(nextSky);
                 soundEngine.playChime(nextSky === 'night' ? 440 : 620);
-                showToast(`Switched to ${nextSky === 'night' ? 'Dark' : 'Light'} Mode`);
+                showToast(nextSky === 'night' ? t('nav.toastDark') : t('nav.toastLight'));
               }}
-              title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              aria-label={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/8 hover:bg-white/15 border border-[#f5e3a3]/28 text-[#e2e8f0] hover:border-[#e6ad3a] transition-colors cursor-pointer"
+              title={themeMode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
+              aria-label={themeMode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/8 hover:bg-white/15 border border-[#f5e3a3]/28 text-[#e2e8f0] hover:border-[#e6ad3a] transition-colors cursor-pointer shrink-0"
             >
               {themeMode === 'dark' ? (
                 <Sun className="w-4 h-4 text-[#facc15]" />
@@ -816,10 +822,10 @@ export function HomeScreen() {
             <button
               type="button"
               onClick={() => setAccessModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-[11px] font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-[11px] font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap shrink-0 max-w-[44vw] sm:max-w-none cursor-pointer"
             >
-              Get Started
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span className="truncate">{t('nav.getStarted')}</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
         </div>
@@ -839,7 +845,7 @@ export function HomeScreen() {
           ) : (
             <Moon className="w-3.5 h-3.5 text-[#bae6fd]" />
           )}
-          {sky.toUpperCase()}
+          {t(`toolbar.sky.${sky}`)}
         </button>
 
         <button
@@ -854,18 +860,42 @@ export function HomeScreen() {
           ) : (
             <CloudRain className="w-3.5 h-3.5 text-[#7dd3fc]" />
           )}
-          {weather.toUpperCase()}
+          {t(`toolbar.weather.${weather}`)}
         </button>
 
         <button
           type="button"
           onClick={toggleSfx}
-          aria-label={sfxOn ? 'Mute sound effects' : 'Enable sound effects'}
+          aria-label={sfxOn ? t('toolbar.muteSfx') : t('toolbar.enableSfx')}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
         >
           {sfxOn ? <Volume2 className="w-3.5 h-3.5 text-[#86efac]" /> : <VolumeX className="w-3.5 h-3.5 text-[#cbd5e1]" />}
-          {sfxOn ? 'SFX ON' : 'SFX OFF'}
+          {sfxOn ? t('toolbar.sfxOn') : t('toolbar.sfxOff')}
         </button>
+
+        {/* Language switcher beside day/sound toggles */}
+        <label
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
+          aria-label={t('toolbar.languageLabel')}
+        >
+          <Languages className="w-3.5 h-3.5 text-[#facc15] shrink-0" />
+          <select
+            value={currentLang}
+            onChange={(e) => {
+              const next = e.target.value as SupportedLanguage;
+              setAppLanguage(next);
+              soundEngine.playChime(660);
+            }}
+            aria-label={t('toolbar.languageLabel')}
+            className="bg-transparent text-[#f3efe0] border-0 p-0 pr-0.5 text-[10px] font-semibold focus:outline-none cursor-pointer"
+          >
+            {SUPPORTED_LANGUAGES.map((lang) => (
+              <option key={lang.code} value={lang.code} className="bg-[#162922] text-[#f3efe0]">
+                {lang.nativeLabel}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <button
           type="button"
@@ -873,13 +903,7 @@ export function HomeScreen() {
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Leaf className="w-3.5 h-3.5 text-[#86efac]" />
-          {season === 'regular'
-            ? 'REGULAR'
-            : season === 'earth_day'
-              ? 'EARTH DAY'
-              : season === 'diwali'
-                ? 'DIWALI'
-                : 'MONSOON'}
+          {t(`toolbar.season.${season}`)}
         </button>
 
         <button
@@ -892,7 +916,7 @@ export function HomeScreen() {
           }`}
         >
           <Compass className="w-3.5 h-3.5 text-[#facc15]" />
-          {tourIndex !== null ? 'STOP' : 'TOUR'}
+          {tourIndex !== null ? t('toolbar.stop') : t('toolbar.tour')}
         </button>
 
         <button
@@ -901,7 +925,7 @@ export function HomeScreen() {
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
-          ECO HUB
+          {t('toolbar.ecoHub')}
         </button>
 
         <button
@@ -913,7 +937,7 @@ export function HomeScreen() {
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#4ade80] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
         >
           <SlidersHorizontal className="w-3.5 h-3.5 text-[#4ade80]" />
-          STUDIO
+          {t('toolbar.studio')}
         </button>
 
         <button
@@ -925,13 +949,13 @@ export function HomeScreen() {
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#7dd3fc] font-pixel-ui text-[10px] shadow-md whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Box className="w-3.5 h-3.5 text-[#7dd3fc]" />
-          3D
+          {t('toolbar.mode3d')}
         </button>
 
         <button
           type="button"
           onClick={() => setLegendOpen(true)}
-          aria-label="Open campus legend"
+          aria-label={t('toolbar.openLegend')}
           className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#162922]/92 border border-[#f5e3a3]/28 text-[#f3efe0] hover:border-[#e6ad3a] shadow-md shrink-0 cursor-pointer"
         >
           <Compass className="w-3.5 h-3.5 text-[#e6ad3a]" />
@@ -939,42 +963,42 @@ export function HomeScreen() {
       </div>
 
       {/* LEFT FLOATING DARK-FOREST HERO CARD */}
-      <section className="fixed top-[92px] sm:top-[100px] left-3 sm:left-8 z-30 w-[calc(100vw-24px)] max-w-[408px] rounded-2xl bg-[#182c24]/92 backdrop-blur-md border border-[#f5e3a3]/24 p-5 sm:p-6 shadow-[0_14px_38px_rgba(0,0,0,0.5)] animate-enter-hero">
+      <section className="fixed top-[122px] sm:top-[100px] left-3 sm:left-8 z-30 w-[calc(100vw-24px)] max-w-[408px] rounded-2xl bg-[#182c24]/92 backdrop-blur-md border border-[#f5e3a3]/24 p-5 sm:p-6 shadow-[0_14px_38px_rgba(0,0,0,0.5)] animate-enter-hero">
         <div className="flex items-center gap-3.5">
           <EarthlyticsLogoBadge size={44} />
-          <div>
+          <div className="min-w-0">
             <h1 className="font-pixel-title text-base sm:text-lg text-[#f7e08a] tracking-wide leading-tight">
               EARTHLYTICS
             </h1>
-            <p className="font-pixel-ui text-[11px] text-[#ebe6d4] mt-1">
-              Explore. Monitor. Conserve.
+            <p className="font-pixel-ui text-[11px] text-[#ebe6d4] mt-1 leading-snug">
+              {t('hero.tagline')}
             </p>
           </div>
         </div>
 
-        <p className="text-[13px] sm:text-sm text-[#dbe3dc] leading-relaxed mt-4">
-          An interactive pixel-art campus sustainability platform uniting building-level resource auditing, conservation tracking, and official Indian government baselines.
+        <p className="text-[13px] sm:text-sm text-[#dbe3dc] leading-relaxed mt-4 break-words">
+          {t('hero.description')}
         </p>
 
-        <div className="mt-5 flex flex-wrap items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={() => {
               soundEngine.playChime(659);
               setActivePage('explore');
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-xs font-bold shadow-[0_2px_0_#7d5a12] transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] font-pixel-ui text-xs font-bold shadow-[0_2px_0_#7d5a12] transition-colors max-w-full cursor-pointer"
           >
-            <Gamepad2 className="w-4 h-4" />
-            Explore Campus
+            <Gamepad2 className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t('hero.exploreCta')}</span>
           </button>
           <button
             type="button"
             onClick={() => navigateToModule('audit_workflow')}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#273d34]/85 hover:bg-[#324d42] border border-[#9db0a5]/45 text-[#f3efe0] font-pixel-ui text-xs transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#273d34]/85 hover:bg-[#324d42] border border-[#9db0a5]/45 text-[#f3efe0] font-pixel-ui text-xs transition-colors max-w-full cursor-pointer"
           >
-            Audit Workflow
-            <ArrowRight className="w-3.5 h-3.5" />
+            <span className="truncate">{t('hero.workflowCta')}</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
           </button>
         </div>
       </section>
@@ -1003,7 +1027,7 @@ export function HomeScreen() {
               className="fixed z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#182c24]/94 border border-[#e6ad3a]/70 text-[#f7f4e8] font-pixel-ui text-[10px] shadow-[0_6px_16px_rgba(0,0,0,0.35)] hover:border-[#facc15] transition-colors whitespace-nowrap cursor-pointer animate-ambient"
             >
               <Icon className={`w-3.5 h-3.5 ${tip.iconColor}`} />
-              {tip.text}
+              {t(`tips.${tip.id}`)}
             </button>
           );
         })}
@@ -1013,8 +1037,8 @@ export function HomeScreen() {
       <button
         type="button"
         onClick={triggerPondSplash}
-        title={metrics.hasWaterAlert ? 'Water alert active — click pond to inspect ripples' : 'Pond healthy — click for splash ripples'}
-        aria-label="Splash pond ripples"
+        title={metrics.hasWaterAlert ? t('diorama.pondAlertTitle') : t('diorama.pondHealthyTitle')}
+        aria-label={t('diorama.pondAria')}
         className={`fixed left-[64%] bottom-[4%] w-[22%] h-[20%] z-10 cursor-pointer rounded-full transition-colors ${
           metrics.hasWaterAlert ? 'bg-amber-900/20' : 'bg-sky-300/5'
         }`}
@@ -1064,7 +1088,7 @@ export function HomeScreen() {
           key={`tree-${i}`}
           type="button"
           onClick={() => triggerLeafBurst(tr.x, tr.y)}
-          title="Click tree for falling leaves"
+          title={t('diorama.treeTitle')}
           aria-label={tr.label}
           className="fixed w-16 h-16 -translate-x-1/2 -translate-y-1/2 z-10 cursor-pointer rounded-full bg-transparent"
           style={{ left: `${tr.x}%`, top: `${tr.y}%` }}
@@ -1149,7 +1173,9 @@ export function HomeScreen() {
                 {plaque.title}
               </div>
               <div className="text-[10px] text-[#cbd5ce] whitespace-nowrap">
-                {alert ? `${alert.resource} spike` : plaque.subtitle}
+                {alert
+                  ? t('plaques.spike', { resource: t(`resources.${alert.resource}`) })
+                  : t(`plaques.${plaque.buildingId}`, { defaultValue: plaque.subtitle })}
               </div>
             </div>
           </button>
@@ -1159,7 +1185,12 @@ export function HomeScreen() {
       {/* 4 CUTE PIXEL GUIDE SPRITES STROLLING & WAVING HELLO */}
       {GUIDE_SPOTS.map((spot, idx) => {
         const isSayingHello = helloTick % GUIDE_SPOTS.length === idx;
-        const greeting = spot.greetings[Math.floor(helloTick / GUIDE_SPOTS.length) % spot.greetings.length];
+        const localizedGreetings = t(`guides.greetings.${spot.id}`, {
+          returnObjects: true,
+          defaultValue: spot.greetings,
+        });
+        const greetingList = Array.isArray(localizedGreetings) ? localizedGreetings : spot.greetings;
+        const greeting = greetingList[Math.floor(helloTick / GUIDE_SPOTS.length) % greetingList.length];
         const patrolAnim = spot.dir === 'right' ? 'guidePatrolRight' : 'guidePatrolLeft';
         const stepAnim = spot.dir === 'right' ? 'guideStepRight' : 'guideStepLeft';
 
@@ -1179,7 +1210,7 @@ export function HomeScreen() {
               animationDelay: `${idx * -1.4}s`,
             }}
             className="fixed z-20 flex flex-col items-center cursor-pointer group animate-ambient"
-            aria-label={`Talk to guide ${spot.label}`}
+            aria-label={t('guides.talkTo', { name: spot.label })}
           >
             {isSayingHello && (
               <div
@@ -1228,7 +1259,7 @@ export function HomeScreen() {
         }}
         style={{ left: '8%', top: '76.5%' }}
         className="fixed z-20 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer group hover:scale-105 transition-transform"
-        aria-label="Open Eco Notice Board"
+        aria-label={t('diorama.openEcoBoard')}
       >
         <svg width="56" height="54" viewBox="0 0 24 24" className="pixelated drop-shadow-[0_4px_4px_rgba(0,0,0,0.55)]" shapeRendering="crispEdges">
           <rect x="2" y="2" width="20" height="16" fill="#5c381f" stroke="#10201a" strokeWidth="1" />
@@ -1241,7 +1272,7 @@ export function HomeScreen() {
           <rect x="16" y="18" width="2" height="4" fill="#3e2615" />
         </svg>
         <span className="mt-0.5 px-2 py-0.5 rounded bg-[#162922]/92 border border-[#e6ad3a]/55 font-pixel-ui text-[9px] text-[#f7f4e8] whitespace-nowrap">
-          ECO BOARD
+          {t('diorama.ecoBoard')}
         </span>
       </button>
 
@@ -1249,7 +1280,7 @@ export function HomeScreen() {
       <button
         type="button"
         onClick={triggerCat}
-        aria-label="Pet campus pixel cat"
+        aria-label={t('diorama.petCat')}
         style={{
           left: '44%',
           top: '76%',
@@ -1262,7 +1293,7 @@ export function HomeScreen() {
       >
         {catMeow && (
           <div className="font-pixel-ui text-[9px] bg-white text-[#10201a] px-2 py-0.5 rounded border border-[#10201a] -mt-6 mb-1 whitespace-nowrap">
-            Meow! ♥
+            {t('diorama.meow')}
           </div>
         )}
         <svg width="30" height="22" viewBox="0 0 15 11" className="pixelated drop-shadow-md" shapeRendering="crispEdges">
@@ -1289,8 +1320,8 @@ export function HomeScreen() {
               collectOrb(orb.id);
               soundEngine.playOrb();
             }}
-            aria-label={`Collect ${orb.label}`}
-            title="Collect hidden Eco Orb"
+            aria-label={orb.label}
+            title={t('diorama.orbTitle')}
             style={{
               left: `${orb.x}%`,
               top: `${orb.y}%`,
@@ -1340,34 +1371,34 @@ export function HomeScreen() {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#162922]/94 border border-[#f5e3a3]/25 text-[#f7f4e8] font-mono-tabular text-xs font-semibold shadow-lg hover:border-[#e6ad3a] cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#facc15]" />
-            {metrics.score}% Score
+            {t('footer.score', { score: metrics.score })}
           </button>
           <button
             type="button"
             onClick={() => navigateToModule('war_room')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0b1b15]/95 border border-[#4ade80]/55 text-[#4ade80] font-pixel-ui text-[10px] font-bold shadow-lg hover:border-[#facc15] hover:text-[#facc15] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0b1b15]/95 border border-[#4ade80]/55 text-[#4ade80] font-pixel-ui text-[10px] font-bold shadow-lg hover:border-[#facc15] hover:text-[#facc15] cursor-pointer whitespace-nowrap"
           >
             <Radio className="w-3.5 h-3.5 animate-pulse" />
-            War Room
+            {t('footer.warRoom')}
           </button>
           <button
             type="button"
             onClick={() => navigateToModule('guidebook')}
             className="hidden xl:inline text-[11px] text-[#f3efe0] underline decoration-[#facc15]/60 underline-offset-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ml-1 hover:text-[#facc15] cursor-pointer"
           >
-            Govt sources: CEA · BEE · CPHEEO · CPCB
+            {t('footer.govtSources')}
           </button>
         </div>
 
-        <div className="pointer-events-auto flex flex-col items-end gap-2">
+        <div className="pointer-events-auto flex flex-col items-end gap-2 max-w-full">
           <button
             type="button"
             onClick={() => setLegendOpen(true)}
-            aria-label="Open campus compass and legend"
+            aria-label={t('footer.openCompass')}
             className="w-12 h-12 rounded-full bg-[#162922]/94 border-2 border-[#e6ad3a] shadow-[0_6px_18px_rgba(0,0,0,0.45)] flex items-center justify-center relative cursor-pointer hover:scale-105 transition-transform"
           >
             <span className="absolute -top-2 font-pixel-ui text-[8px] text-[#f7e08a] drop-shadow-[0_1px_1px_#000]">
-              N
+              {t('footer.north')}
             </span>
             <svg
               width="26"
@@ -1394,32 +1425,39 @@ export function HomeScreen() {
             const dockIds = ['eco', 'wattson', 'aqua', 'recy'] as const;
             const dockActiveId = dockIds[(helloTick + 2) % dockIds.length];
             const dockSpot = GUIDE_SPOTS.find((g) => g.id === dockActiveId) ?? GUIDE_SPOTS[2];
+            const localizedDockGreetings = t(`guides.greetings.${dockSpot.id}`, {
+              returnObjects: true,
+              defaultValue: dockSpot.greetings,
+            });
+            const dockGreetingList = Array.isArray(localizedDockGreetings)
+              ? localizedDockGreetings
+              : dockSpot.greetings;
             const dockGreeting =
-              dockSpot.greetings[Math.floor((helloTick + 2) / dockIds.length) % dockSpot.greetings.length];
+              dockGreetingList[Math.floor((helloTick + 2) / dockIds.length) % dockGreetingList.length];
 
             return (
-              <div className="flex flex-col items-end gap-1.5">
+              <div className="flex flex-col items-end gap-1.5 max-w-full">
                 <button
                   key={`dock-hello-${helloTick}`}
                   type="button"
                   onClick={() => openGuideById(dockActiveId)}
-                  className="relative inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#fefce8] text-[#10201a] border-2 border-[#10201a] shadow-[0_3px_0_rgba(16,32,26,0.45)] font-pixel-ui text-[9px] font-bold whitespace-nowrap cursor-pointer hover:bg-[#fef08a] transition-colors animate-ambient"
+                  className="relative inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#fefce8] text-[#10201a] border-2 border-[#10201a] shadow-[0_3px_0_rgba(16,32,26,0.45)] font-pixel-ui text-[9px] font-bold whitespace-nowrap max-w-[92vw] overflow-hidden cursor-pointer hover:bg-[#fef08a] transition-colors animate-ambient"
                   style={{
                     animationName: 'dockHelloPop',
                     animationDuration: '3.3s',
                     animationTimingFunction: 'ease-in-out',
                     animationFillMode: 'both',
                   }}
-                  aria-label={`Open greeting from ${dockSpot.label}`}
+                  aria-label={t('guides.openGreeting', { name: dockSpot.label })}
                 >
-                  <span className="text-[#1b4d3a]">{dockSpot.label}:</span>
-                  <span>{dockGreeting}</span>
+                  <span className="text-[#1b4d3a] shrink-0">{dockSpot.label}:</span>
+                  <span className="truncate">{dockGreeting}</span>
                   <span className="absolute right-8 -bottom-1.5 w-2.5 h-2.5 bg-[#fefce8] border-r-2 border-b-2 border-[#10201a] rotate-45" />
                 </button>
 
                 <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#162922]/94 border border-[#f5e3a3]/28 shadow-[0_8px_26px_rgba(0,0,0,0.45)] overflow-x-auto max-w-[92vw]">
                   <span className="font-pixel-ui text-[10px] text-[#f7e08a] pr-1 whitespace-nowrap">
-                    GUIDES
+                    {t('guides.dockLabel')}
                   </span>
                   {dockIds.map((gId, idx) => {
                     const isSpeaking = gId === dockActiveId;
@@ -1463,17 +1501,19 @@ export function HomeScreen() {
           <div className="pointer-events-auto w-full max-w-lg">
             <EarthPopupFrame
               inline
-              kicker="CAMPUS GUIDE"
+              kicker={t('popups.guide.kicker')}
               title={activeGuide.name}
               subtitle={activeGuide.title}
               icon={<GuidePixelSprite guideId={activeGuide.id} size={26} headOnly />}
               onClose={() => setActiveGuide(null)}
-              closeLabel="Close guide card"
+              closeLabel={t('popups.guide.closeLabel')}
               maxWidthClass="max-w-lg"
               bodyClassName="p-5 space-y-3.5"
               footer={
                 <>
-                  <span className="text-xs text-[#4b5f54]">Meet {activeGuide.name} inside the campus map</span>
+                  <span className="text-xs text-[#4b5f54]">
+                    {t('popups.guide.meetText', { name: activeGuide.name })}
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1482,13 +1522,13 @@ export function HomeScreen() {
                     }}
                     className="font-pixel-ui text-[10px] px-3.5 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
                   >
-                    Meet in Explore Campus
+                    {t('popups.guide.meetCta')}
                   </button>
                 </>
               }
             >
               <p className="text-[14px] text-[#1e2f26] leading-relaxed">{activeGuide.greeting}</p>
-              <EarthPopupFocusBox label="Sustainability Tip">
+              <EarthPopupFocusBox label={t('popups.guide.tipLabel')}>
                 {activeGuide.tips[0]}
               </EarthPopupFocusBox>
             </EarthPopupFrame>
@@ -1499,7 +1539,13 @@ export function HomeScreen() {
       {/* INFO-ONLY Building Overview Card */}
       {infoBuilding && (
         <EarthPopupFrame
-          kicker={infoBuilding.category === 'garden' ? 'OPEN AIR ZONE' : infoBuilding.isConcept ? 'PROPOSED CONCEPT STATION' : `${infoBuilding.code} · CAMPUS BLOCK`}
+          kicker={
+            infoBuilding.category === 'garden'
+              ? t('popups.building.openAirKicker')
+              : infoBuilding.isConcept
+                ? t('popups.building.conceptKicker')
+                : t('popups.building.blockKicker', { code: infoBuilding.code })
+          }
           title={infoBuilding.name}
           subtitle={infoBuilding.interiorRooms.slice(0, 2).join(' & ')}
           icon={<Building2 className="w-5 h-5" />}
@@ -1507,7 +1553,7 @@ export function HomeScreen() {
             setInfoBuilding(null);
             setTourIndex(null);
           }}
-          closeLabel="Close building overview"
+          closeLabel={t('popups.building.closeLabel')}
           maxWidthClass="max-w-[580px]"
           bodyClassName="p-5 sm:p-6 space-y-4"
           footer={
@@ -1519,20 +1565,20 @@ export function HomeScreen() {
                     onClick={() => setTourIndex((tourIndex - 1 + TOUR_STOPS.length) % TOUR_STOPS.length)}
                     className="font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#f4faf3] border border-[#9db4a4] text-[#1e2f26] hover:border-[#1b4d3a] cursor-pointer"
                   >
-                    Prev
+                    {t('popups.building.prev')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setTourIndex((tourIndex + 1) % TOUR_STOPS.length)}
                     className="font-pixel-ui text-[10px] px-3 py-1.5 rounded-lg bg-[#e6ad3a] text-[#10201a] border border-[#7d5a12] font-bold cursor-pointer"
                   >
-                    Next Stop
+                    {t('popups.building.nextStop')}
                   </button>
                 </div>
               ) : (
-                <span className="text-xs text-[#4b5f54]">Open Explore Campus for full live metrics</span>
+                <span className="text-xs text-[#4b5f54]">{t('popups.building.exploreHint')}</span>
               )}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 {anomalyByBuilding.has(infoBuilding.id) && (
                   <button
                     type="button"
@@ -1543,7 +1589,7 @@ export function HomeScreen() {
                     }}
                     className="font-pixel-ui text-[10px] px-3 py-2 rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] text-white border border-[#10201a] cursor-pointer"
                   >
-                    Fix in War Room
+                    {t('popups.building.fixWarRoom')}
                   </button>
                 )}
                 <button
@@ -1555,7 +1601,7 @@ export function HomeScreen() {
                   }}
                   className="font-pixel-ui text-[10px] px-4 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
                 >
-                  Enter Campus
+                  {t('popups.building.enterCampus')}
                 </button>
               </div>
             </>
@@ -1568,18 +1614,20 @@ export function HomeScreen() {
                 ? infoBuilding.interiorRooms.slice(0, 4)
                 : [
                     ...infoBuilding.interiorRooms,
-                    'Natural daylight & ventilation',
-                    'Waste segregation access',
-                    'Campus eco signage zone',
+                    ...(t('popups.building.defaultItems', { returnObjects: true }) as string[]),
                   ].slice(0, 4)
             }
           />
-          <EarthPopupFocusBox label="Sustainability Focus">
+          <EarthPopupFocusBox label={t('popups.building.focusLabel')}>
             {infoBuilding.isConcept
-              ? 'Proposed concept kiosk designed to model future solar, rainwater harvesting, and waste-sorting workflows on the ABBS green lawns.'
+              ? t('popups.building.conceptFocus')
               : infoBuilding.category === 'garden'
-                ? 'Healthy green cover supports local biodiversity, naturally cools surrounding pathways, and encourages outdoor community gatherings.'
-                : `Resource auditing tracks electricity, water, and waste efficiency across ${infoBuilding.name} (${infoBuilding.floors} floor${infoBuilding.floors === 1 ? '' : 's'}, ${infoBuilding.floorAreaSqm.toLocaleString()} sq m) to guide campus conservation targets.`}
+                ? t('popups.building.gardenFocus')
+                : t('popups.building.defaultFocus', {
+                    name: infoBuilding.name,
+                    floors: infoBuilding.floors,
+                    area: infoBuilding.floorAreaSqm.toLocaleString(),
+                  })}
           </EarthPopupFocusBox>
         </EarthPopupFrame>
       )}
@@ -1587,28 +1635,28 @@ export function HomeScreen() {
       {/* Wooden Eco Notice Board Popup */}
       {noticeOpen && (
         <EarthPopupFrame
-          kicker="CAMPUS BULLETIN"
-          title="ABBS Eco Notice Board"
-          subtitle="Interactive Diorama Hints & Activities"
+          kicker={t('popups.notice.kicker')}
+          title={t('popups.notice.title')}
+          subtitle={t('popups.notice.subtitle')}
           icon={<Leaf className="w-5 h-5" />}
           onClose={() => setNoticeOpen(false)}
-          closeLabel="Close notice board"
+          closeLabel={t('popups.notice.closeLabel')}
           maxWidthClass="max-w-[540px]"
           bodyClassName="p-5 sm:p-6 space-y-4"
         >
           <p className="text-[14px] text-[#1e2f26] leading-relaxed">
-            Explore the sunlit ABBS courtyard, discover interactive secrets, and track your sustainability progress right from the Home diorama.
+            {t('popups.notice.intro')}
           </p>
           <EarthPopupCheckGrid
             items={[
-              `Collect 5 hidden Eco Orbs (${ecoProgress.orbsFound.length}/5 found)`,
-              'Click strolling guides to read eco tips',
-              'Switch Monsoon to Sunny for a rainbow',
-              'Click bottom resource pills for dashboards',
+              t('popups.notice.itemOrbs', { found: ecoProgress.orbsFound.length }),
+              t('popups.notice.itemGuides'),
+              t('popups.notice.itemRainbow'),
+              t('popups.notice.itemPills'),
             ]}
           />
-          <EarthPopupFocusBox label="Daily Mission">
-            Click the drifting paper plane in the sky or open the Eco Hub to complete today&apos;s sustainability mission and build your streak.
+          <EarthPopupFocusBox label={t('popups.notice.missionLabel')}>
+            {t('popups.notice.missionBody')}
           </EarthPopupFocusBox>
         </EarthPopupFrame>
       )}
@@ -1616,28 +1664,23 @@ export function HomeScreen() {
       {/* Legend & Compass Popup */}
       {legendOpen && (
         <EarthPopupFrame
-          kicker="ORIENTATION GUIDE"
-          title="Campus Legend & Compass"
-          subtitle="Quick Map Key for Earthlytics Diorama"
+          kicker={t('popups.legend.kicker')}
+          title={t('popups.legend.title')}
+          subtitle={t('popups.legend.subtitle')}
           icon={<Compass className="w-5 h-5" />}
           onClose={() => setLegendOpen(false)}
-          closeLabel="Close legend"
+          closeLabel={t('popups.legend.closeLabel')}
           maxWidthClass="max-w-[520px]"
           bodyClassName="p-5 sm:p-6 space-y-4"
         >
           <p className="text-[14px] text-[#1e2f26] leading-relaxed">
-            Every marker on the ABBS campus diorama is interactive. Click items below to learn, explore, or inspect sustainability records.
+            {t('popups.legend.intro')}
           </p>
           <EarthPopupCheckGrid
-            items={[
-              'Building Plaques: info-only overviews',
-              'Sky Tip Pills: quick Eco Hub shortcuts',
-              'Guide Sprites: Eco, Wattson, Aqua & Recy',
-              'Glowing Squares: hidden scavenger orbs',
-            ]}
+            items={t('popups.legend.items', { returnObjects: true }) as string[]}
           />
-          <EarthPopupFocusBox label="Live Resource Strip">
-            The bottom-left metric pills summarize current campus demo figures and link straight into Electricity, Water, Waste, and Overview dashboards.
+          <EarthPopupFocusBox label={t('popups.legend.stripLabel')}>
+            {t('popups.legend.stripBody')}
           </EarthPopupFocusBox>
         </EarthPopupFrame>
       )}

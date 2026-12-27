@@ -1,0 +1,163 @@
+{
+  "nav": {
+    "home": "Home",
+    "exploreCampus": "Explore Campus",
+    "auditWorkflow": "Audit Workflow",
+    "knowledgeBase": "Knowledge Base",
+    "anyCampus": "Any Campus",
+    "accessPortal": "Access Portal",
+    "getStarted": "Get Started",
+    "switchToLight": "Switch to Light Mode",
+    "switchToDark": "Switch to Dark Mode",
+    "toastLight": "Switched to Light Mode",
+    "toastDark": "Switched to Dark Mode"
+  },
+  "toolbar": {
+    "sky": {
+      "day": "DAY",
+      "sunset": "SUNSET",
+      "night": "NIGHT"
+    },
+    "weather": {
+      "sunny": "SUNNY",
+      "breezy": "BREEZY",
+      "monsoon": "MONSOON"
+    },
+    "sfxOn": "SFX ON",
+    "sfxOff": "SFX OFF",
+    "muteSfx": "Mute sound effects",
+    "enableSfx": "Enable sound effects",
+    "toastSfxOn": "Ambient chimes enabled",
+    "toastSfxOff": "Sound muted",
+    "season": {
+      "regular": "REGULAR",
+      "earth_day": "EARTH DAY",
+      "diwali": "DIWALI",
+      "monsoon_fest": "MONSOON"
+    },
+    "tour": "TOUR",
+    "stop": "STOP",
+    "ecoHub": "ECO HUB",
+    "studio": "STUDIO",
+    "mode3d": "3D",
+    "openLegend": "Open campus legend",
+    "languageLabel": "Language"
+  },
+  "hero": {
+    "tagline": "Explore. Monitor. Conserve.",
+    "description": "An interactive pixel-art campus sustainability platform uniting building-level resource auditing, conservation tracking, and official Indian government baselines.",
+    "exploreCta": "Explore Campus",
+    "workflowCta": "Audit Workflow"
+  },
+  "tips": {
+    "ac": "TIP: SET AC TO 24°C",
+    "bottle": "TIP: REFILL YOUR BOTTLE",
+    "waste": "TIP: SORT WET & DRY WASTE",
+    "paper": "TIP: SAVE PAPER: PRINT 2-SIDED"
+  },
+  "plaques": {
+    "caf": "Cafeteria",
+    "adm": "Administrative Block",
+    "lib": "Library",
+    "ary": "Academic Block",
+    "rat": "Green Campus",
+    "wtk": "Water Facility",
+    "spike": "{{resource}} spike"
+  },
+  "resources": {
+    "electricity": "electricity",
+    "water": "water",
+    "waste": "waste"
+  },
+  "guides": {
+    "dockLabel": "GUIDES",
+    "talkTo": "Talk to guide {{name}}",
+    "openGreeting": "Open greeting from {{name}}",
+    "greetings": {
+      "recy": ["Hello! Sort waste!", "Hi! Reduce & reuse!"],
+      "wattson": ["Hello! AC at 24°C!", "Hey! Save energy!"],
+      "eco": ["Hello! Welcome!", "Hi, Explorer!"],
+      "aqua": ["Hello! Save water!", "Hi! Refill bottle!"]
+    }
+  },
+  "diorama": {
+    "ecoBoard": "ECO BOARD",
+    "openEcoBoard": "Open Eco Notice Board",
+    "petCat": "Pet campus pixel cat",
+    "meow": "Meow! ♥",
+    "cloudToast": "Fluffy Bengaluru cloud puffed!",
+    "cloudAria": "Clickable pixel cloud",
+    "paperPlaneTitle": "Paper plane — open Daily Eco Mission",
+    "paperPlaneAria": "Open Daily Mission from paper plane",
+    "pondHealthyTitle": "Pond healthy — click for splash ripples",
+    "pondAlertTitle": "Water alert active — click pond to inspect ripples",
+    "pondAria": "Splash pond ripples",
+    "treeTitle": "Click tree for falling leaves",
+    "orbTitle": "Collect hidden Eco Orb",
+    "anomalyHazeTitle": "Elevated campus anomalies creating warm amber haze"
+  },
+  "footer": {
+    "score": "{{score}}% Score",
+    "warRoom": "War Room",
+    "govtSources": "Govt sources: CEA · BEE · CPHEEO · CPCB",
+    "openCompass": "Open campus compass and legend",
+    "north": "N"
+  },
+  "popups": {
+    "guide": {
+      "kicker": "CAMPUS GUIDE",
+      "closeLabel": "Close guide card",
+      "meetText": "Meet {{name}} inside the campus map",
+      "meetCta": "Meet in Explore Campus",
+      "tipLabel": "Sustainability Tip"
+    },
+    "building": {
+      "openAirKicker": "OPEN AIR ZONE",
+      "conceptKicker": "PROPOSED CONCEPT STATION",
+      "blockKicker": "{{code}} · CAMPUS BLOCK",
+      "closeLabel": "Close building overview",
+      "prev": "Prev",
+      "nextStop": "Next Stop",
+      "exploreHint": "Open Explore Campus for full live metrics",
+      "fixWarRoom": "Fix in War Room",
+      "enterCampus": "Enter Campus",
+      "focusLabel": "Sustainability Focus",
+      "defaultItems": [
+        "Natural daylight & ventilation",
+        "Waste segregation access",
+        "Campus eco signage zone"
+      ],
+      "conceptFocus": "Proposed concept kiosk designed to model future solar, rainwater harvesting, and waste-sorting workflows on the ABBS green lawns.",
+      "gardenFocus": "Healthy green cover supports local biodiversity, naturally cools surrounding pathways, and encourages outdoor community gatherings.",
+      "defaultFocus": "Resource auditing tracks electricity, water, and waste efficiency across {{name}} ({{floors}} floor(s), {{area}} sq m) to guide campus conservation targets."
+    },
+    "notice": {
+      "kicker": "CAMPUS BULLETIN",
+      "title": "ABBS Eco Notice Board",
+      "subtitle": "Interactive Diorama Hints & Activities",
+      "closeLabel": "Close notice board",
+      "intro": "Explore the sunlit ABBS courtyard, discover interactive secrets, and track your sustainability progress right from the Home diorama.",
+      "itemOrbs": "Collect 5 hidden Eco Orbs ({{found}}/5 found)",
+      "itemGuides": "Click strolling guides to read eco tips",
+      "itemRainbow": "Switch Monsoon to Sunny for a rainbow",
+      "itemPills": "Click bottom resource pills for dashboards",
+      "missionLabel": "Daily Mission",
+      "missionBody": "Click the drifting paper plane in the sky or open the Eco Hub to complete today's sustainability mission and build your streak."
+    },
+    "legend": {
+      "kicker": "ORIENTATION GUIDE",
+      "title": "Campus Legend & Compass",
+      "subtitle": "Quick Map Key for Earthlytics Diorama",
+      "closeLabel": "Close legend",
+      "intro": "Every marker on the ABBS campus diorama is interactive. Click items below to learn, explore, or inspect sustainability records.",
+      "items": [
+        "Building Plaques: info-only overviews",
+        "Sky Tip Pills: quick Eco Hub shortcuts",
+        "Guide Sprites: Eco, Wattson, Aqua & Recy",
+        "Glowing Squares: hidden scavenger orbs"
+      ],
+      "stripLabel": "Live Resource Strip",
+      "stripBody": "The bottom-left metric pills summarize current campus demo figures and link straight into Electricity, Water, Waste, and Overview dashboards."
+    }
+  }
+}
