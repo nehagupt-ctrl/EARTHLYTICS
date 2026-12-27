@@ -19,7 +19,6 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { GOV_REFERENCE_MAP } from '../../data/govReferences';
 import {
@@ -84,7 +83,6 @@ export function ResourceAuditWorkflow() {
   } = useEarthlytics();
 
   const [step, setStep] = useState<WorkflowStep>(1);
-  const { t } = useTranslation();
 
   const months = useMemo(() => [...new Set(logs.map((l) => l.month))].sort(), [logs]);
   const [selectedMonth, setSelectedMonth] = useState<string>(months[months.length - 1] || '2026-12');
@@ -375,10 +373,12 @@ export function ResourceAuditWorkflow() {
             Campus Resource Audit &amp; Conservation Tracking · Demo Evidence (Illustrative)
           </p>
           <h1 className="text-2xl font-bold text-[#10201a] mt-0.5 text-balance">
-            {t('platform.workflow.title')}
+            Resource Audit Workflow
           </h1>
           <p className="text-sm text-[#52635b] mt-1 leading-relaxed">
-            {t('platform.workflow.subtitle')}
+            Replace separate electricity, water, and waste spreadsheets with one simple 4-step workflow:
+            standardize monthly records, normalize fairly, assign tasks, and download a plain-English
+            before-and-after report.
           </p>
         </div>
 
@@ -398,7 +398,7 @@ export function ResourceAuditWorkflow() {
             }
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] whitespace-nowrap cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" /> {t('platform.workflow.downloadPdf')}
+            <Download className="w-3.5 h-3.5" /> Download Simple PDF
           </button>
           <button
             type="button"
@@ -414,7 +414,7 @@ export function ResourceAuditWorkflow() {
             }
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] text-[#10201a] rounded-lg hover:border-[#1b4d3a] whitespace-nowrap cursor-pointer"
           >
-            {t('platform.workflow.downloadHtml')}
+            Download HTML
           </button>
           <button
             type="button"
@@ -461,10 +461,10 @@ export function ResourceAuditWorkflow() {
                   active ? 'text-[#facc15]' : 'text-[#1b4d3a]'
                 }`}
               >
-                {t(`platform.workflow.steps.${s.id}.short`, { defaultValue: s.short })}
+                {s.short}
               </div>
               <div className={`text-[11px] mt-0.5 truncate ${active ? 'text-[#d9e2dc]' : 'text-[#52635b]'}`}>
-                {t(`platform.workflow.steps.${s.id}.subtitle`, { defaultValue: s.subtitle })}
+                {s.subtitle}
               </div>
             </button>
           );

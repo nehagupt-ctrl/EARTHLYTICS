@@ -1,39 +1,17 @@
-import { useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EarthlyticsProvider, useEarthlytics } from './context/EarthlyticsContext';
 import { HomeScreen } from './components/HomeScreen';
 import { CampusExplorer } from './components/CampusExplorer';
 import { PlatformShell } from './components/platform/PlatformShell';
-import { PublicScorecardView } from './components/platform/PublicScorecardView';
-import { MobileFieldAuditMode } from './components/field/MobileFieldAuditMode';
 import { BuildingTerminal } from './components/BuildingTerminal';
 import { EcoHubModal } from './components/EcoHubModal';
 import { AccessPortalModal } from './components/AccessPortalModal';
+import { QuickSpotModal } from './components/QuickSpotModal';
+import { KioskWallView } from './components/KioskWallView';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 
 function EarthlyticsRouter() {
   const { activePage, toast } = useEarthlytics();
-  const [standaloneScorecard, setStandaloneScorecard] = useState<boolean>(() => {
-    try {
-      return new URLSearchParams(window.location.search).get('scorecard') === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  if (standaloneScorecard) {
-    return (
-      <PublicScorecardView
-        standalone
-        onExitStandalone={() => {
-          const url = new URL(window.location.href);
-          url.searchParams.delete('scorecard');
-          window.history.replaceState({}, '', url.toString());
-          setStandaloneScorecard(false);
-        }}
-      />
-    );
-  }
 
   return (
     <>
@@ -41,11 +19,12 @@ function EarthlyticsRouter() {
       {activePage === 'home' && <HomeScreen />}
       {activePage === 'explore' && <CampusExplorer />}
       {activePage === 'platform' && <PlatformShell />}
-      {activePage === 'field_mode' && <MobileFieldAuditMode />}
+      {activePage === 'kiosk' && <KioskWallView />}
 
       <BuildingTerminal />
       <EcoHubModal />
       <AccessPortalModal />
+      <QuickSpotModal />
 
       {toast && (
         <div

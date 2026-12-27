@@ -8,14 +8,13 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
-import { Download, Plus } from 'lucide-react';
+import { Download, Plus, Upload } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
-import { exportAuditExcel } from '../../lib/exports';
-import { CsvMeterImportCard } from './CsvMeterImportCard';
+import { exportAuditExcel, parseResourceImportFile } from '../../lib/exports';
 import type { ResourceType } from '../../types/earthlytics';
 
 export function ResourceAuditView({ mode }: { mode: ResourceType | 'data_manager' }) {
-  const { buildings, logs, tasks, roleMode, addOrUpdateAuditLog, showToast } = useEarthlytics();
+  const { buildings, logs, tasks, roleMode, addOrUpdateAuditLog, bulkImportLogs, showToast } = useEarthlytics();
   const months = useMemo(() => [...new Set(logs.map((l) => l.month))].sort(), [logs]);
   const [selectedMonth, setSelectedMonth] = useState<string>(months[months.length - 1] || '2026-12');
   const [resourceFilter, setResourceFilter] = useState<ResourceType>(mode === 'data_manager' ? 'electricity' : mode);
@@ -26,6 +25,7 @@ export function ResourceAuditView({ mode }: { mode: ResourceType | 'data_manager
   const [formResource, setFormResource] = useState<ResourceType>(mode === 'data_manager' ? 'electricity' : mode);
   const [formValue, setFormValue] = useState('');
   const [formNotes, setFormNotes] = useState('');
+  const [importStatus, setImportStatus] = useState<string | null>(null);
 
   const activeResource: ResourceType = mode === 'data_manager' ? resourceFilter : mode;
   const unit = activeResource === 'electricity' ? 'kWh' : activeResource === 'water' ? 'kL' : 'kg';
@@ -63,6 +63,28 @@ export function ResourceAuditView({ mode }: { mode: ResourceType | 'data_manager
     });
     setFormValue('');
     setFormNotes('');
+  };
+
+  const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const rows = await parseResourceImportFile(file);
+      if (rows.length === 0) {
+        setImportStatus('No valid rows found. Expected columns: BuildingCode, Month (YYYY-MM), Resource, Value.');
+        return;
+      }
+      const imported = await bulkImportLogs(rows);
+      setImportStatus(`Successfully imported ${imported} readings from ${file.name}.`);
+    } catch (err) {
+      setImportStatus(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not parse file. Upload a valid .csv or .xlsx workbook.'
+      );
+    } finally {
+      e.target.value = '';
+    }
   };
 
   return (
@@ -206,7 +228,23 @@ export function ResourceAuditView({ mode }: { mode: ResourceType | 'data_manager
             </button>
           </form>
 
-          <CsvMeterImportCard />
+          <div className="bg-white border border-[#d9e2dc] rounded-xl p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-bold text-[#10201a] mb-2">
+                <Upload className="w-4 h-4 text-[#145b68]" /> Bulk CSV / Excel Import
+              </div>
+              <p className="text-xs text-[#52635b] leading-relaxed">
+                Upload a <span className="font-mono-tabular">.csv</span> or <span className="font-mono-tabular">.xlsx</span> spreadsheet with columns{' '}
+                <span className="font-mono-tabular text-[#10201a]">BuildingCode, Month, Resource, Value, Notes</span>.
+                Values are validated before merging into live charts.
+              </p>
+            </div>
+            <label className="inline-flex items-center justify-center gap-2 px-4 py-3 border-2 border-dashed border-[#1b4d3a]/40 bg-[#f6f8f5] rounded-lg text-xs font-semibold text-[#1b4d3a] hover:bg-[#e8efe9] cursor-pointer">
+              <Upload className="w-4 h-4" /> Choose CSV or Excel Workbook
+              <input type="file" accept=".csv,.xlsx" onChange={handleFileImport} className="sr-only" />
+            </label>
+            {importStatus && <div className="text-xs text-[#10201a] bg-[#e8efe9] px-3 py-2 rounded">{importStatus}</div>}
+          </div>
         </div>
       )}
 

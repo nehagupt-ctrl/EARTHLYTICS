@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -9,82 +9,50 @@ import {
   CartesianGrid,
 } from 'recharts';
 import {
+  AlertCircle,
   AlertTriangle,
   Award,
-  BadgeCheck,
   BarChart3,
-  BatteryCharging,
   Bell,
   BookOpen,
   Bot,
-  Box,
-  Briefcase,
   Building2,
-  Calculator,
-  CalendarDays,
-  Car,
+  CheckCircle2,
   CheckSquare,
   ClipboardCheck,
-  CloudRain,
   Compass,
   Droplets,
   FileScan,
   FileSpreadsheet,
   FileText,
-  Flame,
   Gauge,
-  Gift,
-  GitCompareArrows,
-  Globe2,
   History,
   Home,
   Inbox,
-  Languages,
   LayoutDashboard,
   Leaf,
-  Lock,
-  Megaphone,
   Menu,
-  MonitorPlay,
-  Moon,
-  Printer,
   QrCode,
   Radio,
   Recycle,
-  Scale,
-  Search,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  Smartphone,
   Sparkles,
   Sun,
   TrendingUp,
   Trophy,
+  Tv,
   Upload,
   Users,
-  Utensils,
-  Wallet,
   X,
   Zap,
-  ZapOff,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
-import { setAppLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../i18n';
+import { getSpotIssueMeta } from '../../lib/campusExperience';
+import { APP_LANGUAGES } from '../../lib/i18n';
 import { exportAuditExcel, exportAuditPdf } from '../../lib/exports';
-import {
-  ALL_PLATFORM_MODULES,
-  ROLE_CONFIG,
-  canAccessModule,
-  getRequiredRoleForModule,
-} from '../../lib/rolePermissions';
 import { summarizeReviewCounts, buildUnifiedReviewInbox } from '../../lib/reviewQueue';
-import {
-  AdminHomeDashboard,
-  StudentHomeDashboard,
-  ViewerHomeDashboard,
-} from './RoleDashboards';
 import { ResourceAuditView } from './ResourceAuditView';
 import { ResourceAuditWorkflow } from './ResourceAuditWorkflow';
 import { BillScannerPanel } from './BillScannerPanel';
@@ -97,32 +65,8 @@ import { FacultyReviewInbox } from './FacultyReviewInbox';
 import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
 import { CampusSiteMap } from './CampusSiteMap';
-import { BoardBriefView } from './BoardBriefView';
-import { ApprovalQueueView } from './ApprovalQueueView';
-import { AuditDigestView } from './AuditDigestView';
-import { CampusHeatmapView } from './CampusHeatmapView';
-import { CampusTwin3DView } from './CampusTwin3DView';
-import { CapexPlannerView } from './CapexPlannerView';
-import { CarbonLedgerView } from './CarbonLedgerView';
-import { EcoCampaignsView } from './EcoCampaignsView';
-import { ImpactStudioView } from './ImpactStudioView';
-import { LobbyKioskView } from './LobbyKioskView';
-import { TariffOptimizerView } from './TariffOptimizerView';
-import { GeneralCampusWorkspace } from '../anycampus/GeneralCampusWorkspace';
-import { CommandPaletteModal } from './CommandPaletteModal';
-import { BengaluruWeatherWidget } from './BengaluruWeatherWidget';
-import { QrSignageStudioView } from './QrSignageStudioView';
-import { PowerDownChallengeView } from './PowerDownChallengeView';
-import { CalendarTariffSimulatorView } from './CalendarTariffSimulatorView';
-import { PublicScorecardView } from './PublicScorecardView';
-import { EcoRewardsDeskView } from './EcoRewardsDeskView';
-import { WaterSourceSimulatorView } from './WaterSourceSimulatorView';
-import { BillReconciliationView } from './BillReconciliationView';
-import { MultiCampusBenchmarkView } from './MultiCampusBenchmarkView';
-import { CanteenWasteTrackerView } from './CanteenWasteTrackerView';
-import { MobilityPlannerView } from './MobilityPlannerView';
-import { SolarBatterySimulatorView } from './SolarBatterySimulatorView';
-import { WarRoomView } from './WarRoomView';
+import { GreenGradePostersPanel } from './GreenGradePostersPanel';
+import { CampusWrappedModal } from './CampusWrappedModal';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -131,18 +75,11 @@ const NAV_GROUPS: Array<{
   items: Array<{ id: PlatformModule; label: string; icon: typeof LayoutDashboard }>;
 }> = [
   {
-    title: 'Campus & Executive',
+    title: 'Campus',
     items: [
       { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
-      { id: 'board_brief', label: 'Executive Board Brief', icon: Briefcase },
-      { id: 'war_room', label: 'War Room Command', icon: Radio },
-      { id: 'campus_3d', label: '3D Campus Twin', icon: Box },
-      { id: 'heatmap', label: 'Thermal & Load Heatmap', icon: Flame },
-      { id: 'kiosk', label: 'Lobby Kiosk Display', icon: MonitorPlay },
-      { id: 'public_scorecard', label: 'Public Scorecard', icon: BadgeCheck },
+      { id: 'green_grades', label: 'Building Green Grades', icon: Award },
       { id: 'buildings', label: 'Building Management', icon: Building2 },
-      { id: 'general_campus', label: 'Any-Campus Workspace', icon: Globe2 },
-      { id: 'multi_campus_bench', label: 'Multi-Campus Benchmark', icon: GitCompareArrows },
     ],
   },
   {
@@ -150,48 +87,33 @@ const NAV_GROUPS: Array<{
     items: [
       { id: 'audit_workflow', label: 'Audit Workflow', icon: ClipboardCheck },
       { id: 'review_inbox', label: 'Faculty Review Inbox', icon: Inbox },
-      { id: 'approvals', label: 'Field Approval Queue', icon: ShieldCheck },
       { id: 'bill_scanner', label: 'Bill Scanner (OCR)', icon: FileScan },
-      { id: 'bill_reconciliation', label: 'Bill Reconciliation', icon: Scale },
       { id: 'qr_log', label: 'QR Field Logging', icon: QrCode },
-      { id: 'qr_signage', label: 'QR Signage Studio', icon: Printer },
       { id: 'bms_telemetry', label: 'Smart-Meter API', icon: Radio },
       { id: 'electricity', label: 'Electricity Audit', icon: Zap },
       { id: 'water', label: 'Water Audit', icon: Droplets },
       { id: 'waste', label: 'Waste Management', icon: Recycle },
-      { id: 'canteen_waste', label: 'Canteen Food & Plastic', icon: Utensils },
       { id: 'data_manager', label: 'Data Manager (CSV/XLSX)', icon: Upload },
       { id: 'occupancy', label: 'Occupancy Management', icon: Users },
     ],
   },
   {
-    title: 'Intelligence & Finance',
+    title: 'Intelligence',
     items: [
       { id: 'analytics', label: 'Resource Analytics', icon: BarChart3 },
-      { id: 'impact_studio', label: 'Impact Studio', icon: Sparkles },
-      { id: 'carbon_ledger', label: 'Carbon Ledger', icon: Leaf },
-      { id: 'scope3', label: 'Scope 3 & YoY Trends', icon: TrendingUp },
-      { id: 'tariff_optimizer', label: 'BESCOM Tariff Optimizer', icon: Calculator },
-      { id: 'calendar_tariff', label: 'Exam/Holiday Tariff', icon: CalendarDays },
-      { id: 'water_simulator', label: 'Water Tanker Simulator', icon: CloudRain },
-      { id: 'capex_planner', label: 'CapEx ROI Planner', icon: Wallet },
+      { id: 'scope3', label: 'Scope 3 & YoY Trends', icon: Leaf },
       { id: 'normalization', label: 'Normalization', icon: Gauge },
       { id: 'solar_rainwater', label: 'Solar & Rainwater', icon: Sun },
-      { id: 'solar_battery', label: 'Solar + Battery Sim', icon: BatteryCharging },
       { id: 'net_zero', label: 'Net-Zero Simulator', icon: SlidersHorizontal },
       { id: 'ecomind', label: 'EcoMind AI Assistant', icon: Bot },
       { id: 'anomalies', label: 'Anomaly Detection', icon: AlertTriangle },
     ],
   },
   {
-    title: 'Conservation & Community',
+    title: 'Conservation',
     items: [
       { id: 'tasks', label: 'Conservation Tasks', icon: CheckSquare },
       { id: 'interventions', label: 'Impact Tracker', icon: TrendingUp },
-      { id: 'campaigns', label: 'Eco Campaigns', icon: Megaphone },
-      { id: 'power_down', label: 'Power-Down Challenge', icon: ZapOff },
-      { id: 'eco_rewards', label: 'Eco-Rewards Desk', icon: Gift },
-      { id: 'mobility_planner', label: 'Carpool & EV Planner', icon: Car },
       { id: 'gamification', label: 'Campus Gamification', icon: Award },
       { id: 'achievements', label: 'Achievements & Ranks', icon: Trophy },
     ],
@@ -199,8 +121,7 @@ const NAV_GROUPS: Array<{
   {
     title: 'Management',
     items: [
-      { id: 'digest', label: 'Audit Digest', icon: FileText },
-      { id: 'reports', label: 'Compliance & Reports', icon: FileText },
+      { id: 'reports', label: 'Audit Reports', icon: FileText },
       { id: 'history', label: 'Data History', icon: History },
       { id: 'users', label: 'Role Manager', icon: ShieldCheck },
       { id: 'departments', label: 'Departments', icon: FileSpreadsheet },
@@ -217,9 +138,6 @@ export function PlatformShell() {
     setActiveModule,
     setActivePage,
     roleMode,
-    isAdminVerified,
-    themeMode,
-    toggleTheme,
     setAccessModalOpen,
     buildings,
     logs,
@@ -229,88 +147,19 @@ export function PlatformShell() {
     notifications,
     changeRecords,
     fieldReadings,
+    spotIssues,
     auditAssumptions,
-    offlineQueue,
     setSelectedBuildingId,
+    openSpotModal,
+    resolveSpotIssue,
+    lang,
+    setLang,
+    t,
     showToast,
   } = useEarthlytics();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [commandOpen, setCommandOpen] = useState(false);
-  const [workspaceFilter, setWorkspaceFilter] = useState<string>('all');
-  const [showClassicOverview, setShowClassicOverview] = useState(false);
-  const { t, i18n } = useTranslation();
-  const currentLang: SupportedLanguage =
-    i18n.language === 'kn' || i18n.language === 'hi' ? i18n.language : 'en';
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCommandOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  const roleConfig = ROLE_CONFIG[roleMode];
-  const isModuleAllowed = canAccessModule(roleMode, activeModule);
-
-  const WORKSPACE_TABS = [
-    { id: 'all', label: 'All' },
-    { id: 'Campus & Executive', label: 'Command' },
-    { id: 'Resource Auditing', label: 'Audit' },
-    { id: 'Intelligence & Finance', label: 'Plan' },
-    { id: 'Conservation & Community', label: 'Community' },
-    { id: 'Management', label: 'Reports' },
-  ];
-
-  const roleFilteredNavGroups = useMemo(
-    () =>
-      NAV_GROUPS.map((g) => ({
-        ...g,
-        items: g.items.filter((item) => canAccessModule(roleMode, item.id)),
-      })).filter((g) => g.items.length > 0),
-    [roleMode]
-  );
-
-  const visibleWorkspaceTabs = useMemo(
-    () =>
-      WORKSPACE_TABS.filter(
-        (ws) => ws.id === 'all' || roleFilteredNavGroups.some((g) => g.title === ws.id)
-      ),
-    [roleFilteredNavGroups]
-  );
-
-  useEffect(() => {
-    if (
-      workspaceFilter !== 'all' &&
-      !roleFilteredNavGroups.some((g) => g.title === workspaceFilter)
-    ) {
-      setWorkspaceFilter('all');
-    }
-  }, [roleFilteredNavGroups, workspaceFilter]);
-
-  const visibleNavGroups = useMemo(
-    () =>
-      workspaceFilter === 'all'
-        ? roleFilteredNavGroups
-        : roleFilteredNavGroups.filter((g) => g.title === workspaceFilter),
-    [roleFilteredNavGroups, workspaceFilter]
-  );
-
-  const paletteModules = useMemo(
-    () =>
-      NAV_GROUPS.flatMap((g) =>
-        g.items.map((item) => ({
-          id: item.id,
-          label: item.label,
-          workspace: g.title,
-        }))
-      ),
-    []
-  );
+  const [wrappedOpen, setWrappedOpen] = useState(false);
 
   const months = useMemo(() => [...new Set(logs.map((l) => l.month))].sort(), [logs]);
   const latestMonth = months[months.length - 1] || '2026-12';
@@ -324,16 +173,6 @@ export function PlatformShell() {
     () => summarizeReviewCounts(buildUnifiedReviewInbox(fieldReadings, changeRecords)).pending,
     [changeRecords, fieldReadings]
   );
-  const provenanceSummary = useMemo(() => {
-    const conceptIds = new Set(buildings.filter((b) => b.isConcept).map((b) => b.id));
-    const refIds = new Set(buildings.filter((b) => b.isNearCampusRef).map((b) => b.id));
-    const verified = latestLogs.filter(
-      (l) => l.verified && !conceptIds.has(l.buildingId) && !refIds.has(l.buildingId)
-    ).length;
-    const refs = latestLogs.filter((l) => refIds.has(l.buildingId)).length;
-    const concepts = latestLogs.filter((l) => conceptIds.has(l.buildingId)).length;
-    return { verified, refs, concepts };
-  }, [buildings, latestLogs]);
 
   const trendData = useMemo(
     () =>
@@ -365,68 +204,54 @@ export function PlatformShell() {
         </button>
       </div>
 
-      {/* Quick switch to pixel world & mobile field mode */}
-      <div className="px-3 py-3 border-b border-white/10 space-y-1.5">
-        <div className="grid grid-cols-2 gap-1.5">
+      {/* Quick switch to pixel world & TV mode */}
+      <div className="px-3 py-3 border-b border-white/10 space-y-2">
+        <div className="grid grid-cols-3 gap-1.5">
           <button
             type="button"
             onClick={() => setActivePage('home')}
-            className="inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-white/10 hover:bg-white/15 rounded-lg cursor-pointer"
+            className="inline-flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-semibold bg-white/10 hover:bg-white/15 rounded-lg cursor-pointer"
           >
-            <Home className="w-3.5 h-3.5" /> {t('platform.sidebar.home')}
+            <Home className="w-3.5 h-3.5" /> Home
           </button>
           <button
             type="button"
             onClick={() => setActivePage('explore')}
-            className="inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-[#1b4d3a] text-[#facc15] hover:bg-[#226048] rounded-lg cursor-pointer"
+            className="inline-flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-semibold bg-[#1b4d3a] text-[#facc15] hover:bg-[#226048] rounded-lg cursor-pointer"
           >
-            <Compass className="w-3.5 h-3.5" /> {t('platform.sidebar.explore')}
+            <Compass className="w-3.5 h-3.5" /> Explore
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePage('kiosk')}
+            className="inline-flex items-center justify-center gap-1 px-2 py-2 text-[11px] font-semibold bg-white/10 hover:bg-white/15 text-[#7dd3fc] rounded-lg cursor-pointer"
+          >
+            <Tv className="w-3.5 h-3.5" /> TV
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setActivePage('field_mode')}
-          className="w-full inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-white/8 hover:bg-white/15 text-[#d9f99d] border border-white/10 rounded-lg cursor-pointer"
-        >
-          <Smartphone className="w-3.5 h-3.5" />
-          <span>{t('platform.sidebar.mobileFieldMode')}</span>
-          {offlineQueue.length > 0 && (
-            <span className="font-mono-tabular text-[10px] font-bold text-[#10201a] bg-[#facc15] px-1.5 rounded">
-              {offlineQueue.length}
-            </span>
-          )}
-        </button>
-      </div>
 
-      {/* 5-Workspace Filter */}
-      <div className="px-3 pt-2.5 pb-1.5 border-b border-white/10">
-        <div className="grid grid-cols-3 gap-1">
-          {visibleWorkspaceTabs.map((ws) => {
-            const active = workspaceFilter === ws.id;
-            return (
-              <button
-                key={ws.id}
-                type="button"
-                onClick={() => setWorkspaceFilter(ws.id)}
-                className={`px-1.5 py-1.5 rounded-md text-[10px] font-semibold transition-colors cursor-pointer truncate ${
-                  active
-                    ? 'bg-[#facc15] text-[#10201a]'
-                    : 'bg-white/5 text-[#c7d6ce] hover:bg-white/12'
-                }`}
-              >
-                {t(`platform.tabs.${ws.id}`, { defaultValue: ws.label })}
-              </button>
-            );
-          })}
+        <div className="grid grid-cols-3 gap-1 bg-white/5 p-1 rounded-lg">
+          {APP_LANGUAGES.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              onClick={() => setLang(l.code)}
+              className={`py-1 rounded text-[10px] font-semibold cursor-pointer ${
+                lang === l.code ? 'bg-[#e6ad3a] text-[#10201a]' : 'text-[#d9e2dc] hover:text-white'
+              }`}
+            >
+              {l.nativeLabel}
+            </button>
+          ))}
         </div>
       </div>
 
       {/* Nav Groups */}
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
-        {visibleNavGroups.map((group) => (
+        {NAV_GROUPS.map((group) => (
           <div key={group.title}>
             <div className="px-2.5 text-[10px] font-semibold tracking-wider text-[#9db0a5] mb-1.5">
-              {t(`platform.groups.${group.title}`, { defaultValue: group.title })}
+              {group.title}
             </div>
             <div className="space-y-0.5">
               {group.items.map((item) => {
@@ -455,18 +280,11 @@ export function PlatformShell() {
                         {openAnomalies}
                       </span>
                     )}
-                    {item.id === 'review_inbox' && roleMode === 'manage' && pendingReviewCount > 0 && (
+                    {item.id === 'review_inbox' && pendingReviewCount > 0 && (
                       <span className="font-mono-tabular text-[10px] text-[#facc15] font-bold">
                         {pendingReviewCount}
                       </span>
                     )}
-                    {item.id === 'approvals' &&
-                      roleMode === 'explore' &&
-                      fieldReadings.filter((r) => r.approvalStatus === 'pending').length > 0 && (
-                        <span className="font-mono-tabular text-[10px] text-[#facc15] font-bold">
-                          {fieldReadings.filter((r) => r.approvalStatus === 'pending').length}
-                        </span>
-                      )}
                     {item.id === 'notifications' && unreadNotifs > 0 && (
                       <span className="font-mono-tabular text-[10px] text-[#facc15] font-bold">
                         {unreadNotifs}
@@ -485,25 +303,10 @@ export function PlatformShell() {
         <button
           type="button"
           onClick={() => setAccessModalOpen(true)}
-          className="w-full px-3 py-2.5 text-xs bg-white/10 hover:bg-white/15 rounded-lg flex items-center justify-between gap-2 cursor-pointer"
+          className="w-full px-3 py-2 text-xs font-semibold bg-white/10 hover:bg-white/15 rounded-lg flex items-center justify-between cursor-pointer"
         >
-          <span className="text-left min-w-0">
-            <span className="block font-bold text-white truncate">
-              {roleConfig.shortLabel} Mode
-              {roleMode === 'manage' && (
-                <span className="font-normal text-[#facc15]">
-                  {isAdminVerified ? ' · Cloud' : ' · Preview'}
-                </span>
-              )}
-            </span>
-            <span className="block text-[10px] text-[#c7d6ce] font-mono-tabular">
-              {t('platform.sidebar.viewsEnabled', {
-                allowed: roleConfig.allowedModules.length,
-                total: ALL_PLATFORM_MODULES.length,
-              })}
-            </span>
-          </span>
-          <span className="text-[#facc15] font-semibold shrink-0">{t('platform.sidebar.switch')}</span>
+          <span>Mode: {roleMode}</span>
+          <span className="text-[#facc15]">Switch</span>
         </button>
       </div>
     </div>
@@ -512,11 +315,11 @@ export function PlatformShell() {
   return (
     <div className="min-h-screen flex bg-[#f6f8f5] text-[#10201a]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 h-screen sticky top-0 print:hidden">{sidebarContent}</aside>
+      <aside className="hidden lg:block w-64 shrink-0 h-screen sticky top-0">{sidebarContent}</aside>
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden flex">
           <div className="w-72 max-w-[82vw] h-full">{sidebarContent}</div>
           <div className="flex-1 bg-[#10201a]/60" onClick={() => setMobileMenuOpen(false)} />
         </div>
@@ -524,222 +327,83 @@ export function PlatformShell() {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-14 px-3 sm:px-5 bg-white border-b border-[#d9e2dc] flex items-center justify-between gap-2 sm:gap-4 print:hidden">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <header className="sticky top-0 z-30 h-14 px-5 bg-white border-b border-[#d9e2dc] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded hover:bg-[#f6f8f5] shrink-0"
+              className="lg:hidden p-1.5 rounded hover:bg-[#f6f8f5]"
               aria-label="Open navigation menu"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="text-xs text-[#52635b] truncate">
-              <span className="hidden sm:inline">Acharya Bangalore B-School · </span>
-              <span className="text-[#10201a] font-semibold capitalize">{activeModule.replace('_', ' ')}</span>
+              Acharya Bangalore B-School · <span className="text-[#10201a] font-semibold capitalize">{activeModule.replace('_', ' ')}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setCommandOpen(true)}
-              className="inline-flex items-center gap-2 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-[#52635b] bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] hover:text-[#10201a] cursor-pointer whitespace-nowrap"
-              aria-label="Search modules and buildings"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">{t('platform.jump')}</span>
-              <span className="hidden md:inline font-mono-tabular text-[10px] text-[#7c8f85]">⌘K</span>
-            </button>
+          <div className="flex items-center gap-2 shrink-0">
             <PWAInstallButton compact />
-            <label
-              className="inline-flex items-center gap-1 px-1.5 sm:px-2 h-8 border border-[#d9e2dc] rounded-lg bg-[#f6f8f5] hover:border-[#1b4d3a] text-[#10201a] cursor-pointer shrink-0"
-              aria-label={t('platform.languageLabel')}
-            >
-              <Languages className="w-3.5 h-3.5 text-[#1b4d3a] shrink-0" />
-              <select
-                value={currentLang}
-                onChange={(e) => setAppLanguage(e.target.value as SupportedLanguage)}
-                aria-label={t('platform.languageLabel')}
-                className="bg-transparent text-[#10201a] border-0 p-0 text-[11px] font-semibold focus:outline-none cursor-pointer"
-              >
-                {SUPPORTED_LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.code.toUpperCase()}
-                  </option>
-                ))}
-              </select>
-            </label>
             <button
               type="button"
-              onClick={toggleTheme}
-              title={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              aria-label={themeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              className="inline-flex items-center justify-center w-8 h-8 border border-[#d9e2dc] rounded-lg bg-[#f6f8f5] hover:border-[#1b4d3a] text-[#10201a] cursor-pointer shrink-0"
+              onClick={() =>
+                exportAuditPdf({
+                  buildings,
+                  logs,
+                  anomalies,
+                  tasks,
+                  settings,
+                  changeRecords,
+                  assumptions: auditAssumptions,
+                })
+              }
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
             >
-              {themeMode === 'dark' ? (
-                <Sun className="w-4 h-4 text-[#facc15]" />
-              ) : (
-                <Moon className="w-4 h-4 text-[#1b4d3a]" />
-              )}
+              PDF Report
             </button>
-            <button
-              type="button"
-              onClick={() => setAccessModalOpen(true)}
-              className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded-lg cursor-pointer whitespace-nowrap ${roleConfig.accentBg} ${roleConfig.accentText}`}
-              title="Open Role & Access Control Portal"
-            >
-              {roleConfig.shortLabel}
-              {roleMode === 'manage' ? (isAdminVerified ? ' · Cloud' : ' · Preview') : roleMode === 'monitor' ? ' · Read-Only' : ' · Field'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActivePage('field_mode')}
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-semibold border border-[#1b4d3a]/40 bg-[#f1f7f3] text-[#1b4d3a] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{t('platform.fieldMode')}</span>
-            </button>
-            {roleConfig.canExportReports && (
-              <button
-                type="button"
-                onClick={() =>
-                  exportAuditPdf({
-                    buildings,
-                    logs,
-                    anomalies,
-                    tasks,
-                    settings,
-                    changeRecords,
-                    assumptions: auditAssumptions,
-                  })
-                }
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
-              >
-                {t('platform.pdfReport')}
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setActiveModule('ecomind')}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold bg-[#1b4d3a] text-[#facc15] rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#1b4d3a] text-[#facc15] rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
             >
-              <Bot className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">EcoMind AI</span>
+              <Bot className="w-3.5 h-3.5" /> EcoMind AI
             </button>
           </div>
         </header>
 
-        {roleMode === 'monitor' && (
-          <div className="bg-[#edf6f9] border-b border-[#cce0e8] px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#102a36] print:hidden">
-            <span className="inline-flex items-center gap-2 font-medium">
-              <Lock className="w-3.5 h-3.5 text-[#145b68] shrink-0" />
-              {t('platform.readOnlyBanner')}
-            </span>
-            <button
-              type="button"
-              onClick={() => setAccessModalOpen(true)}
-              className="text-[#145b68] font-bold hover:underline cursor-pointer whitespace-nowrap"
-            >
-              {t('platform.switchRole')}
-            </button>
-          </div>
-        )}
-
         <main className="flex-1 p-5 sm:p-7 max-w-6xl w-full mx-auto">
-          {!isModuleAllowed && (
-            <div className="bg-white border border-[#d9e2dc] rounded-2xl p-8 max-w-xl mx-auto my-8 text-center space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-[#fdf8ea] border border-[#e6ad3a]/50 text-[#b47a10] flex items-center justify-center mx-auto">
-                <Lock className="w-6 h-6" />
-              </div>
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#b47a10]">
-                  Role Access Restricted
-                </div>
-                <h1 className="text-xl font-bold text-[#10201a]">
-                  This module requires {ROLE_CONFIG[getRequiredRoleForModule(activeModule)].shortLabel} access
-                </h1>
-                <p className="text-xs text-[#52635b] leading-relaxed">
-                  You are currently browsing in <strong>{roleConfig.title}</strong> ({roleConfig.allowedModules.length}/{ALL_PLATFORM_MODULES.length} views available). Switch roles in the Access Portal or return to your tailored home dashboard.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveModule('overview')}
-                  className="px-4 py-2 text-xs font-semibold bg-[#1b4d3a] text-[#facc15] rounded-lg hover:bg-[#143b2c] cursor-pointer"
-                >
-                  Go to {roleConfig.shortLabel} Home
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAccessModalOpen(true)}
-                  className="px-4 py-2 text-xs font-semibold bg-[#f6f8f5] border border-[#d9e2dc] text-[#10201a] rounded-lg hover:border-[#1b4d3a] cursor-pointer"
-                >
-                  Switch Role Mode
-                </button>
-              </div>
-            </div>
-          )}
-
-          {isModuleAllowed && activeModule === 'overview' && !showClassicOverview && roleMode === 'manage' && (
-            <AdminHomeDashboard onShowClassicOverview={() => setShowClassicOverview(true)} />
-          )}
-          {isModuleAllowed && activeModule === 'overview' && !showClassicOverview && roleMode === 'monitor' && (
-            <ViewerHomeDashboard onShowClassicOverview={() => setShowClassicOverview(true)} />
-          )}
-          {isModuleAllowed && activeModule === 'overview' && !showClassicOverview && roleMode === 'explore' && (
-            <StudentHomeDashboard onShowClassicOverview={() => setShowClassicOverview(true)} />
-          )}
-
-          {isModuleAllowed && activeModule === 'overview' && showClassicOverview && (
+          {activeModule === 'overview' && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-bold text-[#10201a]">Campus Sustainability Overview</h1>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#52635b] mt-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowClassicOverview(false)}
-                      className="text-[#1b4d3a] font-semibold underline cursor-pointer"
-                    >
-                      Back to {roleConfig.shortLabel} Home
-                    </button>
-                    <span aria-hidden="true">·</span>
-                    <span>{settings.campusName}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Period {latestMonth}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-[#1b4d3a] font-medium">
-                      {provenanceSummary.verified} verified records
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{provenanceSummary.refs} ref (HST)</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{provenanceSummary.concepts} concept estimates</span>
-                  </div>
+                  <p className="text-sm text-[#52635b] mt-0.5">
+                    {settings.campusName} · Latest period {latestMonth}
+                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setActiveModule('board_brief')}
-                    className="px-3.5 py-2 text-xs font-semibold bg-[#10201a] text-[#facc15] rounded-lg hover:bg-[#1b4d3a] cursor-pointer whitespace-nowrap"
+                    onClick={() => setWrappedOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#e6ad3a] hover:bg-[#f0ba4b] text-[#10201a] rounded-lg cursor-pointer whitespace-nowrap"
                   >
-                    Board Brief
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {t('wrapped.openBtn')}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveModule('campus_3d')}
+                    onClick={() => openSpotModal()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#fdf2f2] border border-[#f5c2c0] text-[#a63d32] hover:border-[#a63d32] rounded-lg cursor-pointer whitespace-nowrap"
+                  >
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    {t('cta.spotLeak')} ({spotIssues.filter((s) => s.status === 'open').length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveModule('audit_workflow')}
                     className="px-3.5 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
                   >
-                    3D Twin
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveModule('impact_studio')}
-                    className="px-3 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
-                  >
-                    Impact Studio
+                    Open Audit Workflow
                   </button>
                   <button
                     type="button"
@@ -804,9 +468,6 @@ export function PlatformShell() {
                 </div>
               </div>
 
-              {/* Live Bengaluru Weather & Comfort Overlay */}
-              <BengaluruWeatherWidget />
-
               {/* Trend Chart + Priority Alerts */}
               <div className="grid lg:grid-cols-3 gap-5">
                 <div className="lg:col-span-2 bg-white border border-[#d9e2dc] rounded-xl p-5">
@@ -852,84 +513,83 @@ export function PlatformShell() {
               </div>
 
               <CampusSiteMap />
+
+              {/* Open 2-Tap Spotted Issues Queue */}
+              {spotIssues.some((s) => s.status === 'open') && (
+                <section className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-bold text-[#10201a]">Live Student-Spotted Issues</h2>
+                      <p className="text-xs text-[#52635b]">Quick fixes logged via the 2-tap Spot-a-Leak button or door QR codes.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openSpotModal()}
+                      className="text-xs font-semibold text-[#1b4d3a] underline cursor-pointer"
+                    >
+                      Report or View All
+                    </button>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {spotIssues
+                      .filter((s) => s.status === 'open')
+                      .slice(0, 4)
+                      .map((spot) => (
+                        <div
+                          key={spot.id}
+                          className="flex items-center justify-between gap-3 p-3 rounded-lg bg-[#fef9e7] border border-[#e6ad3a]/50 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-[#10201a]">
+                              {spot.buildingCode} · {getSpotIssueMeta(spot.issueType).label}
+                            </div>
+                            <div className="text-[#52635b] truncate mt-0.5">
+                              {spot.locationHint || `Reported by ${spot.reportedByName}`}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void resolveSpotIssue(spot.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#1b4d3a] text-white font-semibold shrink-0 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#86efac]" />
+                            {t('spot.markFixed')}
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                </section>
+              )}
             </div>
           )}
 
-          {isModuleAllowed && activeModule === 'board_brief' && <BoardBriefView />}
-          {isModuleAllowed && activeModule === 'war_room' && <WarRoomView />}
-          {isModuleAllowed && activeModule === 'approvals' && <ApprovalQueueView />}
-          {isModuleAllowed && activeModule === 'heatmap' && <CampusHeatmapView />}
-          {isModuleAllowed && activeModule === 'digest' && <AuditDigestView />}
-          {isModuleAllowed && activeModule === 'campaigns' && <EcoCampaignsView />}
-          {isModuleAllowed && activeModule === 'power_down' && <PowerDownChallengeView />}
-          {isModuleAllowed && activeModule === 'eco_rewards' && <EcoRewardsDeskView />}
-          {isModuleAllowed && activeModule === 'carbon_ledger' && <CarbonLedgerView />}
-          {isModuleAllowed && activeModule === 'tariff_optimizer' && <TariffOptimizerView />}
-          {isModuleAllowed && activeModule === 'calendar_tariff' && <CalendarTariffSimulatorView />}
-          {isModuleAllowed && activeModule === 'water_simulator' && <WaterSourceSimulatorView />}
-          {isModuleAllowed && activeModule === 'kiosk' && <LobbyKioskView />}
-          {isModuleAllowed && activeModule === 'public_scorecard' && <PublicScorecardView />}
-          {isModuleAllowed && activeModule === 'capex_planner' && <CapexPlannerView />}
-          {isModuleAllowed && activeModule === 'impact_studio' && <ImpactStudioView />}
-          {isModuleAllowed && activeModule === 'campus_3d' && <CampusTwin3DView />}
-          {isModuleAllowed && activeModule === 'general_campus' && <GeneralCampusWorkspace />}
-          {isModuleAllowed && activeModule === 'multi_campus_bench' && <MultiCampusBenchmarkView />}
-          {isModuleAllowed && activeModule === 'audit_workflow' && <ResourceAuditWorkflow />}
-          {isModuleAllowed && activeModule === 'review_inbox' && <FacultyReviewInbox />}
-          {isModuleAllowed && activeModule === 'bill_scanner' && <BillScannerPanel />}
-          {isModuleAllowed && activeModule === 'bill_reconciliation' && <BillReconciliationView />}
-          {isModuleAllowed && activeModule === 'canteen_waste' && <CanteenWasteTrackerView />}
-          {isModuleAllowed && activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
-          {isModuleAllowed && activeModule === 'solar_battery' && <SolarBatterySimulatorView />}
-          {isModuleAllowed && activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
-          {isModuleAllowed && activeModule === 'qr_log' && <QrFieldLoggerPanel />}
-          {isModuleAllowed && activeModule === 'qr_signage' && <QrSignageStudioView />}
-          {isModuleAllowed && activeModule === 'bms_telemetry' && <BmsTelemetryPanel />}
-          {isModuleAllowed && activeModule === 'scope3' && <Scope3YoYPanel />}
-          {isModuleAllowed && activeModule === 'mobility_planner' && <MobilityPlannerView />}
+          {activeModule === 'green_grades' && <GreenGradePostersPanel />}
+          {activeModule === 'audit_workflow' && <ResourceAuditWorkflow />}
+          {activeModule === 'review_inbox' && <FacultyReviewInbox />}
+          {activeModule === 'bill_scanner' && <BillScannerPanel />}
+          {activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
+          {activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
+          {activeModule === 'qr_log' && <QrFieldLoggerPanel />}
+          {activeModule === 'bms_telemetry' && <BmsTelemetryPanel />}
+          {activeModule === 'scope3' && <Scope3YoYPanel />}
 
-          {isModuleAllowed &&
-            (activeModule === 'electricity' ||
-              activeModule === 'water' ||
-              activeModule === 'waste' ||
-              activeModule === 'data_manager') && <ResourceAuditView mode={activeModule} />}
+          {(activeModule === 'electricity' ||
+            activeModule === 'water' ||
+            activeModule === 'waste' ||
+            activeModule === 'data_manager') && <ResourceAuditView mode={activeModule} />}
 
-          {isModuleAllowed && activeModule === 'ecomind' && <EcoMindPanel />}
+          {activeModule === 'ecomind' && <EcoMindPanel />}
 
-          {isModuleAllowed &&
-            activeModule !== 'overview' &&
-            activeModule !== 'board_brief' &&
-            activeModule !== 'war_room' &&
-            activeModule !== 'approvals' &&
-            activeModule !== 'heatmap' &&
-            activeModule !== 'digest' &&
-            activeModule !== 'campaigns' &&
-            activeModule !== 'power_down' &&
-            activeModule !== 'eco_rewards' &&
-            activeModule !== 'carbon_ledger' &&
-            activeModule !== 'tariff_optimizer' &&
-            activeModule !== 'calendar_tariff' &&
-            activeModule !== 'water_simulator' &&
-            activeModule !== 'kiosk' &&
-            activeModule !== 'public_scorecard' &&
-            activeModule !== 'capex_planner' &&
-            activeModule !== 'impact_studio' &&
-            activeModule !== 'campus_3d' &&
-            activeModule !== 'general_campus' &&
-            activeModule !== 'multi_campus_bench' &&
+          {activeModule !== 'overview' &&
+            activeModule !== 'green_grades' &&
             activeModule !== 'audit_workflow' &&
             activeModule !== 'review_inbox' &&
             activeModule !== 'bill_scanner' &&
-            activeModule !== 'bill_reconciliation' &&
-            activeModule !== 'canteen_waste' &&
             activeModule !== 'solar_rainwater' &&
-            activeModule !== 'solar_battery' &&
             activeModule !== 'net_zero' &&
             activeModule !== 'qr_log' &&
-            activeModule !== 'qr_signage' &&
             activeModule !== 'bms_telemetry' &&
             activeModule !== 'scope3' &&
-            activeModule !== 'mobility_planner' &&
             activeModule !== 'electricity' &&
             activeModule !== 'water' &&
             activeModule !== 'waste' &&
@@ -938,11 +598,7 @@ export function PlatformShell() {
         </main>
       </div>
 
-      <CommandPaletteModal
-        open={commandOpen}
-        onClose={() => setCommandOpen(false)}
-        modules={paletteModules}
-      />
+      <CampusWrappedModal open={wrappedOpen} onClose={() => setWrappedOpen(false)} />
     </div>
   );
 }

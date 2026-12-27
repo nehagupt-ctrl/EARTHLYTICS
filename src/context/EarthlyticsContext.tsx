@@ -12,7 +12,6 @@ import {
   setDoc,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore';
 import {
   SEED_ANOMALIES,
@@ -57,6 +56,16 @@ import {
   spikeToAnomalyAlert,
 } from '../lib/campusUpgrades';
 import { verifyCampusGeofence } from '../lib/campusGeo';
+import {
+  buildSpotIssueRecord,
+  getSpotIssueMeta,
+} from '../lib/campusExperience';
+import {
+  DEFAULT_LANG,
+  translate,
+  type AppLang,
+  type TranslationKey,
+} from '../lib/i18n';
 import type {
   AlertChannelConfig,
   AlertDispatchRecord,
@@ -85,6 +94,8 @@ import type {
   ResourceType,
   RoleMode,
   Scope3MobilityLog,
+  SpotIssue,
+  SpotIssueType,
   TelemetryDeviceRecord,
   TelemetryIngestRecord,
   UserRole,
@@ -125,6 +136,8 @@ export interface SubmitFieldReadingInput {
   evidenceDataUrl?: string;
 }
 
+const BOOTSTRAP_OWNER_EMAIL = 'abhinavnair.sv1@gmail.com';
+
 interface EarthlyticsContextValue {
   // Navigation
   activePage: AppPage;
@@ -144,11 +157,6 @@ interface EarthlyticsContextValue {
   signOutUser: () => Promise<void>;
   authError: string | null;
   clearAuthError: () => void;
-
-  // Appearance theme
-  themeMode: 'light' | 'dark';
-  setThemeMode: (mode: 'light' | 'dark') => void;
-  toggleTheme: () => void;
 
   // Data collections
   buildings: CampusBuilding[];
@@ -177,7 +185,6 @@ interface EarthlyticsContextValue {
   offlineQueue: OfflineFieldSubmission[];
   syncingOfflineQueue: boolean;
   syncOfflineQueueNow: () => Promise<number>;
-  removeOfflineQueueItem: (queueId: string) => void;
   spikeThresholdPct: number;
   alertEmail: string;
   alertChannelConfig: AlertChannelConfig;
@@ -260,6 +267,24 @@ interface EarthlyticsContextValue {
   setSelectedBuildingId: (id: string | null) => void;
   aiFocusBuildingCode: string | undefined;
   setAiFocusBuildingCode: (code: string | undefined) => void;
+
+  // Language switcher & Quick-Spot Issue Spotter
+  lang: AppLang;
+  setLang: (lang: AppLang) => void;
+  t: (key: TranslationKey) => string;
+  spotIssues: SpotIssue[];
+  spotModalOpen: boolean;
+  setSpotModalOpen: (open: boolean) => void;
+  spotPresetBuildingId: string | null;
+  setSpotPresetBuildingId: (id: string | null) => void;
+  openSpotModal: (buildingId?: string) => void;
+  reportSpotIssue: (input: {
+    buildingId: string;
+    issueType: SpotIssueType;
+    locationHint?: string;
+    photoDataUrl?: string;
+  }) => Promise<SpotIssue | null>;
+  resolveSpotIssue: (spotId: string) => Promise<void>;
 }
 
 const EarthlyticsContext = createContext<EarthlyticsContextValue | null>(null);
@@ -289,6 +314,33 @@ const STORAGE_KEY_ALERT_CHANNEL = 'earthlytics_alert_channel_v1';
 const STORAGE_KEY_ALERT_DISPATCHES = 'earthlytics_alert_dispatches_v1';
 const STORAGE_KEY_TELEMETRY_DEVICES = 'earthlytics_telemetry_devices_v1';
 const STORAGE_KEY_ECO_CHECKINS = 'earthlytics_eco_checkins_v1';
+const STORAGE_KEY_SPOT_ISSUES = 'earthlytics_spot_issues_v1';
+const STORAGE_KEY_LANG = 'earthlytics_lang_v1';
+
+const SEED_SPOT_ISSUES: SpotIssue[] = [
+  {
+    id: 'spot-seed-1',
+    buildingId: 'cpl',
+    buildingCode: 'CPL',
+    issueType: 'ac_left_on',
+    locationHint: '2nd Floor Cloud Lab #4 — AC running with empty benches',
+    status: 'open',
+    reportedByUid: 'demo-stu-2',
+    reportedByName: 'Karthik Menon',
+    createdAt: '2026-12-26T17:20:00Z',
+  },
+  {
+    id: 'spot-seed-2',
+    buildingId: 'hst',
+    buildingCode: 'HST',
+    issueType: 'water_leak',
+    locationHint: 'Ground floor drinking water fountain tap dripping',
+    status: 'open',
+    reportedByUid: 'demo-stu-1',
+    reportedByName: 'Ananya Reddy',
+    createdAt: '2026-12-26T14:10:00Z',
+  },
+];
 
 const ECO_CHECKIN_POINTS: Record<EcoCheckinActivity, number> = {
   bicycle_commute: 25,
@@ -306,7 +358,7 @@ const DEFAULT_ALERT_CHANNEL: AlertChannelConfig = {
 };
 
 const VALID_MODULES = new Set<PlatformModule>([
-  'overview', 'audit_workflow', 'bill_scanner', 'solar_rainwater', 'net_zero', 'qr_log', 'review_inbox',
+  'overview', 'green_grades', 'audit_workflow', 'bill_scanner', 'solar_rainwater', 'net_zero', 'qr_log', 'review_inbox',
   'bms_telemetry', 'scope3', 'buildings', 'electricity', 'water', 'waste', 'data_manager', 'occupancy', 'analytics',
   'normalization', 'ecomind', 'anomalies', 'tasks', 'interventions', 'gamification',
   'achievements', 'reports', 'history', 'users', 'departments', 'guidebook', 'notifications', 'settings',
@@ -327,6 +379,7 @@ function getInitialRoute(): {
   module: PlatformModule;
   qrBuildingCode: string | null;
   qrResource: ResourceType | null;
+  openSpotOnLoad: boolean;
 } {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -336,16 +389,21 @@ function getInitialRoute(): {
     const rawRes = params.get('resource');
     const qrResource: ResourceType | null =
       rawRes === 'electricity' || rawRes === 'water' || rawRes === 'waste' ? rawRes : null;
+    const openSpotOnLoad = params.get('spot') === '1';
+    if (params.get('kiosk') === '1') {
+      return { page: 'kiosk', module: 'overview', qrBuildingCode, qrResource, openSpotOnLoad: false };
+    }
     if (modParam && VALID_MODULES.has(modParam)) {
-      return { page: 'platform', module: modParam, qrBuildingCode, qrResource };
+      return { page: 'platform', module: modParam, qrBuildingCode, qrResource, openSpotOnLoad };
     }
     if (params.get('autostart') === '1') {
-      return { page: 'platform', module: 'audit_workflow', qrBuildingCode, qrResource };
+      return { page: 'platform', module: 'audit_workflow', qrBuildingCode, qrResource, openSpotOnLoad };
     }
+    return { page: 'home', module: 'overview', qrBuildingCode, qrResource, openSpotOnLoad };
   } catch {
     // Ignore URL parsing errors
   }
-  return { page: 'home', module: 'overview', qrBuildingCode: null, qrResource: null };
+  return { page: 'home', module: 'overview', qrBuildingCode: null, qrResource: null, openSpotOnLoad: false };
 }
 
 export function EarthlyticsProvider({ children }: { children: React.ReactNode }) {
@@ -359,34 +417,6 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const [userRole, setUserRole] = useState<UserRole>('guest');
   const [roleMode, setRoleModeState] = useState<RoleMode>('explore');
   const [authError, setAuthError] = useState<string | null>(null);
-  const [themeMode, setThemeModeState] = useState<'light' | 'dark'>(() => {
-    try {
-      const saved = window.localStorage.getItem('earthlytics_theme_v1');
-      if (saved === 'dark' || saved === 'light') return saved;
-    } catch {
-      // Ignore storage access errors
-    }
-    return 'light';
-  });
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle('dark', themeMode === 'dark');
-    root.dataset.theme = themeMode;
-    try {
-      window.localStorage.setItem('earthlytics_theme_v1', themeMode);
-    } catch {
-      // Ignore storage access errors
-    }
-  }, [themeMode]);
-
-  const setThemeMode = useCallback((mode: 'light' | 'dark') => {
-    setThemeModeState(mode);
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setThemeModeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, []);
 
   const [buildings, setBuildings] = useState<CampusBuilding[]>(SEED_BUILDINGS);
   const [logs, setLogs] = useState<AuditLog[]>(() => readStoredJson(STORAGE_KEY_LOGS, generateSeedAuditLogs()));
@@ -453,6 +483,17 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       },
     ])
   );
+  const [spotIssues, setSpotIssues] = useState<SpotIssue[]>(() =>
+    readStoredJson<SpotIssue[]>(STORAGE_KEY_SPOT_ISSUES, SEED_SPOT_ISSUES)
+  );
+  const [lang, setLangState] = useState<AppLang>(() => {
+    try {
+      const stored = window.localStorage.getItem(STORAGE_KEY_LANG);
+      return stored === 'kn' || stored === 'hi' || stored === 'en' ? stored : DEFAULT_LANG;
+    } catch {
+      return DEFAULT_LANG;
+    }
+  });
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'local' | 'syncing' | 'synced'>('local');
   const isOnline = useOnlineStatus();
   const [offlineQueue, setOfflineQueue] = useState<OfflineFieldSubmission[]>(() => loadOfflineQueue());
@@ -612,11 +653,36 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
     }
   }, [ecoCheckins]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_SPOT_ISSUES, JSON.stringify(spotIssues));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [spotIssues]);
+
+  const setLang = useCallback((nextLang: AppLang) => {
+    setLangState(nextLang);
+    try {
+      window.localStorage.setItem(STORAGE_KEY_LANG, nextLang);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const t = useCallback((key: TranslationKey) => translate(lang, key), [lang]);
+
   const [ecoHubOpen, setEcoHubOpen] = useState(false);
   const [ecoHubInitialTab, setEcoHubInitialTab] = useState('daily');
   const [accessModalOpen, setAccessModalOpen] = useState(false);
   const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(null);
   const [aiFocusBuildingCode, setAiFocusBuildingCode] = useState<string | undefined>(undefined);
+  const [spotModalOpen, setSpotModalOpen] = useState(initialRoute.openSpotOnLoad);
+  const [spotPresetBuildingId, setSpotPresetBuildingId] = useState<string | null>(() => {
+    if (!initialRoute.qrBuildingCode) return null;
+    const matched = SEED_BUILDINGS.find((b) => b.code.toUpperCase() === initialRoute.qrBuildingCode);
+    return matched?.id ?? null;
+  });
 
   const showToast = useCallback((message: string) => {
     const id = Date.now();
@@ -644,12 +710,16 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       }
 
       try {
-        let verifiedAdmin = false;
-        try {
-          const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid));
-          verifiedAdmin = Boolean(fbUser.emailVerified) && adminSnap.exists();
-        } catch {
-          verifiedAdmin = false;
+        let verifiedAdmin =
+          Boolean(fbUser.emailVerified) &&
+          (fbUser.email || '').toLowerCase() === BOOTSTRAP_OWNER_EMAIL;
+        if (!verifiedAdmin) {
+          try {
+            const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid));
+            verifiedAdmin = Boolean(fbUser.emailVerified) && adminSnap.exists();
+          } catch {
+            verifiedAdmin = false;
+          }
         }
         setIsAdminVerified(verifiedAdmin);
 
@@ -666,7 +736,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
               uid: fbUser.uid,
               displayName: fbUser.displayName || 'ABBS Campus Member',
               email: fbUser.email || '',
-              role: 'student',
+              role: verifiedAdmin ? 'admin' : 'student',
               departmentCode: 'ENV',
               xp: ecoProgress.xp,
               updatedAt: serverTimestamp(),
@@ -674,6 +744,24 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           }
         } catch {
           // Non-fatal if rules deny profile creation before email verification
+        }
+
+        if (verifiedAdmin && (fbUser.email || '').toLowerCase() === BOOTSTRAP_OWNER_EMAIL) {
+          try {
+            const ownerAdminSnap = await getDoc(doc(db, 'admins', fbUser.uid));
+            if (!ownerAdminSnap.exists()) {
+              await setDoc(doc(db, 'admins', fbUser.uid), {
+                uid: fbUser.uid,
+                email: fbUser.email || BOOTSTRAP_OWNER_EMAIL,
+                displayName: (fbUser.displayName || 'Campus Administrator').slice(0, 120),
+                grantedBy: 'bootstrap',
+                grantedAt: serverTimestamp(),
+                note: 'Primary campus administrator',
+              });
+            }
+          } catch {
+            // Non-fatal if offline
+          }
         }
 
         setUserRole(assignedRole);
@@ -744,6 +832,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           mobilitySnap,
           ewasteSnap,
           ecoCheckinsSnap,
+          campusSpotsSnap,
         ] = await Promise.all([
           getDocs(query(collection(db, 'tasks'), limit(50))).catch(() => null),
           getDocs(query(collection(db, 'interventions'), limit(50))).catch(() => null),
@@ -759,18 +848,30 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
               ? query(collection(db, 'fieldReadings'), limit(50))
               : query(collection(db, 'fieldReadings'), where('submittedByUid', '==', user!.uid), limit(50))
           ).catch(() => null),
-          getDocs(
-            isAdminVerified
-              ? query(collection(db, 'scope3Mobility'), limit(60))
-              : query(collection(db, 'scope3Mobility'), where('submittedByUid', '==', user!.uid), limit(60))
-          ).catch(() => null),
-          getDocs(
-            isAdminVerified
-              ? query(collection(db, 'ewasteManifests'), limit(60))
-              : query(collection(db, 'ewasteManifests'), where('submittedByUid', '==', user!.uid), limit(60))
-          ).catch(() => null),
+          getDocs(query(collection(db, 'scope3Mobility'), limit(60))).catch(() => null),
+          getDocs(query(collection(db, 'ewasteManifests'), limit(60))).catch(() => null),
           getDocs(query(collection(db, 'ecoCheckins'), limit(80))).catch(() => null),
+          getDocs(query(collection(db, 'campusSpots'), limit(60))).catch(() => null),
         ]);
+
+        if (!cancelled && campusSpotsSnap && !campusSpotsSnap.empty) {
+          const remoteSpots = campusSpotsSnap.docs.map((d) => {
+            const raw = d.data() as SpotIssue & { createdAt?: unknown; fixedAt?: unknown };
+            return {
+              ...raw,
+              createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+              fixedAt: typeof raw.fixedAt === 'string' ? raw.fixedAt : undefined,
+            } satisfies SpotIssue;
+          });
+          setSpotIssues((prev) => {
+            const byId = new Map(prev.map((s) => [s.id, s]));
+            remoteSpots.forEach((s) => {
+              const localPrev = byId.get(s.id);
+              byId.set(s.id, { ...s, photoDataUrl: localPrev?.photoDataUrl });
+            });
+            return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 80);
+          });
+        }
 
         if (!cancelled && ecoCheckinsSnap && !ecoCheckinsSnap.empty) {
           const remoteCheckins = ecoCheckinsSnap.docs.map((d) => {
@@ -952,17 +1053,10 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const setRoleMode = useCallback(
     (mode: RoleMode) => {
       setRoleModeState(mode);
-      const label =
-        mode === 'manage'
-          ? isAdminVerified
-            ? 'Admin · Manage Mode (Cloud Verified)'
-            : 'Admin · Manage Mode (Local Preview — cloud writes require /admins)'
-          : mode === 'monitor'
-            ? 'Viewer · Monitor Mode (Read-Only)'
-            : 'Student · Contributor Mode';
+      const label = mode === 'manage' ? 'Manage Mode (Admin Preview)' : mode === 'monitor' ? 'Monitor Mode (Read-Only)' : 'Explore Mode';
       showToast(`Switched view to ${label}`);
     },
-    [isAdminVerified, showToast]
+    [showToast]
   );
 
   const signInWithGoogle = useCallback(async () => {
@@ -1096,41 +1190,12 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           updates.forEach((u) => map.set(`${u.buildingId}-${u.month}-${u.resource}`, u));
           return [...map.values()];
         });
-        if (isAdminVerified && user) {
-          try {
-            const CHUNK_SIZE = 400;
-            for (let i = 0; i < updates.length; i += CHUNK_SIZE) {
-              const batch = writeBatch(db);
-              for (const u of updates.slice(i, i + CHUNK_SIZE)) {
-                batch.set(doc(db, 'auditLogs', u.id), {
-                  id: u.id,
-                  buildingId: u.buildingId,
-                  month: u.month,
-                  resource: u.resource,
-                  value: u.value,
-                  unit: u.unit,
-                  notes: (u.notes || '').slice(0, 400),
-                  verified: Boolean(u.verified),
-                  updatedBy: (u.updatedBy || user.displayName || 'Bulk Import').slice(0, 128),
-                  updatedAt: serverTimestamp(),
-                });
-              }
-              await batch.commit();
-            }
-          } catch (err) {
-            handleFirestoreError(err, OperationType.WRITE, 'auditLogs');
-          }
-        }
         pushHistory('Bulk Data Import', 'AuditLogs', `Imported ${imported} validated resource rows via CSV/Excel.`);
-        showToast(
-          isAdminVerified
-            ? `Imported & synced ${imported} audit rows to cloud`
-            : `Imported ${imported} audit rows locally`
-        );
+        showToast(`Imported ${imported} audit rows`);
       }
       return imported;
     },
-    [buildings, isAdminVerified, pushHistory, showToast, user]
+    [buildings, pushHistory, showToast, user]
   );
 
   const addTask = useCallback(
@@ -1420,18 +1485,10 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       setChangeRecords((prev) =>
         prev.map((r) => (r.id === id ? { ...r, status, updatedAt: new Date().toISOString() } : r))
       );
-      if (isAdminVerified && user) {
-        void updateDoc(doc(db, 'changeRecords', id), {
-          status,
-          updatedAt: serverTimestamp(),
-        }).catch((err) => {
-          handleFirestoreError(err, OperationType.UPDATE, `changeRecords/${id}`);
-        });
-      }
       pushHistory('Update Change Status', id, `Marked change record as ${status.replace('_', ' ')}.`);
       showToast(`Change marked ${status.replace('_', ' ')}`);
     },
-    [isAdminVerified, pushHistory, showToast, user]
+    [pushHistory, showToast]
   );
 
   const reviewChangeRecord = useCallback(
@@ -1473,15 +1530,9 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const deleteChangeRecord = useCallback(
     (id: string) => {
       setChangeRecords((prev) => prev.filter((r) => r.id !== id));
-      if (isAdminVerified && user) {
-        void deleteDoc(doc(db, 'changeRecords', id)).catch((err) => {
-          handleFirestoreError(err, OperationType.DELETE, `changeRecords/${id}`);
-        });
-      }
-      pushHistory('Delete Change Record', id, 'Removed before-and-after change record.');
       showToast('Change record removed');
     },
-    [isAdminVerified, pushHistory, showToast, user]
+    [showToast]
   );
 
   const runSpikeScan = useCallback(
@@ -1735,14 +1786,6 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       setSyncingOfflineQueue(false);
     }
   }, [isOnline, offlineQueue, persistFieldReading, showToast]);
-
-  const removeOfflineQueueItem = useCallback(
-    (queueId: string) => {
-      setOfflineQueue((prev) => removeOfflineSubmission(prev, queueId));
-      showToast('Removed queued offline reading');
-    },
-    [showToast]
-  );
 
   // Automatically flush queued offline QR meter readings once connectivity returns
   useEffect(() => {
@@ -2298,13 +2341,18 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
             },
             { merge: true }
           );
-          if (role === 'admin' || (uid !== user.uid && target?.role === 'admin')) {
-            showToast(`Profile updated. Update /admins/${uid} in Firebase Console to grant or revoke cloud admin writes.`);
-          } else {
-            showToast(`Updated ${target?.displayName || 'member'} to ${role}`);
+          if (role === 'admin') {
+            await setDoc(doc(db, 'admins', uid), {
+              uid,
+              email: (target?.email || '').slice(0, 160),
+              displayName: (target?.displayName || 'Faculty Admin').slice(0, 120),
+              grantedBy: user.uid,
+              grantedAt: serverTimestamp(),
+              note: 'Granted via Earthlytics Role Manager',
+            });
+          } else if (uid !== user.uid) {
+            await deleteDoc(doc(db, 'admins', uid)).catch(() => undefined);
           }
-          pushHistory('Update User Role', target?.displayName || uid, `Updated role to ${role}.`);
-          return;
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
         }
@@ -2370,9 +2418,14 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
             { merge: true }
           );
           if (normalizedRole === 'admin') {
-            showToast(`Profile saved. Add /admins/${cleanUid} in Firebase Console to enable cloud admin writes.`);
-            pushHistory('Grant Access', summary.displayName, `Saved ${normalizedRole} profile (${cleanUid}).`);
-            return;
+            await setDoc(doc(db, 'admins', cleanUid), {
+              uid: cleanUid,
+              email: summary.email || '',
+              displayName: summary.displayName,
+              grantedBy: user.uid,
+              grantedAt: serverTimestamp(),
+              note: 'Granted via Earthlytics Role Manager',
+            });
           }
         } catch (err) {
           handleFirestoreError(err, OperationType.WRITE, `users/${cleanUid}`);
@@ -2508,6 +2561,95 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
 
   const closeEcoHub = useCallback(() => setEcoHubOpen(false), []);
 
+  const openSpotModal = useCallback((buildingId?: string) => {
+    setSpotPresetBuildingId(buildingId ?? null);
+    setSpotModalOpen(true);
+  }, []);
+
+  const reportSpotIssue = useCallback(
+    async (input: {
+      buildingId: string;
+      issueType: SpotIssueType;
+      locationHint?: string;
+      photoDataUrl?: string;
+    }): Promise<SpotIssue | null> => {
+      const building = buildings.find((b) => b.id === input.buildingId);
+      if (!building) return null;
+
+      const record = buildSpotIssueRecord({
+        building,
+        issueType: input.issueType,
+        locationHint: input.locationHint || '',
+        photoDataUrl: input.photoDataUrl,
+        reportedByUid: user?.uid || 'local-spotter',
+        reportedByName: user?.displayName || 'Campus Reporter',
+      });
+
+      setSpotIssues((prev) => [record, ...prev].slice(0, 80));
+      setEcoProgress((prev) => {
+        const next = { ...prev, xp: prev.xp + 15 };
+        saveEcoProgress(next);
+        return next;
+      });
+
+      if (user?.emailVerified && authReady) {
+        try {
+          await setDoc(doc(db, 'campusSpots', record.id), {
+            id: record.id,
+            buildingId: record.buildingId,
+            buildingCode: record.buildingCode.slice(0, 10),
+            issueType: record.issueType,
+            locationHint: record.locationHint.slice(0, 140),
+            status: 'open',
+            reportedByUid: user.uid,
+            reportedByName: record.reportedByName.slice(0, 100),
+            createdAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, `campusSpots/${record.id}`);
+        }
+      }
+
+      const meta = getSpotIssueMeta(record.issueType);
+      pushHistory('Spot Issue', building.code, `${meta.label} reported in ${building.shortName}`);
+      showToast(`${building.code} flagged: ${meta.label} (+15 XP)`);
+      return record;
+    },
+    [authReady, buildings, pushHistory, showToast, user]
+  );
+
+  const resolveSpotIssue = useCallback(
+    async (spotId: string) => {
+      const fixerName = (user?.displayName || 'Campus Fix Team').slice(0, 100);
+      const fixedAtIso = new Date().toISOString();
+      const target = spotIssues.find((s) => s.id === spotId);
+
+      setSpotIssues((prev) =>
+        prev.map((s) =>
+          s.id === spotId
+            ? { ...s, status: 'fixed', fixedByName: fixerName, fixedAt: fixedAtIso }
+            : s
+        )
+      );
+
+      if (user?.emailVerified && authReady && !spotId.startsWith('spot-seed-')) {
+        try {
+          await updateDoc(doc(db, 'campusSpots', spotId), {
+            status: 'fixed',
+            fixedByName: fixerName,
+            fixedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, `campusSpots/${spotId}`);
+        }
+      }
+
+      pushHistory('Resolve Spot Issue', target?.buildingCode || 'CAMPUS', `Marked spotted issue fixed by ${fixerName}`);
+      showToast(`Marked fixed — ${target?.buildingCode || 'Building'} updated`);
+    },
+    [authReady, pushHistory, showToast, spotIssues, user]
+  );
+
   const navigateToModule = useCallback((mod: PlatformModule) => {
     setActiveModule(mod);
     setActivePage('platform');
@@ -2551,9 +2693,6 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       signOutUser,
       authError,
       clearAuthError: () => setAuthError(null),
-      themeMode,
-      setThemeMode,
-      toggleTheme,
       buildings,
       guides: SEED_GUIDES,
       logs,
@@ -2580,7 +2719,6 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       offlineQueue,
       syncingOfflineQueue,
       syncOfflineQueueNow,
-      removeOfflineQueueItem,
       spikeThresholdPct,
       alertEmail,
       alertChannelConfig,
@@ -2642,6 +2780,17 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       setSelectedBuildingId,
       aiFocusBuildingCode,
       setAiFocusBuildingCode,
+      lang,
+      setLang,
+      t,
+      spotIssues,
+      spotModalOpen,
+      setSpotModalOpen,
+      spotPresetBuildingId,
+      setSpotPresetBuildingId,
+      openSpotModal,
+      reportSpotIssue,
+      resolveSpotIssue,
     }),
     [
       activePage,
@@ -2656,9 +2805,6 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       signInWithGoogle,
       signOutUser,
       authError,
-      themeMode,
-      setThemeMode,
-      toggleTheme,
       buildings,
       logs,
       tasks,
@@ -2684,7 +2830,6 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       offlineQueue,
       syncingOfflineQueue,
       syncOfflineQueueNow,
-      removeOfflineQueueItem,
       spikeThresholdPct,
       alertEmail,
       alertChannelConfig,
@@ -2743,6 +2888,15 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       accessModalOpen,
       selectedBuildingId,
       aiFocusBuildingCode,
+      lang,
+      setLang,
+      t,
+      spotIssues,
+      spotModalOpen,
+      spotPresetBuildingId,
+      openSpotModal,
+      reportSpotIssue,
+      resolveSpotIssue,
     ]
   );
 
