@@ -11,6 +11,7 @@ import {
 import {
   AlertTriangle,
   Award,
+  BadgeCheck,
   BarChart3,
   Bell,
   BookOpen,
@@ -22,6 +23,7 @@ import {
   CalendarDays,
   CheckSquare,
   ClipboardCheck,
+  CloudRain,
   Compass,
   Droplets,
   FileScan,
@@ -29,6 +31,7 @@ import {
   FileText,
   Flame,
   Gauge,
+  Gift,
   Globe2,
   History,
   Home,
@@ -90,6 +93,9 @@ import { BengaluruWeatherWidget } from './BengaluruWeatherWidget';
 import { QrSignageStudioView } from './QrSignageStudioView';
 import { PowerDownChallengeView } from './PowerDownChallengeView';
 import { CalendarTariffSimulatorView } from './CalendarTariffSimulatorView';
+import { PublicScorecardView } from './PublicScorecardView';
+import { EcoRewardsDeskView } from './EcoRewardsDeskView';
+import { WaterSourceSimulatorView } from './WaterSourceSimulatorView';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -105,6 +111,7 @@ const NAV_GROUPS: Array<{
       { id: 'campus_3d', label: '3D Campus Twin', icon: Box },
       { id: 'heatmap', label: 'Thermal & Load Heatmap', icon: Flame },
       { id: 'kiosk', label: 'Lobby Kiosk Display', icon: MonitorPlay },
+      { id: 'public_scorecard', label: 'Public Scorecard', icon: BadgeCheck },
       { id: 'buildings', label: 'Building Management', icon: Building2 },
       { id: 'general_campus', label: 'Any-Campus Workspace', icon: Globe2 },
     ],
@@ -135,6 +142,7 @@ const NAV_GROUPS: Array<{
       { id: 'scope3', label: 'Scope 3 & YoY Trends', icon: TrendingUp },
       { id: 'tariff_optimizer', label: 'BESCOM Tariff Optimizer', icon: Calculator },
       { id: 'calendar_tariff', label: 'Exam/Holiday Tariff', icon: CalendarDays },
+      { id: 'water_simulator', label: 'Water Tanker Simulator', icon: CloudRain },
       { id: 'capex_planner', label: 'CapEx ROI Planner', icon: Wallet },
       { id: 'normalization', label: 'Normalization', icon: Gauge },
       { id: 'solar_rainwater', label: 'Solar & Rainwater', icon: Sun },
@@ -150,6 +158,7 @@ const NAV_GROUPS: Array<{
       { id: 'interventions', label: 'Impact Tracker', icon: TrendingUp },
       { id: 'campaigns', label: 'Eco Campaigns', icon: Megaphone },
       { id: 'power_down', label: 'Power-Down Challenge', icon: ZapOff },
+      { id: 'eco_rewards', label: 'Eco-Rewards Desk', icon: Gift },
       { id: 'gamification', label: 'Campus Gamification', icon: Award },
       { id: 'achievements', label: 'Achievements & Ranks', icon: Trophy },
     ],
@@ -647,10 +656,13 @@ export function PlatformShell() {
           {activeModule === 'digest' && <AuditDigestView />}
           {activeModule === 'campaigns' && <EcoCampaignsView />}
           {activeModule === 'power_down' && <PowerDownChallengeView />}
+          {activeModule === 'eco_rewards' && <EcoRewardsDeskView />}
           {activeModule === 'carbon_ledger' && <CarbonLedgerView />}
           {activeModule === 'tariff_optimizer' && <TariffOptimizerView />}
           {activeModule === 'calendar_tariff' && <CalendarTariffSimulatorView />}
+          {activeModule === 'water_simulator' && <WaterSourceSimulatorView />}
           {activeModule === 'kiosk' && <LobbyKioskView />}
+          {activeModule === 'public_scorecard' && <PublicScorecardView />}
           {activeModule === 'capex_planner' && <CapexPlannerView />}
           {activeModule === 'impact_studio' && <ImpactStudioView />}
           {activeModule === 'campus_3d' && <CampusTwin3DView />}
@@ -679,10 +691,13 @@ export function PlatformShell() {
             activeModule !== 'digest' &&
             activeModule !== 'campaigns' &&
             activeModule !== 'power_down' &&
+            activeModule !== 'eco_rewards' &&
             activeModule !== 'carbon_ledger' &&
             activeModule !== 'tariff_optimizer' &&
             activeModule !== 'calendar_tariff' &&
+            activeModule !== 'water_simulator' &&
             activeModule !== 'kiosk' &&
+            activeModule !== 'public_scorecard' &&
             activeModule !== 'capex_planner' &&
             activeModule !== 'impact_studio' &&
             activeModule !== 'campus_3d' &&
