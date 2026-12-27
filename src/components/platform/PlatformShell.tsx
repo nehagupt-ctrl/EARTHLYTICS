@@ -13,6 +13,7 @@ import {
   Award,
   BadgeCheck,
   BarChart3,
+  BatteryCharging,
   Bell,
   BookOpen,
   Bot,
@@ -21,6 +22,7 @@ import {
   Building2,
   Calculator,
   CalendarDays,
+  Car,
   CheckSquare,
   ClipboardCheck,
   CloudRain,
@@ -58,6 +60,7 @@ import {
   Trophy,
   Upload,
   Users,
+  Utensils,
   Wallet,
   X,
   Zap,
@@ -100,6 +103,9 @@ import { EcoRewardsDeskView } from './EcoRewardsDeskView';
 import { WaterSourceSimulatorView } from './WaterSourceSimulatorView';
 import { BillReconciliationView } from './BillReconciliationView';
 import { MultiCampusBenchmarkView } from './MultiCampusBenchmarkView';
+import { CanteenWasteTrackerView } from './CanteenWasteTrackerView';
+import { MobilityPlannerView } from './MobilityPlannerView';
+import { SolarBatterySimulatorView } from './SolarBatterySimulatorView';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -135,6 +141,7 @@ const NAV_GROUPS: Array<{
       { id: 'electricity', label: 'Electricity Audit', icon: Zap },
       { id: 'water', label: 'Water Audit', icon: Droplets },
       { id: 'waste', label: 'Waste Management', icon: Recycle },
+      { id: 'canteen_waste', label: 'Canteen Food & Plastic', icon: Utensils },
       { id: 'data_manager', label: 'Data Manager (CSV/XLSX)', icon: Upload },
       { id: 'occupancy', label: 'Occupancy Management', icon: Users },
     ],
@@ -152,6 +159,7 @@ const NAV_GROUPS: Array<{
       { id: 'capex_planner', label: 'CapEx ROI Planner', icon: Wallet },
       { id: 'normalization', label: 'Normalization', icon: Gauge },
       { id: 'solar_rainwater', label: 'Solar & Rainwater', icon: Sun },
+      { id: 'solar_battery', label: 'Solar + Battery Sim', icon: BatteryCharging },
       { id: 'net_zero', label: 'Net-Zero Simulator', icon: SlidersHorizontal },
       { id: 'ecomind', label: 'EcoMind AI Assistant', icon: Bot },
       { id: 'anomalies', label: 'Anomaly Detection', icon: AlertTriangle },
@@ -165,6 +173,7 @@ const NAV_GROUPS: Array<{
       { id: 'campaigns', label: 'Eco Campaigns', icon: Megaphone },
       { id: 'power_down', label: 'Power-Down Challenge', icon: ZapOff },
       { id: 'eco_rewards', label: 'Eco-Rewards Desk', icon: Gift },
+      { id: 'mobility_planner', label: 'Carpool & EV Planner', icon: Car },
       { id: 'gamification', label: 'Campus Gamification', icon: Award },
       { id: 'achievements', label: 'Achievements & Ranks', icon: Trophy },
     ],
@@ -678,12 +687,15 @@ export function PlatformShell() {
           {activeModule === 'review_inbox' && <FacultyReviewInbox />}
           {activeModule === 'bill_scanner' && <BillScannerPanel />}
           {activeModule === 'bill_reconciliation' && <BillReconciliationView />}
+          {activeModule === 'canteen_waste' && <CanteenWasteTrackerView />}
           {activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
+          {activeModule === 'solar_battery' && <SolarBatterySimulatorView />}
           {activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
           {activeModule === 'qr_log' && <QrFieldLoggerPanel />}
           {activeModule === 'qr_signage' && <QrSignageStudioView />}
           {activeModule === 'bms_telemetry' && <BmsTelemetryPanel />}
           {activeModule === 'scope3' && <Scope3YoYPanel />}
+          {activeModule === 'mobility_planner' && <MobilityPlannerView />}
 
           {(activeModule === 'electricity' ||
             activeModule === 'water' ||
@@ -715,12 +727,15 @@ export function PlatformShell() {
             activeModule !== 'review_inbox' &&
             activeModule !== 'bill_scanner' &&
             activeModule !== 'bill_reconciliation' &&
+            activeModule !== 'canteen_waste' &&
             activeModule !== 'solar_rainwater' &&
+            activeModule !== 'solar_battery' &&
             activeModule !== 'net_zero' &&
             activeModule !== 'qr_log' &&
             activeModule !== 'qr_signage' &&
             activeModule !== 'bms_telemetry' &&
             activeModule !== 'scope3' &&
+            activeModule !== 'mobility_planner' &&
             activeModule !== 'electricity' &&
             activeModule !== 'water' &&
             activeModule !== 'waste' &&
