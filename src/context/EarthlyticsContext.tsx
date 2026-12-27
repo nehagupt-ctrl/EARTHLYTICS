@@ -67,6 +67,7 @@ import {
   type AppLang,
   type TranslationKey,
 } from '../lib/i18n';
+import i18n, { setAppLanguage } from '../i18n';
 import type {
   AlertChannelConfig,
   AlertDispatchRecord,
@@ -667,11 +668,19 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
 
   const setLang = useCallback((nextLang: AppLang) => {
     setLangState(nextLang);
-    try {
-      window.localStorage.setItem(STORAGE_KEY_LANG, nextLang);
-    } catch {
-      // Ignore storage errors
-    }
+    setAppLanguage(nextLang);
+  }, []);
+
+  useEffect(() => {
+    const syncFromI18n = (lng: string) => {
+      const normalized: AppLang = lng === 'kn' || lng === 'hi' ? lng : 'en';
+      setLangState((prev) => (prev === normalized ? prev : normalized));
+    };
+    syncFromI18n(i18n.language);
+    i18n.on('languageChanged', syncFromI18n);
+    return () => {
+      i18n.off('languageChanged', syncFromI18n);
+    };
   }, []);
 
   const t = useCallback((key: TranslationKey) => translate(lang, key), [lang]);

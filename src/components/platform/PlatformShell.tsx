@@ -129,6 +129,8 @@ import { AuditVerifierView } from './AuditVerifierView';
 import { NaacBinderView } from './NaacBinderView';
 import { MonteCarloView } from './MonteCarloView';
 import { PeerBenchmarkView } from './PeerBenchmarkView';
+import { GreenGradePostersPanel } from './GreenGradePostersPanel';
+import { CampusWrappedModal } from './CampusWrappedModal';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -161,6 +163,7 @@ const NAV_GROUPS: Array<{
       { id: 'bill_reconciliation', label: 'Bill Reconciliation', icon: Scale },
       { id: 'qr_log', label: 'QR Field Logging', icon: QrCode },
       { id: 'qr_signage', label: 'QR Signage Studio', icon: Printer },
+      { id: 'green_grades', label: 'Green Grade Posters', icon: Award },
       { id: 'bms_telemetry', label: 'Smart-Meter API', icon: Radio },
       { id: 'electricity', label: 'Electricity Audit', icon: Zap },
       { id: 'water', label: 'Water Audit', icon: Droplets },
@@ -245,10 +248,12 @@ export function PlatformShell() {
     offlineQueue,
     setSelectedBuildingId,
     showToast,
+    setLang,
   } = useEarthlytics();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [wrappedOpen, setWrappedOpen] = useState(false);
   const [workspaceFilter, setWorkspaceFilter] = useState<string>('all');
   const [showClassicOverview, setShowClassicOverview] = useState(false);
   const { t, i18n } = useTranslation();
@@ -571,7 +576,11 @@ export function PlatformShell() {
               <Languages className="w-3.5 h-3.5 text-[#1b4d3a] shrink-0" />
               <select
                 value={currentLang}
-                onChange={(e) => setAppLanguage(e.target.value as SupportedLanguage)}
+                onChange={(e) => {
+                  const next = e.target.value as SupportedLanguage;
+                  setAppLanguage(next);
+                  setLang(next);
+                }}
                 aria-label={t('platform.languageLabel')}
                 className="bg-transparent text-[#10201a] border-0 p-0 text-[11px] font-semibold focus:outline-none cursor-pointer"
               >
@@ -603,6 +612,15 @@ export function PlatformShell() {
             >
               {roleConfig.shortLabel}
               {roleMode === 'manage' ? (isAdminVerified ? ' · Cloud' : ' · Preview') : roleMode === 'monitor' ? ' · Read-Only' : ' · Field'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setWrappedOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-semibold border border-[#e6ad3a]/60 bg-[#fdf8ea] text-[#925f08] rounded-lg hover:border-[#d99b26] cursor-pointer whitespace-nowrap"
+              title="Open Weekly Campus Wrapped Story Cards"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Campus Wrapped</span>
             </button>
             <button
               type="button"
@@ -896,6 +914,7 @@ export function PlatformShell() {
           {isModuleAllowed && activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
           {isModuleAllowed && activeModule === 'qr_log' && <QrFieldLoggerPanel />}
           {isModuleAllowed && activeModule === 'qr_signage' && <QrSignageStudioView />}
+          {isModuleAllowed && activeModule === 'green_grades' && <GreenGradePostersPanel />}
           {isModuleAllowed && activeModule === 'bms_telemetry' && <BmsTelemetryPanel />}
           {isModuleAllowed && activeModule === 'scope3' && <Scope3YoYPanel />}
           {isModuleAllowed && activeModule === 'mobility_planner' && <MobilityPlannerView />}
@@ -945,6 +964,7 @@ export function PlatformShell() {
             activeModule !== 'net_zero' &&
             activeModule !== 'qr_log' &&
             activeModule !== 'qr_signage' &&
+            activeModule !== 'green_grades' &&
             activeModule !== 'bms_telemetry' &&
             activeModule !== 'scope3' &&
             activeModule !== 'mobility_planner' &&
@@ -967,6 +987,7 @@ export function PlatformShell() {
         onClose={() => setCommandOpen(false)}
         modules={paletteModules}
       />
+      <CampusWrappedModal open={wrappedOpen} onClose={() => setWrappedOpen(false)} />
     </div>
   );
 }
