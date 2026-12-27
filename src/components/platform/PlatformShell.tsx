@@ -372,6 +372,7 @@ export function PlatformShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [wrappedOpen, setWrappedOpen] = useState(false);
+  const [demoShortlist, setDemoShortlist] = useState(false);
   const [workspaceFilter, setWorkspaceFilter] = useState<string>('all');
   const [showClassicOverview, setShowClassicOverview] = useState(false);
   const { t, i18n } = useTranslation();
@@ -427,13 +428,40 @@ export function PlatformShell() {
     }
   }, [roleFilteredNavGroups, workspaceFilter]);
 
-  const visibleNavGroups = useMemo(
-    () =>
-      workspaceFilter === 'all'
-        ? roleFilteredNavGroups
-        : roleFilteredNavGroups.filter((g) => g.title === workspaceFilter),
-    [roleFilteredNavGroups, workspaceFilter]
-  );
+  const visibleNavGroups = useMemo(() => {
+    const DEMO_IDS = new Set<PlatformModule>([
+      'campus_3d',
+      'overview',
+      'shutdown_sweep',
+      'buildings',
+      'waste_sorter',
+      'zero_waste_events',
+      'public_scorecard',
+    ]);
+    if (demoShortlist) {
+      const items = roleFilteredNavGroups
+        .flatMap((g) => g.items)
+        .filter((item) => DEMO_IDS.has(item.id));
+      // Deduplicate in showcase order
+      const order = [
+        'campus_3d',
+        'overview',
+        'shutdown_sweep',
+        'buildings',
+        'waste_sorter',
+        'zero_waste_events',
+        'public_scorecard',
+      ];
+      const byId = new Map(items.map((it) => [it.id, it]));
+      const ordered = order
+        .map((id) => byId.get(id as PlatformModule))
+        .filter((it): it is NonNullable<typeof it> => Boolean(it));
+      return [{ title: 'PRESENTER SHORTLIST', items: ordered }];
+    }
+    return workspaceFilter === 'all'
+      ? roleFilteredNavGroups
+      : roleFilteredNavGroups.filter((g) => g.title === workspaceFilter);
+  }, [demoShortlist, roleFilteredNavGroups, workspaceFilter]);
 
   const paletteModules = useMemo(
     () =>
@@ -531,6 +559,36 @@ export function PlatformShell() {
             </span>
           )}
         </button>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setDemoShortlist((v) => !v)}
+            className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[10.5px] font-bold rounded-lg border cursor-pointer transition-colors ${
+              demoShortlist
+                ? 'bg-[#facc15] text-[#10201a] border-[#facc15]'
+                : 'bg-white/6 text-[#facc15] border-[#facc15]/35 hover:bg-white/12'
+            }`}
+          >
+            <Sparkles className="w-3 h-3" />
+            {demoShortlist ? 'Show All' : 'Demo Top 7'}
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              const url = `${window.location.origin}/?public=1`;
+              try {
+                await navigator.clipboard.writeText(url);
+                showToast('Copied public Judge Link to clipboard');
+              } catch {
+                showToast(url);
+              }
+            }}
+            className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[10.5px] font-semibold rounded-lg border border-white/15 bg-white/8 text-[#e6ede9] hover:border-[#facc15] cursor-pointer"
+          >
+            <BadgeCheck className="w-3 h-3 text-[#86efac]" />
+            Copy Judge Link
+          </button>
+        </div>
       </div>
 
       {/* 5-Workspace Filter */}

@@ -153,7 +153,7 @@ export function AccessPortalModal() {
             </div>
             {!isAdminVerified && (
               <p className="text-[11px] text-[#52635b] mt-2.5">
-                Admin Manage Mode is restricted strictly to authorized campus administrator Google accounts (<span className="font-mono-tabular">nehashellygupta790@gmail.com</span>, <span className="font-mono-tabular">abhinavnair.sv1@gmail.com</span>) or a UID registered under <span className="font-mono-tabular">/admins</span>.
+                Admin Manage Mode is restricted strictly to authorized campus administrator Google accounts registered under <span className="font-mono-tabular">/admins</span>.
               </p>
             )}
           </div>

@@ -520,9 +520,18 @@ export function PublicScorecardView({
                 Live efficiency grades across ABBS Bengaluru academic, admin, and facility blocks
               </p>
             </div>
-            <span className="text-[11px] font-mono-tabular text-[#1b4d3a] font-semibold">
-              {blockGrades.length} verified blocks
-            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-[11px] font-mono-tabular text-[#1b4d3a] font-semibold">
+                {blockGrades.length} verified blocks
+              </span>
+              <a
+                href="/?module=campus_3d"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#10201a] text-[#facc15] text-[11px] font-bold hover:bg-[#1b4d3a] transition-colors print:hidden"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Explore Live 3D X-Ray
+              </a>
+            </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {blockGrades.map((bg) => (
