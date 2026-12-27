@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -40,6 +40,7 @@ import {
   QrCode,
   Radio,
   Recycle,
+  Search,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
@@ -81,6 +82,7 @@ import { ImpactStudioView } from './ImpactStudioView';
 import { LobbyKioskView } from './LobbyKioskView';
 import { TariffOptimizerView } from './TariffOptimizerView';
 import { GeneralCampusWorkspace } from '../anycampus/GeneralCampusWorkspace';
+import { CommandPaletteModal } from './CommandPaletteModal';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -173,11 +175,54 @@ export function PlatformShell() {
     changeRecords,
     fieldReadings,
     auditAssumptions,
+    offlineQueue,
     setSelectedBuildingId,
     showToast,
   } = useEarthlytics();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [workspaceFilter, setWorkspaceFilter] = useState<string>('all');
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const WORKSPACE_TABS = [
+    { id: 'all', label: 'All' },
+    { id: 'Campus & Executive', label: 'Command' },
+    { id: 'Resource Auditing', label: 'Audit' },
+    { id: 'Intelligence & Finance', label: 'Plan' },
+    { id: 'Conservation & Community', label: 'Community' },
+    { id: 'Management', label: 'Reports' },
+  ];
+
+  const visibleNavGroups = useMemo(
+    () =>
+      workspaceFilter === 'all'
+        ? NAV_GROUPS
+        : NAV_GROUPS.filter((g) => g.title === workspaceFilter),
+    [workspaceFilter]
+  );
+
+  const paletteModules = useMemo(
+    () =>
+      NAV_GROUPS.flatMap((g) =>
+        g.items.map((item) => ({
+          id: item.id,
+          label: item.label,
+          workspace: g.title,
+        }))
+      ),
+    []
+  );
 
   const months = useMemo(() => [...new Set(logs.map((l) => l.month))].sort(), [logs]);
   const latestMonth = months[months.length - 1] || '2026-12';
@@ -255,13 +300,42 @@ export function PlatformShell() {
           onClick={() => setActivePage('field_mode')}
           className="w-full inline-flex items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-semibold bg-white/8 hover:bg-white/15 text-[#d9f99d] border border-white/10 rounded-lg cursor-pointer"
         >
-          <Smartphone className="w-3.5 h-3.5" /> Mobile Field-Audit Mode
+          <Smartphone className="w-3.5 h-3.5" />
+          <span>Mobile Field-Audit Mode</span>
+          {offlineQueue.length > 0 && (
+            <span className="font-mono-tabular text-[10px] font-bold text-[#10201a] bg-[#facc15] px-1.5 rounded">
+              {offlineQueue.length}
+            </span>
+          )}
         </button>
+      </div>
+
+      {/* 5-Workspace Filter */}
+      <div className="px-3 pt-2.5 pb-1.5 border-b border-white/10">
+        <div className="grid grid-cols-3 gap-1">
+          {WORKSPACE_TABS.map((ws) => {
+            const active = workspaceFilter === ws.id;
+            return (
+              <button
+                key={ws.id}
+                type="button"
+                onClick={() => setWorkspaceFilter(ws.id)}
+                className={`px-1.5 py-1.5 rounded-md text-[10px] font-semibold transition-colors cursor-pointer truncate ${
+                  active
+                    ? 'bg-[#facc15] text-[#10201a]'
+                    : 'bg-white/5 text-[#c7d6ce] hover:bg-white/12'
+                }`}
+              >
+                {ws.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Nav Groups */}
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
-        {NAV_GROUPS.map((group) => (
+        {visibleNavGroups.map((group) => (
           <div key={group.title}>
             <div className="px-2.5 text-[10px] font-semibold tracking-wider text-[#9db0a5] mb-1.5">
               {group.title}
@@ -356,6 +430,16 @@ export function PlatformShell() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              className="inline-flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-[#52635b] bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] hover:text-[#10201a] cursor-pointer whitespace-nowrap"
+              aria-label="Search modules and buildings"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Jump...</span>
+              <span className="hidden md:inline font-mono-tabular text-[10px] text-[#7c8f85]">⌘K</span>
+            </button>
             <PWAInstallButton compact />
             <button
               type="button"
@@ -600,6 +684,12 @@ export function PlatformShell() {
             activeModule !== 'ecomind' && <OperationsViews module={activeModule} />}
         </main>
       </div>
+
+      <CommandPaletteModal
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        modules={paletteModules}
+      />
     </div>
   );
 }

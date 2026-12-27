@@ -14,9 +14,12 @@ import {
   Building2,
   Download,
   ExternalLink,
+  FileCheck2,
+  FileScan,
   Pencil,
   ShieldCheck,
   Sliders,
+  Smartphone,
   X,
 } from 'lucide-react';
 import { CAMPUS_ASSETS } from '../data/assets';
@@ -39,6 +42,7 @@ export function BuildingTerminal() {
     user,
     setAccessModalOpen,
     updateBuilding,
+    setActivePage,
     navigateToModule,
     setAiFocusBuildingCode,
   } = useEarthlytics();
@@ -250,6 +254,51 @@ export function BuildingTerminal() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Direct Operations Strip */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedBuildingId(null);
+                setActivePage('field_mode');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#1b4d3a] text-[#facc15] hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
+            >
+              <Smartphone className="w-3.5 h-3.5" /> Log Meter (Field Mode)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedBuildingId(null);
+                navigateToModule('bill_scanner');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
+            >
+              <FileScan className="w-3.5 h-3.5" /> Scan Bill
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAiFocusBuildingCode(building.code);
+                setSelectedBuildingId(null);
+                navigateToModule('ecomind');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
+            >
+              <Bot className="w-3.5 h-3.5" /> Ask EcoMind
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedBuildingId(null);
+                navigateToModule('reports');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
+            >
+              <FileCheck2 className="w-3.5 h-3.5" /> Compliance Status
+            </button>
           </div>
 
           {/* Sub-navigation tabs */}
