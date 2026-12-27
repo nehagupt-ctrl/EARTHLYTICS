@@ -32,6 +32,7 @@ import {
   Flame,
   Gauge,
   Gift,
+  GitCompareArrows,
   Globe2,
   History,
   Home,
@@ -45,6 +46,7 @@ import {
   QrCode,
   Radio,
   Recycle,
+  Scale,
   Search,
   Settings,
   ShieldCheck,
@@ -96,6 +98,8 @@ import { CalendarTariffSimulatorView } from './CalendarTariffSimulatorView';
 import { PublicScorecardView } from './PublicScorecardView';
 import { EcoRewardsDeskView } from './EcoRewardsDeskView';
 import { WaterSourceSimulatorView } from './WaterSourceSimulatorView';
+import { BillReconciliationView } from './BillReconciliationView';
+import { MultiCampusBenchmarkView } from './MultiCampusBenchmarkView';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -114,6 +118,7 @@ const NAV_GROUPS: Array<{
       { id: 'public_scorecard', label: 'Public Scorecard', icon: BadgeCheck },
       { id: 'buildings', label: 'Building Management', icon: Building2 },
       { id: 'general_campus', label: 'Any-Campus Workspace', icon: Globe2 },
+      { id: 'multi_campus_bench', label: 'Multi-Campus Benchmark', icon: GitCompareArrows },
     ],
   },
   {
@@ -123,6 +128,7 @@ const NAV_GROUPS: Array<{
       { id: 'review_inbox', label: 'Faculty Review Inbox', icon: Inbox },
       { id: 'approvals', label: 'Field Approval Queue', icon: ShieldCheck },
       { id: 'bill_scanner', label: 'Bill Scanner (OCR)', icon: FileScan },
+      { id: 'bill_reconciliation', label: 'Bill Reconciliation', icon: Scale },
       { id: 'qr_log', label: 'QR Field Logging', icon: QrCode },
       { id: 'qr_signage', label: 'QR Signage Studio', icon: Printer },
       { id: 'bms_telemetry', label: 'Smart-Meter API', icon: Radio },
@@ -667,9 +673,11 @@ export function PlatformShell() {
           {activeModule === 'impact_studio' && <ImpactStudioView />}
           {activeModule === 'campus_3d' && <CampusTwin3DView />}
           {activeModule === 'general_campus' && <GeneralCampusWorkspace />}
+          {activeModule === 'multi_campus_bench' && <MultiCampusBenchmarkView />}
           {activeModule === 'audit_workflow' && <ResourceAuditWorkflow />}
           {activeModule === 'review_inbox' && <FacultyReviewInbox />}
           {activeModule === 'bill_scanner' && <BillScannerPanel />}
+          {activeModule === 'bill_reconciliation' && <BillReconciliationView />}
           {activeModule === 'solar_rainwater' && <SolarRainwaterPanel />}
           {activeModule === 'net_zero' && <NetZeroSimulatorPanel />}
           {activeModule === 'qr_log' && <QrFieldLoggerPanel />}
@@ -702,9 +710,11 @@ export function PlatformShell() {
             activeModule !== 'impact_studio' &&
             activeModule !== 'campus_3d' &&
             activeModule !== 'general_campus' &&
+            activeModule !== 'multi_campus_bench' &&
             activeModule !== 'audit_workflow' &&
             activeModule !== 'review_inbox' &&
             activeModule !== 'bill_scanner' &&
+            activeModule !== 'bill_reconciliation' &&
             activeModule !== 'solar_rainwater' &&
             activeModule !== 'net_zero' &&
             activeModule !== 'qr_log' &&
