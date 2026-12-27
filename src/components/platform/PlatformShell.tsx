@@ -106,6 +106,7 @@ import { MultiCampusBenchmarkView } from './MultiCampusBenchmarkView';
 import { CanteenWasteTrackerView } from './CanteenWasteTrackerView';
 import { MobilityPlannerView } from './MobilityPlannerView';
 import { SolarBatterySimulatorView } from './SolarBatterySimulatorView';
+import { WarRoomView } from './WarRoomView';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -118,6 +119,7 @@ const NAV_GROUPS: Array<{
     items: [
       { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
       { id: 'board_brief', label: 'Executive Board Brief', icon: Briefcase },
+      { id: 'war_room', label: 'War Room Command', icon: Radio },
       { id: 'campus_3d', label: '3D Campus Twin', icon: Box },
       { id: 'heatmap', label: 'Thermal & Load Heatmap', icon: Flame },
       { id: 'kiosk', label: 'Lobby Kiosk Display', icon: MonitorPlay },
@@ -666,6 +668,7 @@ export function PlatformShell() {
           )}
 
           {activeModule === 'board_brief' && <BoardBriefView />}
+          {activeModule === 'war_room' && <WarRoomView />}
           {activeModule === 'approvals' && <ApprovalQueueView />}
           {activeModule === 'heatmap' && <CampusHeatmapView />}
           {activeModule === 'digest' && <AuditDigestView />}
@@ -706,6 +709,7 @@ export function PlatformShell() {
 
           {activeModule !== 'overview' &&
             activeModule !== 'board_brief' &&
+            activeModule !== 'war_room' &&
             activeModule !== 'approvals' &&
             activeModule !== 'heatmap' &&
             activeModule !== 'digest' &&

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowRight,
   BookOpen,
   Building2,
@@ -9,6 +10,7 @@ import {
   Gamepad2,
   Leaf,
   Moon,
+  Radio,
   Recycle,
   Shield,
   Sparkles,
@@ -179,6 +181,8 @@ export function HomeScreen() {
     buildings,
     guides,
     logs,
+    anomalies,
+    interventions,
     setActivePage,
     navigateToModule,
     openEcoHub,
@@ -220,14 +224,45 @@ export function HomeScreen() {
     window.setTimeout(() => setLeafBursts((prev) => prev.filter((l) => l.id !== id)), 1200);
   };
 
+  const openAnomalies = useMemo(
+    () => anomalies.filter((a) => a.status !== 'resolved'),
+    [anomalies]
+  );
+
+  const anomalyByBuilding = useMemo(() => {
+    const map = new Map<string, (typeof openAnomalies)[number]>();
+    openAnomalies.forEach((a) => {
+      const cur = map.get(a.buildingId);
+      const rank = { high: 3, medium: 2, low: 1 };
+      if (!cur || rank[a.severity] > rank[cur.severity]) {
+        map.set(a.buildingId, a);
+      }
+    });
+    return map;
+  }, [openAnomalies]);
+
   const metrics = useMemo(() => {
     const latestMonth = [...new Set(logs.map((l) => l.month))].sort().pop() || '2026-12';
     const monthLogs = logs.filter((l) => l.month === latestMonth);
     const elec = monthLogs.filter((l) => l.resource === 'electricity').reduce((s, l) => s + l.value, 0);
     const water = monthLogs.filter((l) => l.resource === 'water').reduce((s, l) => s + l.value, 0);
     const waste = monthLogs.filter((l) => l.resource === 'waste').reduce((s, l) => s + l.value, 0);
-    return { elec, water, waste, score: 81 };
-  }, [logs]);
+    const verifiedRatio = monthLogs.length > 0 ? monthLogs.filter((l) => l.verified).length / monthLogs.length : 0.72;
+    const anomalyPenalty = openAnomalies.reduce(
+      (s, a) => s + (a.severity === 'high' ? 6 : a.severity === 'medium' ? 3 : 1.5),
+      0
+    );
+    const verifiedProjects = interventions.filter((i) => i.status === 'verified' || i.status === 'active').length;
+    const score = Math.max(35, Math.min(99, Math.round(verifiedRatio * 78 + Math.min(18, verifiedProjects * 4) + 12 - anomalyPenalty)));
+    const hasWaterAlert = openAnomalies.some((a) => a.resource === 'water');
+    const hasSolarProject = interventions.some(
+      (i) => (i.status === 'active' || i.status === 'verified') && (i.category === 'energy' || i.title.toLowerCase().includes('solar'))
+    );
+    const hasCompostProject = interventions.some(
+      (i) => (i.status === 'active' || i.status === 'verified') && i.category === 'waste'
+    );
+    return { elec, water, waste, score, hasWaterAlert, hasSolarProject, hasCompostProject };
+  }, [interventions, logs, openAnomalies]);
 
   const cycleSky = () => {
     const order: SkyMood[] = ['day', 'sunset', 'night'];
@@ -330,7 +365,48 @@ export function HomeScreen() {
           sky === 'night' ? 'bg-[#0b1730]/45 opacity-100' : sky === 'sunset' ? 'bg-orange-900/20 opacity-100' : 'opacity-0'
         }`}
       />
+      {/* Data-driven sky clarity tint based on live anomaly pressure */}
+      {openAnomalies.length >= 2 && sky !== 'night' && (
+        <div
+          className="fixed inset-0 pointer-events-none transition-opacity duration-700 bg-amber-600/10"
+          title="Elevated campus anomalies creating warm amber haze"
+        />
+      )}
       <div className="fixed inset-0 pointer-events-none bg-gradient-to-b from-[#10201a]/28 via-transparent to-[#10201a]/38" />
+
+      {/* Live Solar Rooftop Glints (when active energy/solar projects exist) */}
+      {metrics.hasSolarProject && sky !== 'night' && (
+        <div className="fixed inset-0 pointer-events-none z-[12]">
+          {[
+            { left: '64%', top: '39%', delay: '0s' },
+            { left: '84%', top: '33%', delay: '1.3s' },
+          ].map((sg, i) => (
+            <span
+              key={`solar-glint-${i}`}
+              className="absolute w-3.5 h-3.5 rotate-45 bg-[#fef08a] shadow-[0_0_16px_4px_rgba(250,204,21,0.85)] animate-ping"
+              style={{
+                left: sg.left,
+                top: sg.top,
+                animationDuration: '3.4s',
+                animationDelay: sg.delay,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Live Compost Steam Puffs near Cafeteria / Green Zone (when waste projects active) */}
+      {metrics.hasCompostProject && (
+        <div className="fixed left-[18%] top-[73%] pointer-events-none z-[12] flex gap-1.5">
+          {[0, 0.7, 1.4].map((delay, i) => (
+            <span
+              key={`steam-${i}`}
+              className="w-2.5 h-2.5 rounded-full bg-white/45 animate-bounce"
+              style={{ animationDuration: '2.6s', animationDelay: `${delay}s` }}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Twinkling stars & glowing fireflies at night */}
       {sky === 'night' && (
@@ -875,13 +951,15 @@ export function HomeScreen() {
         })}
       </div>
 
-      {/* CLICKABLE POND SPLASH ZONE */}
+      {/* CLICKABLE POND SPLASH ZONE (tint reflects live water health) */}
       <button
         type="button"
         onClick={triggerPondSplash}
-        title="Click pond for splash ripples"
+        title={metrics.hasWaterAlert ? 'Water alert active — click pond to inspect ripples' : 'Pond healthy — click for splash ripples'}
         aria-label="Splash pond ripples"
-        className="fixed left-[64%] bottom-[4%] w-[22%] h-[20%] z-10 cursor-pointer rounded-full bg-transparent"
+        className={`fixed left-[64%] bottom-[4%] w-[22%] h-[20%] z-10 cursor-pointer rounded-full transition-colors ${
+          metrics.hasWaterAlert ? 'bg-amber-900/20' : 'bg-sky-300/5'
+        }`}
       >
         {[
           { left: '28%', top: '42%', delay: '0s' },
@@ -963,19 +1041,21 @@ export function HomeScreen() {
         </div>
       ))}
 
-      {/* CAMPUS BUILDING HOTSPOT PLAQUES */}
+      {/* CAMPUS BUILDING HOTSPOT PLAQUES (flare live on open anomalies) */}
       {PLAQUES.map((plaque, idx) => {
         const Icon = plaque.icon;
         const b = buildings.find((item) => item.id === plaque.buildingId);
         if (!b) return null;
         const isTourSpot = tourIndex !== null && TOUR_STOPS[tourIndex] === b.id;
+        const alert = anomalyByBuilding.get(b.id);
+        const isHigh = alert?.severity === 'high';
         return (
           <button
             key={plaque.buildingId}
             type="button"
             onClick={() => {
               setInfoBuilding(b);
-              soundEngine.playChime(600);
+              soundEngine.playChime(isHigh ? 420 : 600);
             }}
             style={{
               left: `${plaque.x}%`,
@@ -986,10 +1066,23 @@ export function HomeScreen() {
               animationIterationCount: 'infinite',
               animationDelay: `${idx * -0.65}s`,
             }}
-            className={`fixed z-20 flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#162922]/94 border border-[#e6ad3a]/55 text-left transition-colors hover:border-[#facc15] cursor-pointer animate-ambient ${plaque.ring} ${
-              isTourSpot ? 'ring-4 ring-[#facc15]' : ''
-            }`}
+            className={`fixed z-20 flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-[#162922]/94 border text-left transition-colors hover:border-[#facc15] cursor-pointer animate-ambient ${
+              alert
+                ? isHigh
+                  ? 'border-[#ef4444] shadow-[0_0_18px_rgba(239,68,68,0.55)]'
+                  : 'border-[#f59e0b] shadow-[0_0_14px_rgba(245,158,11,0.45)]'
+                : `border-[#e6ad3a]/55 ${plaque.ring}`
+            } ${isTourSpot ? 'ring-4 ring-[#facc15]' : ''}`}
           >
+            {alert && (
+              <span
+                className={`absolute -top-2 -right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono-tabular font-bold text-white border border-[#10201a] animate-pulse ${
+                  isHigh ? 'bg-[#dc2626]' : 'bg-[#d97706]'
+                }`}
+              >
+                <AlertTriangle className="w-2.5 h-2.5" />+{alert.deviationPct}%
+              </span>
+            )}
             <div className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${plaque.iconBg}`}>
               <Icon className="w-3.5 h-3.5" />
             </div>
@@ -997,7 +1090,9 @@ export function HomeScreen() {
               <div className="font-pixel-ui text-[10px] font-bold text-[#f7f4e8] whitespace-nowrap">
                 {plaque.title}
               </div>
-              <div className="text-[10px] text-[#cbd5ce] whitespace-nowrap">{plaque.subtitle}</div>
+              <div className="text-[10px] text-[#cbd5ce] whitespace-nowrap">
+                {alert ? `${alert.resource} spike` : plaque.subtitle}
+              </div>
             </div>
           </button>
         );
@@ -1191,6 +1286,14 @@ export function HomeScreen() {
           </button>
           <button
             type="button"
+            onClick={() => navigateToModule('war_room')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0b1b15]/95 border border-[#4ade80]/55 text-[#4ade80] font-pixel-ui text-[10px] font-bold shadow-lg hover:border-[#facc15] hover:text-[#facc15] cursor-pointer"
+          >
+            <Radio className="w-3.5 h-3.5 animate-pulse" />
+            War Room
+          </button>
+          <button
+            type="button"
             onClick={() => navigateToModule('guidebook')}
             className="hidden xl:inline text-[11px] text-[#f3efe0] underline decoration-[#facc15]/60 underline-offset-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ml-1 hover:text-[#facc15] cursor-pointer"
           >
@@ -1371,17 +1474,32 @@ export function HomeScreen() {
               ) : (
                 <span className="text-xs text-[#4b5f54]">Open Explore Campus for full live metrics</span>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  setInfoBuilding(null);
-                  setTourIndex(null);
-                  setActivePage('explore');
-                }}
-                className="font-pixel-ui text-[10px] px-4 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
-              >
-                Enter Campus
-              </button>
+              <div className="flex items-center gap-2">
+                {anomalyByBuilding.has(infoBuilding.id) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInfoBuilding(null);
+                      setTourIndex(null);
+                      navigateToModule('war_room');
+                    }}
+                    className="font-pixel-ui text-[10px] px-3 py-2 rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] text-white border border-[#10201a] cursor-pointer"
+                  >
+                    Fix in War Room
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInfoBuilding(null);
+                    setTourIndex(null);
+                    setActivePage('explore');
+                  }}
+                  className="font-pixel-ui text-[10px] px-4 py-2 rounded-lg bg-[#1b4d3a] hover:bg-[#143b2c] text-[#facc15] border border-[#10201a] cursor-pointer"
+                >
+                  Enter Campus
+                </button>
+              </div>
             </>
           }
         >

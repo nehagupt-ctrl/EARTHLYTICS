@@ -23,6 +23,7 @@ export interface RoleCapabilities {
 export const ALL_PLATFORM_MODULES: PlatformModule[] = [
   'overview',
   'board_brief',
+  'war_room',
   'approvals',
   'review_inbox',
   'heatmap',
@@ -79,6 +80,7 @@ export const ALL_PLATFORM_MODULES: PlatformModule[] = [
 export const VIEWER_MODULES: PlatformModule[] = [
   'overview',
   'board_brief',
+  'war_room',
   'heatmap',
   'digest',
   'campaigns',

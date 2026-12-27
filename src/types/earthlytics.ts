@@ -418,6 +418,7 @@ export interface CustomCampus {
 export type PlatformModule =
   | 'overview'
   | 'board_brief'
+  | 'war_room'
   | 'approvals'
   | 'heatmap'
   | 'digest'
