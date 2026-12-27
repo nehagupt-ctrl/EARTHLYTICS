@@ -17,11 +17,21 @@ import { GOV_REFERENCE_MAP, GOV_REFERENCE_SOURCES } from '../../data/govReferenc
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { computeLevel } from '../../lib/ecoState';
 import { buildMailtoAlertHref, detectMonthlySpikes } from '../../lib/campusUpgrades';
+import { BESCOM_TARIFF_CATALOG, CEA_GRID_PRESETS, computeBescomMonthlyBill } from '../../lib/bescomTariffs';
 import { exportNaacGreenAuditPdf } from '../../lib/exports';
 import { BuildingPortrait } from '../PixelArt';
+import { CampusSiteMap } from './CampusSiteMap';
 import { CompostEnergyGuide } from './CompostEnergyGuide';
 import { SimpleReportPanel } from './SimpleReportPanel';
-import type { AlertChannelType, DepartmentCode, PlatformModule, UserRole } from '../../types/earthlytics';
+import type {
+  AlertChannelType,
+  BescomTariffCategory,
+  CeaGridPresetId,
+  DepartmentCode,
+  EcoCheckinActivity,
+  PlatformModule,
+  UserRole,
+} from '../../types/earthlytics';
 
 export function OperationsViews({ module }: { module: PlatformModule }) {
   const {
@@ -68,7 +78,15 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
     setAlertChannelConfig,
     alertDispatchHistory,
     dispatchWebhookAlert,
+    dispatchEmailAlert,
     lastSpikeScanAt,
+    scope3Mobility,
+    ewasteManifests,
+    fieldReadings,
+    changeRecords,
+    ecoCheckins,
+    departmentLeaderboard,
+    submitEcoCheckin,
   } = useEarthlytics();
 
   const months = useMemo(() => [...new Set(logs.map((l) => l.month))].sort(), [logs]);
@@ -107,9 +125,20 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   const [grantRole, setGrantRole] = useState<UserRole>('admin');
   const [savingRole, setSavingRole] = useState(false);
 
-  // Automated webhook dispatch UI state
+  // Automated webhook & email dispatch UI state
   const [dispatchingWebhook, setDispatchingWebhook] = useState(false);
   const [webhookStatusMsg, setWebhookStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [dispatchingEmail, setDispatchingEmail] = useState<null | 'spike_alert' | 'faculty_digest'>(null);
+  const [emailStatusMsg, setEmailStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Eco-Drive Cross-Device Check-In form state
+  const [checkinDept, setCheckinDept] = useState<DepartmentCode>('ENV');
+  const [checkinActivity, setCheckinActivity] = useState<EcoCheckinActivity>('bicycle_commute');
+  const [checkinNote, setCheckinNote] = useState('');
+  const [submittingCheckin, setSubmittingCheckin] = useState(false);
+
+  // NAAC All-In-One Dossier PDF export loading state
+  const [exportingNaac, setExportingNaac] = useState(false);
 
   if (module === 'buildings') {
     return (
@@ -128,6 +157,7 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
             Real 360° Campus Tour <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>
+        <CampusSiteMap title="ABBS Building Site Map & Anomaly Pins" />
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {buildings.map((b) => {
             const e = latestLogs.find((l) => l.buildingId === b.id && l.resource === 'electricity')?.value ?? 0;
@@ -339,12 +369,56 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
               <Send className="w-3.5 h-3.5" />
               {dispatchingWebhook ? 'Dispatching...' : `Dispatch ${alertChannelConfig.channelType.toUpperCase()} Alert`}
             </button>
+            <button
+              type="button"
+              disabled={dispatchingEmail !== null || !alertEmail.trim()}
+              onClick={() => {
+                setDispatchingEmail('spike_alert');
+                setEmailStatusMsg(null);
+                void dispatchEmailAlert({ reportType: 'spike_alert' })
+                  .then((res) => {
+                    setEmailStatusMsg({
+                      ok: res.ok,
+                      text: res.ok
+                        ? `Spike alert email delivered to ${alertEmail} via ${res.provider || 'SMTP'}.`
+                        : res.error || 'Email delivery not configured on server.',
+                    });
+                  })
+                  .finally(() => setDispatchingEmail(null));
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] text-[#10201a] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+            >
+              <Mail className="w-3.5 h-3.5 text-[#1b4d3a]" />
+              {dispatchingEmail === 'spike_alert' ? 'Sending Email...' : 'Email Spike Alert'}
+            </button>
+            <button
+              type="button"
+              disabled={dispatchingEmail !== null || !alertEmail.trim()}
+              onClick={() => {
+                setDispatchingEmail('faculty_digest');
+                setEmailStatusMsg(null);
+                void dispatchEmailAlert({ reportType: 'faculty_digest' })
+                  .then((res) => {
+                    setEmailStatusMsg({
+                      ok: res.ok,
+                      text: res.ok
+                        ? `Faculty Weekly Digest emailed to ${alertEmail} via ${res.provider || 'SMTP'}.`
+                        : res.error || 'Email delivery not configured on server.',
+                    });
+                  })
+                  .finally(() => setDispatchingEmail(null));
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] text-[#10201a] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+            >
+              <Mail className="w-3.5 h-3.5 text-[#145b68]" />
+              {dispatchingEmail === 'faculty_digest' ? 'Sending Digest...' : 'Send Faculty Digest'}
+            </button>
             {liveSpikes.length > 0 && (
               <a
                 href={mailtoHref}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] text-[#10201a]"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#52635b] underline whitespace-nowrap"
               >
-                <Mail className="w-3.5 h-3.5 text-[#1b4d3a]" /> Draft Email Alert ({liveSpikes.length})
+                Mailto Fallback
               </a>
             )}
           </div>
@@ -369,7 +443,7 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
           </div>
           <div>
             <label htmlFor="spike-email" className="block font-semibold text-[#52635b] mb-1">
-              Fallback Escalation Email
+              Automated Email &amp; Digest Recipient
             </label>
             <input
               id="spike-email"
@@ -385,6 +459,18 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
             {lastSpikeScanAt ? ` · Last scanned ${lastSpikeScanAt.slice(11, 16)}` : ''}
           </div>
         </div>
+
+        {emailStatusMsg && (
+          <div
+            className={`px-4 py-3 rounded-xl border text-xs ${
+              emailStatusMsg.ok
+                ? 'bg-[#eef6f1] border-[#b9d7c5] text-[#1b4d3a]'
+                : 'bg-[#fef9e7] border-[#e6ad3a]/70 text-[#4a3208]'
+            }`}
+          >
+            {emailStatusMsg.text}
+          </div>
+        )}
 
         {/* Automated Slack / Teams / HTTPS Webhook Alert Channel */}
         <section className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-4 text-xs">
@@ -699,16 +785,115 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
             <div className="font-mono-tabular text-2xl font-bold text-[#1b4d3a] mt-1">{ecoProgress.quizBestScore} / 3</div>
           </div>
         </div>
-        <div className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#10201a]">
-            <Trophy className="w-4 h-4 text-[#d99b26]" /> Department Standings
-          </div>
-          {[...departments].sort((a, b) => b.points - a.points).map((d, idx) => (
-            <div key={d.code} className="flex items-center justify-between py-2 border-b border-[#edf2ee] last:border-b-0 text-xs">
-              <span className="font-semibold text-[#10201a]">#{idx + 1} · {d.code} — {d.name}</span>
-              <span className="font-mono-tabular font-bold text-[#1b4d3a]">{d.points.toLocaleString()} pts</span>
+        <div className="grid lg:grid-cols-2 gap-5">
+          {/* Cross-Device Eco-Drive Check-In Form */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSubmittingCheckin(true);
+              void submitEcoCheckin({
+                departmentCode: checkinDept,
+                activityType: checkinActivity,
+                note: checkinNote,
+              }).finally(() => {
+                setCheckinNote('');
+                setSubmittingCheckin(false);
+              });
+            }}
+            className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-4 text-xs"
+          >
+            <div>
+              <h2 className="text-sm font-bold text-[#10201a]">Log Campus Eco-Drive Check-In</h2>
+              <p className="text-xs text-[#52635b] mt-0.5">
+                Syncs verified student/faculty check-ins directly to the shared Firestore department leaderboard.
+              </p>
             </div>
-          ))}
+            <div className="grid grid-cols-1 gap-3">
+              <div>
+                <label htmlFor="eco-dept-select" className="block font-semibold text-[#52635b] mb-1">
+                  Department
+                </label>
+                <select
+                  id="eco-dept-select"
+                  value={checkinDept}
+                  onChange={(e) => setCheckinDept(e.target.value as DepartmentCode)}
+                  className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+                >
+                  {departments.map((d) => (
+                    <option key={d.code} value={d.code}>
+                      {d.code} — {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="eco-activity-select" className="block font-semibold text-[#52635b] mb-1">
+                  Verified Eco Activity
+                </label>
+                <select
+                  id="eco-activity-select"
+                  value={checkinActivity}
+                  onChange={(e) => setCheckinActivity(e.target.value as EcoCheckinActivity)}
+                  className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+                >
+                  <option value="bicycle_commute">Bicycle / Walk Commute (+25 pts)</option>
+                  <option value="ev_commute">EV / BMTC Transit Commute (+20 pts)</option>
+                  <option value="ewaste_drop">IT E-Waste Drop-Off (+35 pts)</option>
+                  <option value="qr_audit_walk">QR Meter Audit Walk (+30 pts)</option>
+                  <option value="lights_off_pledge">After-Hours Lab Shutdown (+15 pts)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="eco-checkin-note" className="block font-semibold text-[#52635b] mb-1">
+                Location / Verification Note (optional)
+              </label>
+              <input
+                id="eco-checkin-note"
+                type="text"
+                value={checkinNote}
+                onChange={(e) => setCheckinNote(e.target.value)}
+                placeholder="e.g. Parked cycle at ADM stand or dropped old adapter at CPL"
+                className="w-full px-3 py-2 bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={submittingCheckin}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg hover:bg-[#143b2c] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" /> {submittingCheckin ? 'Syncing Check-In...' : 'Log Check-In & Boost Department'}
+            </button>
+          </form>
+
+          {/* Live Cross-Device Department Standings */}
+          <div className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#10201a]">
+                <Trophy className="w-4 h-4 text-[#d99b26]" /> Live Cross-Device Department Leaderboard
+              </div>
+              <span className="text-[11px] font-mono-tabular text-[#52635b]">
+                {ecoCheckins.length} synced check-in(s)
+              </span>
+            </div>
+            <div className="divide-y divide-[#edf2ee]">
+              {departmentLeaderboard.map((d, idx) => (
+                <div key={d.code} className="flex items-center justify-between py-2.5 text-xs">
+                  <div>
+                    <span className="font-semibold text-[#10201a]">
+                      #{idx + 1} · {d.code} — {d.name}
+                    </span>
+                    <div className="text-[11px] text-[#52635b]">
+                      {d.checkinCount} live check-in(s)
+                    </div>
+                  </div>
+                  <span className="font-mono-tabular font-bold text-[#1b4d3a]">
+                    {d.livePoints.toLocaleString()} pts
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -723,41 +908,50 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
         <div>
           <h1 className="text-2xl font-bold text-[#10201a]">Audit Reports</h1>
           <p className="text-sm text-[#52635b] mt-0.5">
-            Download plain-language PDF, printable HTML, Excel, CSV, and accreditation-ready NAAC Criterion 7 reports.
+            Download plain-language PDF, printable HTML, Excel, CSV, and turnkey NAAC Criterion 7.1 Dossier PDFs.
           </p>
         </div>
 
-        {/* NAAC Criterion 7 / Green Audit Pack */}
+        {/* NAAC Criterion 7.1 All-In-One Dossier PDF */}
         <section className="bg-white border border-[#d9e2dc] rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1 max-w-2xl">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1b4d3a]">
-                <FileCheck2 className="w-4 h-4" /> NAAC Criterion 7 · Green Campus Submission Pack
+                <FileCheck2 className="w-4 h-4" /> NAAC Criterion 7.1 · All-In-One Accreditation Dossier
               </div>
               <h2 className="text-base font-bold text-[#10201a]">
-                Green Campus, Energy &amp; Water Audit Pack (PDF)
+                Turnkey NAAC Criterion 7.1 Green Audit Dossier (PDF)
               </h2>
               <p className="text-xs text-[#52635b] leading-relaxed">
-                Includes building-wise BEE EPI intensity, CPHEEO water LPCD compliance check, CPCB SWM Bulk Waste Generator assessment, clickable government portal links, and formal Principal &amp; Coordinator sign-off blocks.
+                Embeds a 3-year YoY chart snapshot (2024–25 to 2026–27), BESCOM HT/LT slab tariff summary, Scope 3 campus mobility &amp; KSPCB IT e-waste Form-6 registers, verified before-and-after interventions, geo-tagged evidence thumbnails, BEE/CPHEEO/CPCB compliance tables, and Principal sign-off blocks.
               </p>
             </div>
             <button
               type="button"
-              onClick={() =>
-                exportNaacGreenAuditPdf({
+              disabled={exportingNaac}
+              onClick={() => {
+                setExportingNaac(true);
+                void exportNaacGreenAuditPdf({
                   buildings,
                   logs,
                   tasks,
                   interventions,
                   settings,
                   assumptions: auditAssumptions,
+                  scope3Mobility,
+                  ewasteManifests,
+                  fieldReadings,
+                  changeRecords,
                   coordinatorName: naacCoordinator,
                   principalName: naacPrincipal,
                 })
-              }
-              className="px-4 py-2.5 text-xs font-semibold bg-[#10201a] text-[#facc15] rounded-lg hover:bg-[#1b4d3a] cursor-pointer whitespace-nowrap"
+                  .then(() => showToast('Downloaded All-In-One NAAC Criterion 7.1 Dossier PDF'))
+                  .catch(() => showToast('Could not generate NAAC PDF dossier'))
+                  .finally(() => setExportingNaac(false));
+              }}
+              className="px-4 py-2.5 text-xs font-semibold bg-[#10201a] text-[#facc15] rounded-lg hover:bg-[#1b4d3a] disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
-              Download NAAC Pack (PDF)
+              {exportingNaac ? 'Building NAAC Dossier...' : 'Download All-In-One NAAC PDF'}
             </button>
           </div>
           <div className="grid sm:grid-cols-2 gap-3 text-xs pt-2 border-t border-[#edf2ee]">
@@ -1142,20 +1336,108 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   }
 
   if (module === 'settings') {
+    const monthlyKwh = latestLogs
+      .filter((l) => l.resource === 'electricity')
+      .reduce((s, l) => s + l.value, 0);
+    const settingsBill = computeBescomMonthlyBill({
+      monthlyKwh: monthlyKwh || 140000,
+      assumptions: auditAssumptions,
+    });
     return (
       <div className="space-y-5 max-w-2xl">
-        <h1 className="text-2xl font-bold text-[#10201a]">Platform Settings</h1>
+        <h1 className="text-2xl font-bold text-[#10201a]">Platform &amp; BESCOM Tariff Settings</h1>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             updateSettings(settingsDraft);
+            updateAuditAssumptions({
+              electricityTariffInr: settingsDraft.electricityTariffInr,
+              waterTariffInr: settingsDraft.waterTariffInr,
+              gridEmissionFactorKgPerKwh: settingsDraft.gridEmissionFactorKgPerKwh,
+            });
           }}
           className="bg-white border border-[#d9e2dc] rounded-xl p-6 space-y-4"
         >
           <div>
-            <label className="block text-xs font-semibold text-[#52635b] mb-1">Campus Name</label>
-            <input type="text" value={settingsDraft.campusName} onChange={(e) => setSettingsDraft({ ...settingsDraft, campusName: e.target.value })} className="w-full px-3 py-2 text-sm bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg" />
+            <label htmlFor="settings-campus-name" className="block text-xs font-semibold text-[#52635b] mb-1">
+              Campus Name
+            </label>
+            <input
+              id="settings-campus-name"
+              type="text"
+              value={settingsDraft.campusName}
+              onChange={(e) => setSettingsDraft({ ...settingsDraft, campusName: e.target.value })}
+              className="w-full px-3 py-2 text-sm bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg"
+            />
           </div>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="settings-bescom" className="block text-xs font-semibold text-[#52635b] mb-1">
+                BESCOM Tariff Category
+              </label>
+              <select
+                id="settings-bescom"
+                value={auditAssumptions.tariffCategory || 'ht2b_institutional'}
+                onChange={(e) => {
+                  const cat = e.target.value as BescomTariffCategory;
+                  const nextAssump = { ...auditAssumptions, tariffCategory: cat };
+                  updateAuditAssumptions(nextAssump);
+                  if (cat !== 'custom_flat') {
+                    const b = computeBescomMonthlyBill({
+                      monthlyKwh: monthlyKwh || 140000,
+                      assumptions: nextAssump,
+                    });
+                    setSettingsDraft((prev) => ({
+                      ...prev,
+                      electricityTariffInr: b.effectiveRateInrPerKwh,
+                    }));
+                    updateAuditAssumptions({ electricityTariffInr: b.effectiveRateInrPerKwh });
+                  }
+                }}
+                className="w-full px-3 py-2 text-xs bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+              >
+                {Object.values(BESCOM_TARIFF_CATALOG).map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="settings-cea-preset" className="block text-xs font-semibold text-[#52635b] mb-1">
+                CEA India Grid Factor Preset
+              </label>
+              <select
+                id="settings-cea-preset"
+                value={auditAssumptions.ceaPresetId || 'cea_v21_national'}
+                onChange={(e) => {
+                  const presetId = e.target.value as CeaGridPresetId;
+                  const preset = CEA_GRID_PRESETS.find((p) => p.id === presetId);
+                  updateAuditAssumptions({
+                    ceaPresetId: presetId,
+                    ...(presetId !== 'custom' && preset
+                      ? { gridEmissionFactorKgPerKwh: preset.factorKgPerKwh }
+                      : {}),
+                  });
+                  if (presetId !== 'custom' && preset) {
+                    setSettingsDraft((prev) => ({
+                      ...prev,
+                      gridEmissionFactorKgPerKwh: preset.factorKgPerKwh,
+                    }));
+                  }
+                }}
+                className="w-full px-3 py-2 text-xs bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg text-[#10201a]"
+              >
+                {CEA_GRID_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[#52635b] mb-1">Electricity (INR/kWh)</label>
@@ -1177,9 +1459,19 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
                   CEA v21.0
                 </a>
               </label>
-              <input type="number" step="0.01" value={settingsDraft.gridEmissionFactorKgPerKwh} onChange={(e) => setSettingsDraft({ ...settingsDraft, gridEmissionFactorKgPerKwh: Number(e.target.value) })} className="w-full px-3 py-2 text-sm bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg font-mono-tabular" />
+              <input type="number" step="0.001" value={settingsDraft.gridEmissionFactorKgPerKwh} onChange={(e) => setSettingsDraft({ ...settingsDraft, gridEmissionFactorKgPerKwh: Number(e.target.value) })} className="w-full px-3 py-2 text-sm bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg font-mono-tabular" />
             </div>
           </div>
+
+          <div className="p-3 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc] text-xs flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[#52635b]">
+              Active BESCOM Monthly Model ({monthlyKwh.toLocaleString()} kWh):
+            </span>
+            <span className="font-mono-tabular font-bold text-[#10201a]">
+              ₹{settingsBill.totalBillInr.toLocaleString()} · ₹{settingsBill.effectiveRateInrPerKwh}/kWh
+            </span>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <button type="submit" className="px-4 py-2 text-xs font-semibold bg-[#1b4d3a] text-white rounded-lg cursor-pointer">Save Settings</button>
             <button type="button" onClick={resetDemoState} className="px-4 py-2 text-xs font-semibold text-[#a63d32] border border-[#d9e2dc] rounded-lg cursor-pointer">Restore Baseline Demo Data</button>

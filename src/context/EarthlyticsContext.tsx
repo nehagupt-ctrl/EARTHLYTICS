@@ -55,6 +55,7 @@ import {
   detectMonthlySpikes,
   spikeToAnomalyAlert,
 } from '../lib/campusUpgrades';
+import { verifyCampusGeofence } from '../lib/campusGeo';
 import type {
   AlertChannelConfig,
   AlertDispatchRecord,
@@ -70,6 +71,8 @@ import type {
   ConservationTask,
   DepartmentCode,
   DepartmentRecord,
+  EcoCheckinActivity,
+  EcoCheckinRecord,
   EwasteManifest,
   FieldMeterReading,
   GeoTag,
@@ -81,6 +84,7 @@ import type {
   ResourceType,
   RoleMode,
   Scope3MobilityLog,
+  TelemetryDeviceRecord,
   TelemetryIngestRecord,
   UserRole,
 } from '../types/earthlytics';
@@ -161,6 +165,9 @@ interface EarthlyticsContextValue {
   fieldReadings: FieldMeterReading[];
   scope3Mobility: Scope3MobilityLog[];
   ewasteManifests: EwasteManifest[];
+  telemetryDevices: TelemetryDeviceRecord[];
+  ecoCheckins: EcoCheckinRecord[];
+  departmentLeaderboard: Array<DepartmentRecord & { checkinCount: number; livePoints: number }>;
   cloudSyncStatus: 'local' | 'syncing' | 'synced';
   isOnline: boolean;
   offlineQueue: OfflineFieldSubmission[];
@@ -187,6 +194,11 @@ interface EarthlyticsContextValue {
   addIntervention: (item: Omit<Intervention, 'id'>) => Promise<void>;
   updateAnomalyStatus: (id: string, status: AnomalyAlert['status']) => Promise<void>;
   addDepartmentPoints: (code: DepartmentCode, delta: number) => void;
+  submitEcoCheckin: (input: {
+    departmentCode: DepartmentCode;
+    activityType: EcoCheckinActivity;
+    note?: string;
+  }) => Promise<EcoCheckinRecord | null>;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   updateSettings: (patch: Partial<CampusSettings>) => void;
@@ -202,10 +214,16 @@ interface EarthlyticsContextValue {
   setAlertEmail: (email: string) => void;
   setAlertChannelConfig: (patch: Partial<AlertChannelConfig>) => void;
   dispatchWebhookAlert: () => Promise<{ ok: boolean; error?: string }>;
+  dispatchEmailAlert: (params?: {
+    to?: string;
+    reportType?: 'spike_alert' | 'faculty_digest';
+  }) => Promise<{ ok: boolean; provider?: string; error?: string }>;
   addMobilityLog: (entry: Omit<Scope3MobilityLog, 'id' | 'submittedByUid' | 'submittedByName' | 'updatedAt'>) => void;
   addEwasteManifest: (entry: Omit<EwasteManifest, 'id' | 'submittedByUid' | 'updatedAt'>) => void;
   updateEwasteStatus: (id: string, form6Status: EwasteManifest['form6Status']) => void;
   syncTelemetryReadings: (records: TelemetryIngestRecord[]) => Promise<number>;
+  registerTelemetryDevice: (device: TelemetryDeviceRecord) => Promise<void>;
+  revokeTelemetryDevice: (deviceId: string) => Promise<void>;
   addOccupancyPeriod: (period: Omit<OccupancyPeriod, 'id'>) => void;
   updateDirectoryUserRole: (uid: string, role: UserRole) => Promise<void>;
   grantUserAccess: (entry: {
@@ -264,6 +282,16 @@ const STORAGE_KEY_MOBILITY = 'earthlytics_scope3_mobility_v1';
 const STORAGE_KEY_EWASTE = 'earthlytics_ewaste_manifests_v1';
 const STORAGE_KEY_ALERT_CHANNEL = 'earthlytics_alert_channel_v1';
 const STORAGE_KEY_ALERT_DISPATCHES = 'earthlytics_alert_dispatches_v1';
+const STORAGE_KEY_TELEMETRY_DEVICES = 'earthlytics_telemetry_devices_v1';
+const STORAGE_KEY_ECO_CHECKINS = 'earthlytics_eco_checkins_v1';
+
+const ECO_CHECKIN_POINTS: Record<EcoCheckinActivity, number> = {
+  bicycle_commute: 25,
+  ev_commute: 20,
+  ewaste_drop: 35,
+  qr_audit_walk: 30,
+  lights_off_pledge: 15,
+};
 
 const DEFAULT_ALERT_CHANNEL: AlertChannelConfig = {
   channelType: 'slack',
@@ -364,6 +392,33 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   );
   const [ewasteManifests, setEwasteManifests] = useState<EwasteManifest[]>(() =>
     readStoredJson<EwasteManifest[]>(STORAGE_KEY_EWASTE, SEED_EWASTE_MANIFESTS)
+  );
+  const [telemetryDevices, setTelemetryDevices] = useState<TelemetryDeviceRecord[]>(() =>
+    readStoredJson<TelemetryDeviceRecord[]>(STORAGE_KEY_TELEMETRY_DEVICES, [])
+  );
+  const [ecoCheckins, setEcoCheckins] = useState<EcoCheckinRecord[]>(() =>
+    readStoredJson<EcoCheckinRecord[]>(STORAGE_KEY_ECO_CHECKINS, [
+      {
+        id: 'chk-seed-1',
+        departmentCode: 'ENV',
+        activityType: 'qr_audit_walk',
+        points: 30,
+        note: 'Completed evening meter audit along ARY & LIB corridor.',
+        submittedByUid: 'demo-stu-1',
+        submittedByName: 'Ananya Reddy',
+        createdAt: '2026-12-25T16:40:00Z',
+      },
+      {
+        id: 'chk-seed-2',
+        departmentCode: 'CSE',
+        activityType: 'bicycle_commute',
+        points: 25,
+        note: 'Cycled 6 km from Magadi Road cluster to campus.',
+        submittedByUid: 'demo-stu-2',
+        submittedByName: 'Karthik Menon',
+        createdAt: '2026-12-26T08:45:00Z',
+      },
+    ])
   );
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'local' | 'syncing' | 'synced'>('local');
   const isOnline = useOnlineStatus();
@@ -507,6 +562,22 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       // Ignore storage quota errors
     }
   }, [alertDispatchHistory]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_TELEMETRY_DEVICES, JSON.stringify(telemetryDevices));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [telemetryDevices]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_ECO_CHECKINS, JSON.stringify(ecoCheckins));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [ecoCheckins]);
 
   const [ecoHubOpen, setEcoHubOpen] = useState(false);
   const [ecoHubInitialTab, setEcoHubInitialTab] = useState('daily');
@@ -661,6 +732,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           readingsSnap,
           mobilitySnap,
           ewasteSnap,
+          ecoCheckinsSnap,
         ] = await Promise.all([
           getDocs(query(collection(db, 'tasks'), limit(50))).catch(() => null),
           getDocs(query(collection(db, 'interventions'), limit(50))).catch(() => null),
@@ -678,7 +750,26 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           ).catch(() => null),
           getDocs(query(collection(db, 'scope3Mobility'), limit(60))).catch(() => null),
           getDocs(query(collection(db, 'ewasteManifests'), limit(60))).catch(() => null),
+          getDocs(query(collection(db, 'ecoCheckins'), limit(80))).catch(() => null),
         ]);
+
+        if (!cancelled && ecoCheckinsSnap && !ecoCheckinsSnap.empty) {
+          const remoteCheckins = ecoCheckinsSnap.docs.map((d) => {
+            const raw = d.data() as EcoCheckinRecord & { createdAt?: unknown };
+            return {
+              ...raw,
+              createdAt:
+                typeof raw.createdAt === 'string'
+                  ? raw.createdAt
+                  : new Date().toISOString(),
+            } satisfies EcoCheckinRecord;
+          });
+          setEcoCheckins((prev) => {
+            const byId = new Map(prev.map((c) => [c.id, c]));
+            remoteCheckins.forEach((c) => byId.set(c.id, c));
+            return [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100);
+          });
+        }
 
         if (!cancelled && tasksSnap && !tasksSnap.empty) {
           const remote = tasksSnap.docs.map((d) => d.data() as ConservationTask);
@@ -765,12 +856,34 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           });
         }
 
-        // Load user directory + admin allowlist for verified admins
+        // Load user directory, admin allowlist, and revocable BMS devices for verified admins
         if (!cancelled && isAdminVerified) {
-          const [usersSnap, adminsSnap] = await Promise.all([
+          const [usersSnap, adminsSnap, devicesSnap] = await Promise.all([
             getDocs(query(collection(db, 'users'), limit(50))).catch(() => null),
             getDocs(query(collection(db, 'admins'), limit(50))).catch(() => null),
+            getDocs(query(collection(db, 'telemetryDevices'), limit(80))).catch(() => null),
           ]);
+          if (!cancelled && devicesSnap && !devicesSnap.empty) {
+            const remoteDevices = devicesSnap.docs.map((d) => d.data() as TelemetryDeviceRecord);
+            setTelemetryDevices((prev) => {
+              const byId = new Map(prev.map((dev) => [dev.deviceId, dev]));
+              remoteDevices.forEach((dev) => byId.set(dev.deviceId, dev));
+              return [...byId.values()];
+            });
+            try {
+              const idToken = await user!.getIdToken();
+              void fetch('/api/telemetry/devices/sync', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${idToken}`,
+                },
+                body: JSON.stringify({ devices: remoteDevices.slice(0, 80) }),
+              }).catch(() => undefined);
+            } catch {
+              // Ignore sync error if token unavailable
+            }
+          }
           if (!cancelled && usersSnap && !usersSnap.empty) {
             const remoteUsers = usersSnap.docs.map((d) => {
               const raw = d.data() as Partial<UserRecordSummary> & { uid?: string; email?: string };
@@ -1166,6 +1279,12 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
               electricityTariffInr: next.electricityTariffInr,
               waterTariffInr: next.waterTariffInr,
               gridEmissionFactorKgPerKwh: next.gridEmissionFactorKgPerKwh,
+              tariffCategory: next.tariffCategory ?? 'ht2b_institutional',
+              contractDemandKva: next.contractDemandKva ?? 420,
+              powerFactor: next.powerFactor ?? 0.96,
+              peakSharePct: next.peakSharePct ?? 24,
+              offPeakSharePct: next.offPeakSharePct ?? 16,
+              ceaPresetId: next.ceaPresetId ?? 'cea_v21_national',
               compostDiversionTargetPct: next.compostDiversionTargetPct,
               wetWasteSharePct: next.wetWasteSharePct,
               landfillHaulEnergyKwhPerKg: next.landfillHaulEnergyKwhPerKg,
@@ -1342,6 +1461,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       const id = `fld-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const capturedAt = reading.capturedAt || new Date().toISOString();
 
+      const geofence = verifyCampusGeofence(reading.buildingId, reading.geoTag);
+
       // Offline-first fallback: queue QR/field submission locally if browser has lost connectivity
       if (!options?.skipOfflineQueue && typeof navigator !== 'undefined' && !navigator.onLine) {
         const { items, added } = enqueueOfflineSubmission(offlineQueue, {
@@ -1375,6 +1496,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           photoMimeType: reading.photoMimeType,
           photoUrl: reading.evidenceDataUrl,
           geoTag: reading.geoTag,
+          geofenceDistanceMeters: geofence.distanceMeters,
+          geofenceStatus: geofence.status,
           capturedAt,
           source: reading.source,
           approvalStatus: 'pending',
@@ -1421,6 +1544,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
         photoUrl: photoUrl || reading.evidenceDataUrl,
         storagePath,
         geoTag: reading.geoTag,
+        geofenceDistanceMeters: geofence.distanceMeters,
+        geofenceStatus: geofence.status,
         capturedAt,
         source: reading.source,
         approvalStatus: autoApprove ? 'approved' : 'pending',
@@ -1445,6 +1570,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
             notes: entry.notes.slice(0, 400),
             hasPhotoProof: entry.hasPhotoProof,
             photoFileName: (entry.photoFileName || '').slice(0, 120),
+            geofenceStatus: geofence.status,
             capturedAt,
             source: entry.source,
             approvalStatus: isAdminVerified ? 'approved' : 'pending',
@@ -1456,6 +1582,9 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           if (photoUrl) payload.photoUrl = photoUrl.slice(0, 1000);
           if (storagePath) payload.storagePath = storagePath.slice(0, 300);
           if (entry.geoTag) payload.geoTag = entry.geoTag;
+          if (typeof geofence.distanceMeters === 'number') {
+            payload.geofenceDistanceMeters = geofence.distanceMeters;
+          }
           await setDoc(doc(db, 'fieldReadings', entry.id), payload);
         } catch (err) {
           handleFirestoreError(err, OperationType.CREATE, `fieldReadings/${entry.id}`);
@@ -1686,6 +1815,223 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
     spikeThresholdPct,
   ]);
 
+  const dispatchEmailAlert = useCallback(
+    async (params?: {
+      to?: string;
+      reportType?: 'spike_alert' | 'faculty_digest';
+    }): Promise<{ ok: boolean; provider?: string; error?: string }> => {
+      const fbUser = auth.currentUser;
+      if (!fbUser) {
+        const msg = 'Sign in with Google to send automated email alerts.';
+        showToast(msg);
+        return { ok: false, error: msg };
+      }
+
+      const to = (params?.to ?? alertEmail).trim();
+      const reportType = params?.reportType ?? 'spike_alert';
+      if (!to) {
+        const msg = 'Enter an institutional email recipient first.';
+        showToast(msg);
+        return { ok: false, error: msg };
+      }
+
+      const spikes = detectMonthlySpikes(buildings, logs, spikeThresholdPct);
+      const latestMonth = [...new Set(logs.map((l) => l.month))].sort().pop() || '2026-12';
+      const monthLogs = logs.filter((l) => l.month === latestMonth);
+      const summaryStats = {
+        totalElectricityKwh: monthLogs.filter((l) => l.resource === 'electricity').reduce((s, l) => s + l.value, 0),
+        totalWaterKl: monthLogs.filter((l) => l.resource === 'water').reduce((s, l) => s + l.value, 0),
+        totalWasteKg: monthLogs.filter((l) => l.resource === 'waste').reduce((s, l) => s + l.value, 0),
+        pendingReviews: fieldReadings.filter((r) => r.approvalStatus === 'pending').length,
+        openTasks: tasks.filter((t) => t.status !== 'completed').length,
+      };
+
+      try {
+        const idToken = await fbUser.getIdToken();
+        const res = await fetch('/api/alerts/email', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            to,
+            reportType,
+            campusName: settings.campusName,
+            thresholdPct: spikeThresholdPct,
+            spikes,
+            summaryStats,
+          }),
+        });
+        const data = (await res.json()) as {
+          status?: 'sent' | 'failed';
+          provider?: string;
+          targetSummary?: string;
+          dispatchedAt?: string;
+          error?: string;
+        };
+
+        const record: AlertDispatchRecord = {
+          id: `email-${Date.now()}`,
+          channelType: 'email',
+          targetSummary: data.targetSummary || to,
+          spikesCount: spikes.length,
+          status: res.ok && data.status === 'sent' ? 'sent' : 'failed',
+          httpStatus: res.status,
+          dispatchedAt: data.dispatchedAt || new Date().toISOString(),
+          detail: res.ok
+            ? `Sent ${reportType === 'faculty_digest' ? 'Faculty Digest' : 'Spike Alert'} via ${data.provider || 'SMTP'}`
+            : data.error || `HTTP ${res.status}`,
+        };
+        setAlertDispatchHistory((prev) => [record, ...prev].slice(0, 30));
+
+        if (!res.ok) {
+          showToast(data.error || 'Email delivery not configured');
+          return { ok: false, error: data.error || 'Email delivery failed' };
+        }
+        pushHistory('Dispatch Email Alert', reportType, record.detail);
+        showToast(
+          reportType === 'faculty_digest'
+            ? `Weekly Faculty Digest emailed to ${to}`
+            : `Spike alert emailed to ${to}`
+        );
+        return { ok: true, provider: data.provider };
+      } catch {
+        const msg = 'Network error dispatching email alert.';
+        showToast(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    [alertEmail, buildings, fieldReadings, logs, pushHistory, settings.campusName, showToast, spikeThresholdPct, tasks]
+  );
+
+  const registerTelemetryDevice = useCallback(
+    async (device: TelemetryDeviceRecord) => {
+      setTelemetryDevices((prev) => [device, ...prev.filter((d) => d.deviceId !== device.deviceId)]);
+      if (isAdminVerified && user) {
+        try {
+          const payload: Record<string, unknown> = {
+            deviceId: device.deviceId,
+            label: device.label.slice(0, 120),
+            status: device.status,
+            tokenId: device.tokenId,
+            issuedByUid: user.uid,
+            issuedAt: device.issuedAt,
+            expiresAt: device.expiresAt,
+            updatedAt: serverTimestamp(),
+          };
+          if (device.buildingCode) payload.buildingCode = device.buildingCode.slice(0, 10);
+          if (device.revokedAt) payload.revokedAt = device.revokedAt;
+          if (device.lastSeenAt) payload.lastSeenAt = device.lastSeenAt;
+          if (device.lastReadingSummary) payload.lastReadingSummary = device.lastReadingSummary.slice(0, 160);
+          await setDoc(doc(db, 'telemetryDevices', device.deviceId), payload, { merge: true });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, `telemetryDevices/${device.deviceId}`);
+        }
+      }
+      pushHistory('Issue BMS Token', device.deviceId, `Issued 90-day key for ${device.deviceId}${device.buildingCode ? ` (${device.buildingCode})` : ''}.`);
+    },
+    [isAdminVerified, pushHistory, user]
+  );
+
+  const revokeTelemetryDevice = useCallback(
+    async (deviceId: string) => {
+      const revokedAt = new Date().toISOString();
+      const target = telemetryDevices.find((d) => d.deviceId === deviceId);
+      setTelemetryDevices((prev) =>
+        prev.map((d) => (d.deviceId === deviceId ? { ...d, status: 'revoked', revokedAt } : d))
+      );
+
+      const fbUser = auth.currentUser;
+      if (fbUser) {
+        try {
+          const idToken = await fbUser.getIdToken();
+          await fetch(`/api/telemetry/devices/${encodeURIComponent(deviceId)}/revoke`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${idToken}` },
+          });
+        } catch {
+          // Server fallback
+        }
+      }
+
+      if (isAdminVerified && user && target) {
+        try {
+          await setDoc(
+            doc(db, 'telemetryDevices', deviceId),
+            {
+              deviceId: target.deviceId,
+              label: target.label.slice(0, 120),
+              buildingCode: target.buildingCode || '',
+              status: 'revoked',
+              tokenId: target.tokenId,
+              issuedByUid: target.issuedByUid,
+              issuedAt: target.issuedAt,
+              expiresAt: target.expiresAt,
+              revokedAt,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, `telemetryDevices/${deviceId}`);
+        }
+      }
+      pushHistory('Revoke BMS Device', deviceId, `Revoked active key for ${deviceId}.`);
+      showToast(`Device ${deviceId} revoked immediately`);
+    },
+    [isAdminVerified, pushHistory, showToast, telemetryDevices, user]
+  );
+
+  const submitEcoCheckin = useCallback(
+    async (input: {
+      departmentCode: DepartmentCode;
+      activityType: EcoCheckinActivity;
+      note?: string;
+    }): Promise<EcoCheckinRecord | null> => {
+      const points = ECO_CHECKIN_POINTS[input.activityType];
+      const id = `chk-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+      const record: EcoCheckinRecord = {
+        id,
+        departmentCode: input.departmentCode,
+        activityType: input.activityType,
+        points,
+        note: (input.note || '').trim().slice(0, 240),
+        submittedByUid: user?.uid || 'local-session',
+        submittedByName: user?.displayName || 'Campus Member',
+        createdAt: new Date().toISOString(),
+      };
+      setEcoCheckins((prev) => [record, ...prev].slice(0, 100));
+      setEcoProgress((prev) => {
+        const next = { ...prev, xp: prev.xp + points };
+        saveEcoProgress(next);
+        return next;
+      });
+
+      if (user?.emailVerified && authReady) {
+        try {
+          await setDoc(doc(db, 'ecoCheckins', id), {
+            id,
+            departmentCode: record.departmentCode,
+            activityType: record.activityType,
+            points: record.points,
+            note: record.note,
+            submittedByUid: user.uid,
+            submittedByName: record.submittedByName.slice(0, 120),
+            createdAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, `ecoCheckins/${id}`);
+        }
+      }
+
+      pushHistory('Eco-Drive Check-In', input.departmentCode, `${record.submittedByName} earned +${points} pts (${input.activityType.replace('_', ' ')}).`);
+      showToast(`+${points} pts awarded to ${input.departmentCode} leaderboard!`);
+      return record;
+    },
+    [authReady, pushHistory, showToast, user]
+  );
+
   const addMobilityLog = useCallback(
     (entry: Omit<Scope3MobilityLog, 'id' | 'submittedByUid' | 'submittedByName' | 'updatedAt'>) => {
       const id = `mob-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
@@ -1789,6 +2135,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
     async (records: TelemetryIngestRecord[]): Promise<number> => {
       if (records.length === 0) return 0;
       const codeMap = new Map(buildings.map((b) => [b.code.toUpperCase(), b]));
+      const syncedIds: string[] = [];
       let imported = 0;
       for (const rec of records) {
         const b = codeMap.get(rec.buildingCode.toUpperCase());
@@ -1802,7 +2149,23 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           notes: `BMS Telemetry (${rec.deviceId})${rec.notes ? `: ${rec.notes}` : ''}`,
           verified: !b.isConcept,
         });
+        syncedIds.push(rec.id);
         imported += 1;
+      }
+      if (syncedIds.length > 0 && auth.currentUser) {
+        try {
+          const idToken = await auth.currentUser.getIdToken();
+          await fetch('/api/telemetry/mark-synced', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({ ids: syncedIds }),
+          });
+        } catch {
+          // Non-fatal
+        }
       }
       if (imported > 0) {
         showToast(`Synced ${imported} smart-meter reading(s) into audit ledger`);
@@ -2083,6 +2446,27 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
     setActivePage('platform');
   }, []);
 
+  const departmentLeaderboard = useMemo(() => {
+    const bonusByDept = new Map<DepartmentCode, { points: number; count: number }>();
+    for (const c of ecoCheckins) {
+      const prev = bonusByDept.get(c.departmentCode) ?? { points: 0, count: 0 };
+      bonusByDept.set(c.departmentCode, {
+        points: prev.points + c.points,
+        count: prev.count + 1,
+      });
+    }
+    return departments
+      .map((d) => {
+        const extra = bonusByDept.get(d.code) ?? { points: 0, count: 0 };
+        return {
+          ...d,
+          checkinCount: extra.count,
+          livePoints: d.points + extra.points,
+        };
+      })
+      .sort((a, b) => b.livePoints - a.livePoints);
+  }, [departments, ecoCheckins]);
+
   const value = useMemo<EarthlyticsContextValue>(
     () => ({
       activePage,
@@ -2118,6 +2502,9 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       fieldReadings,
       scope3Mobility,
       ewasteManifests,
+      telemetryDevices,
+      ecoCheckins,
+      departmentLeaderboard,
       cloudSyncStatus,
       isOnline,
       offlineQueue,
@@ -2140,6 +2527,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       addIntervention,
       updateAnomalyStatus,
       addDepartmentPoints,
+      submitEcoCheckin,
       markNotificationRead,
       markAllNotificationsRead,
       updateSettings,
@@ -2155,10 +2543,13 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       setAlertEmail,
       setAlertChannelConfig,
       dispatchWebhookAlert,
+      dispatchEmailAlert,
       addMobilityLog,
       addEwasteManifest,
       updateEwasteStatus,
       syncTelemetryReadings,
+      registerTelemetryDevice,
+      revokeTelemetryDevice,
       addOccupancyPeriod,
       updateDirectoryUserRole,
       grantUserAccess,
@@ -2211,6 +2602,9 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       fieldReadings,
       scope3Mobility,
       ewasteManifests,
+      telemetryDevices,
+      ecoCheckins,
+      departmentLeaderboard,
       cloudSyncStatus,
       isOnline,
       offlineQueue,
@@ -2233,6 +2627,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       addIntervention,
       updateAnomalyStatus,
       addDepartmentPoints,
+      submitEcoCheckin,
       markNotificationRead,
       markAllNotificationsRead,
       updateSettings,
@@ -2248,10 +2643,13 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       setAlertEmail,
       setAlertChannelConfig,
       dispatchWebhookAlert,
+      dispatchEmailAlert,
       addMobilityLog,
       addEwasteManifest,
       updateEwasteStatus,
       syncTelemetryReadings,
+      registerTelemetryDevice,
+      revokeTelemetryDevice,
       addOccupancyPeriod,
       updateDirectoryUserRole,
       grantUserAccess,

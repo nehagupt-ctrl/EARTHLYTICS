@@ -21,6 +21,14 @@ import {
   type ImportedLogRow,
 } from './spreadsheetImport';
 import { GOV_REFERENCE_SOURCES } from '../data/govReferences';
+import { computeBescomMonthlyBill, BESCOM_TARIFF_CATALOG } from './bescomTariffs';
+import {
+  buildYoYComparisonSeries,
+  computeEwasteTotals,
+  computeMobilityTotals,
+  EWASTE_CATEGORY_LABEL,
+  MOBILITY_MODE_LABEL,
+} from './scope3';
 import type {
   AnomalyAlert,
   AuditAssumptions,
@@ -29,7 +37,10 @@ import type {
   CampusBuilding,
   CampusSettings,
   ConservationTask,
+  EwasteManifest,
+  FieldMeterReading,
   Intervention,
+  Scope3MobilityLog,
 } from '../types/earthlytics';
 
 export type { ImportedLogRow };
@@ -551,16 +562,126 @@ export async function parseResourceImportFile(file: File): Promise<ImportedLogRo
   throw new Error('Unsupported file format. Please upload a .csv or .xlsx workbook.');
 }
 
-export function exportNaacGreenAuditPdf(params: {
+function renderYoYChartDataUrl(
+  rows: ReturnType<typeof buildYoYComparisonSeries>
+): string | null {
+  if (typeof document === 'undefined' || rows.length === 0) return null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1040;
+    canvas.height = 360;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#F6F8F5';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = '#D9E2DC';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
+
+    ctx.fillStyle = '#10201A';
+    ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
+    ctx.fillText('3-Year NAAC Resource & Carbon Trajectory (MWh/yr & t CO2e/yr)', 36, 44);
+
+    // Legend
+    ctx.fillStyle = '#1B4D3A';
+    ctx.fillRect(36, 66, 18, 18);
+    ctx.fillStyle = '#3E4E47';
+    ctx.font = '18px system-ui, -apple-system, sans-serif';
+    ctx.fillText('Annual Electricity (MWh)', 64, 81);
+
+    ctx.fillStyle = '#D97706';
+    ctx.fillRect(320, 66, 18, 18);
+    ctx.fillStyle = '#3E4E47';
+    ctx.fillText('Total Carbon Footprint (t CO2e)', 348, 81);
+
+    const maxMwh = Math.max(10, ...rows.map((r) => r.electricityMwh));
+    const maxCo2 = Math.max(10, ...rows.map((r) => r.totalCarbonTons));
+    const chartTop = 112;
+    const chartBottom = 304;
+    const chartHeight = chartBottom - chartTop;
+
+    // Grid lines
+    ctx.strokeStyle = '#E1E8E3';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i += 1) {
+      const gy = chartTop + (chartHeight / 4) * i;
+      ctx.beginPath();
+      ctx.moveTo(42, gy);
+      ctx.lineTo(1000, gy);
+      ctx.stroke();
+    }
+
+    const groupWidth = 900 / Math.max(1, rows.length);
+    rows.forEach((row, idx) => {
+      const centerX = 85 + idx * groupWidth + groupWidth / 2 - 40;
+      const eH = Math.max(12, Math.round((row.electricityMwh / maxMwh) * (chartHeight - 24)));
+      const cH = Math.max(12, Math.round((row.totalCarbonTons / maxCo2) * (chartHeight - 24)));
+
+      // Electricity bar
+      ctx.fillStyle = '#1B4D3A';
+      ctx.fillRect(centerX - 58, chartBottom - eH, 52, eH);
+      ctx.fillStyle = '#10201A';
+      ctx.font = 'bold 17px system-ui, sans-serif';
+      ctx.fillText(`${row.electricityMwh}`, centerX - 58, chartBottom - eH - 8);
+
+      // Carbon bar
+      ctx.fillStyle = '#D97706';
+      ctx.fillRect(centerX + 6, chartBottom - cH, 52, cH);
+      ctx.fillStyle = '#92400E';
+      ctx.fillText(`${row.totalCarbonTons} t`, centerX + 6, chartBottom - cH - 8);
+
+      // X-axis label
+      ctx.fillStyle = '#10201A';
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.fillText(row.academicYear, centerX - 54, chartBottom + 28);
+    });
+
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
+  }
+}
+
+async function fetchImageAsDataUrl(url: string): Promise<{ dataUrl: string; format: 'JPEG' | 'PNG' } | null> {
+  if (!url) return null;
+  if (!url.startsWith('https://') && !url.startsWith('data:image/')) return null;
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 3000);
+    const resp = await fetch(url, { signal: controller.signal });
+    window.clearTimeout(timer);
+    if (!resp.ok) return null;
+    const blob = await resp.blob();
+    if (!blob.type.startsWith('image/')) return null;
+    const format: 'JPEG' | 'PNG' = blob.type.includes('png') ? 'PNG' : 'JPEG';
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Failed reading image'));
+      reader.readAsDataURL(blob);
+    });
+    return dataUrl ? { dataUrl, format } : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function exportNaacGreenAuditPdf(params: {
   buildings: CampusBuilding[];
   logs: AuditLog[];
   tasks: ConservationTask[];
   interventions: Intervention[];
   settings: CampusSettings;
   assumptions: AuditAssumptions;
+  scope3Mobility?: Scope3MobilityLog[];
+  ewasteManifests?: EwasteManifest[];
+  fieldReadings?: FieldMeterReading[];
+  changeRecords?: BeforeAfterChangeRecord[];
   coordinatorName?: string;
   principalName?: string;
-}) {
+}): Promise<void> {
   const {
     buildings,
     logs,
@@ -568,25 +689,44 @@ export function exportNaacGreenAuditPdf(params: {
     interventions,
     settings,
     assumptions,
+    scope3Mobility = [],
+    ewasteManifests = [],
+    fieldReadings = [],
+    changeRecords = DEMO_CHANGE_RECORDS,
     coordinatorName = 'Dr. Kavitha Nair (Audit Coordinator)',
     principalName = 'Principal, ABBS Bengaluru',
   } = params;
 
   const summary = buildNaacAuditSummary({ buildings, logs, assumptions });
+  const yoyRows = buildYoYComparisonSeries({
+    buildings,
+    logs,
+    mobilityLogs: scope3Mobility,
+    assumptions,
+    wasteRecyclingTargetPct: settings.wasteRecyclingTargetPct,
+  });
+  const mobilityTotals = computeMobilityTotals(scope3Mobility);
+  const ewasteTotals = computeEwasteTotals(ewasteManifests);
+  const totalMonthlyKwh = summary.rows.reduce((s, r) => s + r.monthlyKwh, 0);
+  const bescomBill = computeBescomMonthlyBill({
+    monthlyKwh: totalMonthlyKwh,
+    assumptions,
+  });
+
   const doc = new jsPDF();
   const pageWidth = 210;
   const margin = 14;
   const contentWidth = pageWidth - margin * 2;
 
-  // Cover Header
+  // Page 1 Cover Header
   doc.setFillColor(16, 32, 26);
   doc.rect(0, 0, pageWidth, 38, 'F');
   doc.setTextColor(250, 204, 21);
   doc.setFontSize(8.5);
-  doc.text('NAAC CRITERION 7 · ENVIRONMENTAL & GREEN CAMPUS AUDIT PACK', margin, 11);
+  doc.text('NAAC CRITERION 7.1 · ALL-IN-ONE GREEN CAMPUS DOSSIER', margin, 11);
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(17);
-  doc.text('Green Campus, Energy & Water Audit Report', margin, 21);
+  doc.text('Green Campus, Energy, Scope 3 & Evidence Audit Dossier', margin, 21);
   doc.setFontSize(9.5);
   doc.text(
     `${settings.campusName} · ${settings.location} · Academic Year ${settings.academicYear}`,
@@ -594,49 +734,77 @@ export function exportNaacGreenAuditPdf(params: {
     30
   );
 
-  let y = 46;
+  let y = 45;
   doc.setFillColor(246, 248, 245);
   doc.setDrawColor(217, 226, 220);
-  doc.roundedRect(margin, y, contentWidth, 24, 2, 2, 'FD');
+  doc.roundedRect(margin, y, contentWidth, 26, 2, 2, 'FD');
   doc.setTextColor(16, 32, 26);
-  doc.setFontSize(9);
-  doc.text(`Latest Period: ${summary.latestMonth}`, margin + 4, y + 7);
-  doc.text(`Built-Up Floor Area: ${summary.totalAreaSqm.toLocaleString()} m²`, margin + 62, y + 7);
-  doc.text(`Campus Avg EPI: ${summary.campusAvgEpi} kWh/m²/yr (BEE)`, margin + 124, y + 7);
-  doc.text(`Annualized CO2: ${summary.totalAnnualCo2Tons} t CO2e/yr (CEA v21.0)`, margin + 4, y + 14.5);
-  doc.text(`Waste/Day: ${summary.avgWasteKgPerDay} kg/day`, margin + 88, y + 14.5);
+  doc.setFontSize(8.8);
+  doc.text(`Latest Period: ${summary.latestMonth}`, margin + 4, y + 6.5);
+  doc.text(`Built-Up Area: ${summary.totalAreaSqm.toLocaleString()} m²`, margin + 62, y + 6.5);
+  doc.text(`Campus Avg EPI: ${summary.campusAvgEpi} kWh/m²/yr (BEE)`, margin + 122, y + 6.5);
+  doc.text(`Scope 2 Annual CO2: ${summary.totalAnnualCo2Tons} t CO2e/yr (CEA)`, margin + 4, y + 13.5);
+  doc.text(`Waste: ${summary.avgWasteKgPerDay} kg/day`, margin + 88, y + 13.5);
   doc.text(
-    `CPCB BWG Status: ${summary.isCpcbBwg ? 'Applicable (>= 100 kg/day or 20k m2)' : 'Below BWG Threshold'}`,
-    margin + 124,
-    y + 14.5
+    `CPCB BWG: ${summary.isCpcbBwg ? 'Applicable (>=100 kg/d)' : 'Below Threshold'}`,
+    margin + 122,
+    y + 13.5
   );
   doc.setTextColor(82, 99, 91);
-  doc.setFontSize(7.6);
+  doc.setFontSize(7.4);
   doc.text(
-    'Note: Baseline demo records are illustrative. Replace with signed BESCOM/BWSSB utility bills and weighed waste logs for final NAAC filing.',
+    `Tariff Mode: ${BESCOM_TARIFF_CATALOG[bescomBill.category].name} · Effective INR ${bescomBill.effectiveRateInrPerKwh}/kWh · Grid Factor ${assumptions.gridEmissionFactorKgPerKwh} kg CO2/kWh`,
     margin + 4,
     y + 21
   );
 
+  // BESCOM Slab & ToD Billing Breakdown Box
   y += 32;
   doc.setTextColor(16, 32, 26);
-  doc.setFontSize(11.5);
-  doc.text('1. Building-Wise Energy (BEE EPI) & Water (CPHEEO LPCD) Audit Table', margin, y);
-  y += 6.5;
+  doc.setFontSize(11);
+  doc.text('1. BESCOM Utility Slab, ToD & Power Factor Cost Summary', margin, y);
+  y += 5;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(217, 226, 220);
+  doc.roundedRect(margin, y, contentWidth, 21, 1.5, 1.5, 'FD');
+  doc.setFontSize(8.2);
+  doc.setTextColor(32, 52, 43);
+  doc.text(
+    `Monthly Total: ${bescomBill.monthlyKwh.toLocaleString()} kWh  |  Energy Charge: INR ${bescomBill.energyChargeInr.toLocaleString()}  |  Demand (${assumptions.contractDemandKva ?? 420} kVA): INR ${bescomBill.demandChargeInr.toLocaleString()}`,
+    margin + 4,
+    y + 7
+  );
+  doc.text(
+    `ToD Adjustment: ${bescomBill.todAdjustmentInr >= 0 ? '+' : ''}INR ${bescomBill.todAdjustmentInr.toLocaleString()}  |  PF (${assumptions.powerFactor ?? 0.96} · ${bescomBill.pfStatus}): ${bescomBill.powerFactorAdjustmentInr >= 0 ? '+' : ''}INR ${bescomBill.powerFactorAdjustmentInr.toLocaleString()}  |  FPPCA+Duty: INR ${bescomBill.fppcaAndDutyInr.toLocaleString()}`,
+    margin + 4,
+    y + 13
+  );
+  doc.setTextColor(27, 77, 58);
+  doc.text(
+    `Estimated Monthly BESCOM Bill: INR ${bescomBill.totalBillInr.toLocaleString()} (Effective INR ${bescomBill.effectiveRateInrPerKwh}/kWh)`,
+    margin + 4,
+    y + 18.5
+  );
 
-  doc.setFontSize(7.8);
+  // Building Table
+  y += 28;
+  doc.setTextColor(16, 32, 26);
+  doc.setFontSize(11);
+  doc.text('2. Building-Wise Energy (BEE EPI) & Water (CPHEEO LPCD) Audit Table', margin, y);
+  y += 6;
+  doc.setFontSize(7.6);
   doc.setTextColor(82, 99, 91);
   doc.text('Code', margin, y);
   doc.text('Building', margin + 14, y);
   doc.text('Area m²', margin + 68, y);
   doc.text('kWh/mo', margin + 88, y);
-  doc.text('EPI kWh/m²/yr', margin + 108, y);
-  doc.text('Water LPCD', margin + 136, y);
+  doc.text('EPI/yr', margin + 108, y);
+  doc.text('Water LPCD', margin + 130, y);
   doc.text('Norm', margin + 158, y);
   doc.text('Waste kg', margin + 174, y);
   y += 2;
   doc.line(margin, y, pageWidth - margin, y);
-  y += 5;
+  y += 4.8;
 
   doc.setTextColor(16, 32, 26);
   summary.rows.forEach((r) => {
@@ -645,76 +813,242 @@ export function exportNaacGreenAuditPdf(params: {
     doc.text(String(r.floorAreaSqm), margin + 68, y);
     doc.text(r.monthlyKwh.toLocaleString(), margin + 88, y);
     doc.text(String(r.annualEpiKwhPerSqmYr), margin + 108, y);
-    doc.text(`${r.waterLpcd} (${r.waterStatus === 'Within norm' ? 'OK' : 'High'})`, margin + 136, y);
+    doc.text(`${r.waterLpcd} (${r.waterStatus === 'Within norm' ? 'OK' : 'High'})`, margin + 130, y);
     doc.text(String(r.waterNormLpcd), margin + 158, y);
     doc.text(r.monthlyWasteKg.toLocaleString(), margin + 174, y);
-    y += 5.5;
+    y += 5.2;
   });
 
-  y += 8;
-  doc.setFontSize(11.5);
-  doc.text('2. Recorded Green Campus Interventions & Annual Impact', margin, y);
-  y += 6.5;
-  doc.setFontSize(8.2);
-  interventions.slice(0, 6).forEach((item) => {
-    if (y > 240) {
-      doc.addPage();
-      y = 20;
-    }
-    const line = `• [${item.status.toUpperCase()}] ${item.title} (${item.buildingId.toUpperCase()}) — Est. INR ${item.annualSavingInr.toLocaleString()}/yr · ${item.co2SavedKg.toLocaleString()} kg CO2e/yr`;
-    const wrapped = doc.splitTextToSize(line, contentWidth);
-    doc.setTextColor(32, 52, 43);
-    doc.text(wrapped, margin, y);
-    y += wrapped.length * 4.4 + 1.5;
+  // Page 2: Embedded YoY Chart + Multi-Year NAAC Comparison + Scope 3 & E-Waste
+  doc.addPage();
+  y = 18;
+  doc.setTextColor(16, 32, 26);
+  doc.setFontSize(12);
+  doc.text('3. Multi-Year NAAC Trajectory (2024–25 vs. 2025–26 vs. 2026–27 Live)', margin, y);
+  y += 5;
+
+  const chartPng = renderYoYChartDataUrl(yoyRows);
+  if (chartPng) {
+    doc.addImage(chartPng, 'PNG', margin, y, contentWidth, 62);
+    y += 66;
+  } else {
+    // Vector fallback when running without DOM canvas
+    doc.setFillColor(246, 248, 245);
+    doc.setDrawColor(217, 226, 220);
+    doc.roundedRect(margin, y, contentWidth, 34, 2, 2, 'FD');
+    const maxMwh = Math.max(1, ...yoyRows.map((r) => r.electricityMwh));
+    yoyRows.forEach((row, idx) => {
+      const bx = margin + 10 + idx * 58;
+      const barH = Math.max(4, Math.round((row.electricityMwh / maxMwh) * 18));
+      doc.setFillColor(27, 77, 58);
+      doc.rect(bx, y + 24 - barH, 16, barH, 'F');
+      doc.setFontSize(7.5);
+      doc.setTextColor(16, 32, 26);
+      doc.text(`${row.academicYear}: ${row.electricityMwh} MWh`, bx - 2, y + 30);
+    });
+    y += 38;
+  }
+
+  doc.setFontSize(7.8);
+  doc.setTextColor(82, 99, 91);
+  doc.text('Academic Year', margin, y);
+  doc.text('Electricity (MWh)', margin + 42, y);
+  doc.text('Water (kL)', margin + 78, y);
+  doc.text('Diversion %', margin + 105, y);
+  doc.text('Scope 2 (t)', margin + 132, y);
+  doc.text('Scope 3 (t)', margin + 158, y);
+  doc.text('Total CO2e', margin + 180, y);
+  y += 2;
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 5;
+
+  doc.setTextColor(16, 32, 26);
+  yoyRows.forEach((row) => {
+    doc.text(row.academicYear, margin, y);
+    doc.text(String(row.electricityMwh), margin + 42, y);
+    doc.text(row.waterKl.toLocaleString(), margin + 78, y);
+    doc.text(`${row.wasteDiversionPct}%`, margin + 105, y);
+    doc.text(String(row.scope2CarbonTons), margin + 132, y);
+    doc.text(String(row.scope3CarbonTons), margin + 158, y);
+    doc.text(`${row.totalCarbonTons} t`, margin + 180, y);
+    y += 5.2;
   });
 
+  // Scope 3 Campus Mobility
   y += 6;
+  doc.setFontSize(11.5);
+  doc.text('4. Scope 3 Campus Commuter Mobility & IT E-Waste (Form-6)', margin, y);
+  y += 5.5;
+  doc.setFontSize(8.3);
+  doc.setTextColor(32, 52, 43);
+  doc.text(
+    `Commuter Cohorts: ${mobilityTotals.totalParticipants.toLocaleString()} participants · Clean Transit Share: ${mobilityTotals.cleanTransitSharePct}% · Annual Avoided vs ICE: ${mobilityTotals.annualAvoidedVsIceKgCo2.toLocaleString()} kg CO2e/yr`,
+    margin,
+    y
+  );
+  y += 5;
+  scope3Mobility.slice(0, 6).forEach((m) => {
+    doc.setFontSize(7.8);
+    doc.text(
+      `• ${MOBILITY_MODE_LABEL[m.mode]}: ${m.participants} riders · ${m.tripsPerWeek} trips/wk · avg ${m.avgDistanceKm} km (${m.month})`,
+      margin + 2,
+      y
+    );
+    y += 4.3;
+  });
+
+  y += 3;
+  doc.setFontSize(8.3);
+  doc.setTextColor(16, 32, 26);
+  doc.text(
+    `IT E-Waste Form-6 Register: ${ewasteTotals.totalWeightKg} kg logged across ${ewasteTotals.totalManifests} manifest(s) · ${ewasteTotals.certifiedSharePct}% certified recycled (${ewasteTotals.hazardousMetalsRecoveredKg} kg heavy metals recovered)`,
+    margin,
+    y
+  );
+  y += 5;
+  if (ewasteManifests.length === 0) {
+    doc.setFontSize(7.8);
+    doc.setTextColor(82, 99, 91);
+    doc.text('No e-waste Form-6 manifests recorded in the current workspace.', margin + 2, y);
+    y += 4.5;
+  } else {
+    ewasteManifests.slice(0, 6).forEach((ew) => {
+      doc.setFontSize(7.8);
+      doc.setTextColor(32, 52, 43);
+      doc.text(
+        `• [${ew.form6Status.toUpperCase()}] ${ew.manifestCode} (${ew.buildingId.toUpperCase()}) · ${EWASTE_CATEGORY_LABEL[ew.category]}: ${ew.weightKg} kg via ${ew.recyclerName} (${ew.disposalDate})`,
+        margin + 2,
+        y
+      );
+      y += 4.3;
+    });
+  }
+
+  // Page 3: Conservation Actions, Before-and-After Changes & Evidence Appendix
+  doc.addPage();
+  y = 18;
   doc.setTextColor(16, 32, 26);
   doc.setFontSize(11.5);
-  doc.text('3. Active Conservation Action Plan', margin, y);
+  doc.text('5. Verified Interventions, Change Records & Action Plan', margin, y);
   y += 6;
-  doc.setFontSize(8.2);
-  tasks.slice(0, 6).forEach((t) => {
-    const line = `• ${t.title} — ${t.buildingId.toUpperCase()} (${t.departmentCode}) · Owner: ${t.ownerName} · Status: ${t.status.replace('_', ' ')}`;
+  doc.setFontSize(8.1);
+  interventions.slice(0, 5).forEach((item) => {
+    const line = `• [${item.status.toUpperCase()}] ${item.title} (${item.buildingId.toUpperCase()}) — Est. INR ${item.annualSavingInr.toLocaleString()}/yr · ${item.co2SavedKg.toLocaleString()} kg CO2e/yr`;
     const wrapped = doc.splitTextToSize(line, contentWidth);
     doc.setTextColor(32, 52, 43);
     doc.text(wrapped, margin, y);
     y += wrapped.length * 4.2 + 1.2;
   });
 
-  // Page 2: Compliance References & Official Sign-Off Blocks
-  doc.addPage();
-  y = 22;
-  doc.setTextColor(16, 32, 26);
-  doc.setFontSize(12);
-  doc.text('4. Official Indian Government Compliance Benchmarks', margin, y);
-  y += 8;
-  GOV_REFERENCE_SOURCES.forEach((src) => {
-    doc.setFontSize(8.8);
+  y += 3;
+  changeRecords.slice(0, 4).forEach((chg) => {
+    const delta = computeChangeDelta(chg, assumptions);
     doc.setTextColor(27, 77, 58);
-    doc.textWithLink(`${src.shortName} — ${src.title}`, margin, y, { url: src.url });
-    y += 4.3;
-    doc.setFontSize(7.8);
-    doc.setTextColor(82, 99, 91);
-    doc.text(`${src.keyBenchmark} · ${src.usedFor} (${src.url})`, margin + 2, y);
-    y += 6.5;
+    doc.text(
+      `• Change Record (${chg.buildingId.toUpperCase()}): ${chg.title} — ${chg.beforeValue} -> ${chg.afterValue} ${chg.unit} (${delta.percentChange}% | Est. INR ${delta.estimatedAnnualCostSavedInr.toLocaleString()}/yr)`,
+      margin,
+      y
+    );
+    y += 4.6;
   });
 
-  y += 16;
+  y += 3;
+  tasks.slice(0, 5).forEach((t) => {
+    const line = `• Task [${t.status.replace('_', ' ').toUpperCase()}] ${t.buildingId.toUpperCase()} (${t.departmentCode}): ${t.title} — ${t.estimatedSavings}`;
+    const wrapped = doc.splitTextToSize(line, contentWidth);
+    doc.setTextColor(62, 78, 71);
+    doc.text(wrapped, margin, y);
+    y += wrapped.length * 4 + 1;
+  });
+
+  // Geo-Tagged Evidence & Meter Photos
+  y += 6;
   doc.setTextColor(16, 32, 26);
-  doc.setFontSize(12);
-  doc.text('5. Declaration & Institutional Sign-Off (NAAC Criterion 7)', margin, y);
-  y += 7;
-  doc.setFontSize(8.6);
+  doc.setFontSize(11.5);
+  doc.text('6. Geo-Tagged Field Readings & Evidence Photo Appendix', margin, y);
+  y += 6;
+
+  const evidenceReadings = fieldReadings.slice(0, 6);
+  if (evidenceReadings.length === 0) {
+    doc.setFontSize(8.2);
+    doc.setTextColor(82, 99, 91);
+    doc.text('No field meter or scanned-bill evidence submissions recorded yet.', margin, y);
+    y += 8;
+  } else {
+    for (const reading of evidenceReadings) {
+      if (y > 246) {
+        doc.addPage();
+        y = 18;
+      }
+      const boxH = 24;
+      doc.setFillColor(246, 248, 245);
+      doc.setDrawColor(217, 226, 220);
+      doc.roundedRect(margin, y, contentWidth, boxH, 1.5, 1.5, 'FD');
+
+      let textStartX = margin + 4;
+      if (reading.photoUrl) {
+        const fetched = await fetchImageAsDataUrl(reading.photoUrl);
+        if (fetched) {
+          doc.addImage(fetched.dataUrl, fetched.format, margin + 3, y + 3, 24, 18);
+          textStartX = margin + 31;
+        }
+      }
+
+      doc.setFontSize(8.4);
+      doc.setTextColor(16, 32, 26);
+      doc.text(
+        `${reading.buildingCode} · ${reading.resource.toUpperCase()} · ${reading.value.toLocaleString()} ${reading.unit} (${reading.month}) · [${reading.approvalStatus.toUpperCase()}]`,
+        textStartX,
+        y + 7
+      );
+      doc.setFontSize(7.5);
+      doc.setTextColor(62, 78, 71);
+      const geoLabel = reading.geoTag
+        ? `GPS ${reading.geoTag.lat.toFixed(5)}, ${reading.geoTag.lng.toFixed(5)} (${reading.geofenceStatus === 'verified_on_site' ? 'On-site verified' : reading.geofenceStatus === 'off_site' ? `Off-site ${reading.geofenceDistanceMeters ?? 0} m` : 'Geo-tagged'})`
+        : 'No GPS tag';
+      doc.text(
+        `Submitted by ${reading.submittedByName} (${reading.source}) · ${geoLabel}`,
+        textStartX,
+        y + 13
+      );
+      doc.setTextColor(82, 99, 91);
+      doc.text(
+        `Proof: ${reading.photoFileName || 'Manual entry'} · ${reading.notes.slice(0, 72)}`,
+        textStartX,
+        y + 19
+      );
+      y += boxH + 4;
+    }
+  }
+
+  // Final Compliance & Sign-Off Block
+  if (y > 210) {
+    doc.addPage();
+    y = 20;
+  } else {
+    y += 4;
+  }
+  doc.setTextColor(16, 32, 26);
+  doc.setFontSize(11.5);
+  doc.text('7. Government Compliance Benchmarks & NAAC Declaration', margin, y);
+  y += 6;
+  GOV_REFERENCE_SOURCES.forEach((src) => {
+    doc.setFontSize(7.8);
+    doc.setTextColor(27, 77, 58);
+    doc.textWithLink(`${src.shortName} — ${src.title} (${src.keyBenchmark})`, margin, y, { url: src.url });
+    y += 4.6;
+  });
+
+  y += 6;
+  doc.setFontSize(8.2);
   doc.setTextColor(62, 78, 71);
   const decl = doc.splitTextToSize(
-    'We confirm that the campus resource boundaries, occupancy figures, and sustainability action items documented in this Green Campus Audit Pack have been reviewed for internal submission and continuous improvement planning at Acharya Bangalore B-School (ABBS), Bengaluru.',
+    'We confirm that campus energy, water, Scope 3 mobility, IT e-waste Form-6 manifests, and field evidence logs in this NAAC Criterion 7.1 Green Audit Dossier have been reviewed for internal submission and continuous sustainability planning at Acharya Bangalore B-School (ABBS), Bengaluru.',
     contentWidth
   );
   doc.text(decl, margin, y);
-  y += 28;
+  y += 22;
 
-  // Signature lines
   const colW = (contentWidth - 18) / 2;
   doc.setDrawColor(16, 32, 26);
   doc.line(margin, y, margin + colW, y);
@@ -725,7 +1059,7 @@ export function exportNaacGreenAuditPdf(params: {
   doc.text(coordinatorName, margin, y);
   doc.text(principalName, margin + colW + 18, y);
   y += 4.5;
-  doc.setFontSize(7.8);
+  doc.setFontSize(7.6);
   doc.setTextColor(82, 99, 91);
   doc.text('Signature & Date', margin, y);
   doc.text('Signature, Seal & Date', margin + colW + 18, y);

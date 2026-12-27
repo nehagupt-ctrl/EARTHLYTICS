@@ -34,7 +34,15 @@ import {
 } from '../../lib/exports';
 import { CompostEnergyGuide } from './CompostEnergyGuide';
 import { SimpleReportPanel } from './SimpleReportPanel';
+import {
+  BESCOM_TARIFF_CATALOG,
+  CEA_GRID_PRESETS,
+  computeBescomMonthlyBill,
+} from '../../lib/bescomTariffs';
 import type {
+  AuditAssumptions,
+  BescomTariffCategory,
+  CeaGridPresetId,
   DepartmentCode,
   NormalizationBasis,
   ResourceType,
@@ -69,6 +77,7 @@ export function ResourceAuditWorkflow() {
     reviewChangeRecord,
     deleteChangeRecord,
     updateAuditAssumptions,
+    updateSettings,
     resetDemoState,
     showToast,
   } = useEarthlytics();
@@ -114,6 +123,36 @@ export function ResourceAuditWorkflow() {
     () => Math.round(monthLogs.filter((l) => l.resource === 'waste').reduce((s, l) => s + l.value, 0)),
     [monthLogs]
   );
+  const totalElectricityKwh = useMemo(
+    () => Math.round(monthLogs.filter((l) => l.resource === 'electricity').reduce((s, l) => s + l.value, 0)),
+    [monthLogs]
+  );
+
+  const bescomBill = useMemo(
+    () =>
+      computeBescomMonthlyBill({
+        monthlyKwh: totalElectricityKwh || 140000,
+        assumptions: auditAssumptions,
+      }),
+    [auditAssumptions, totalElectricityKwh]
+  );
+
+  const applyTariffAndEmissionPatch = (patch: Partial<AuditAssumptions>) => {
+    const merged: AuditAssumptions = { ...auditAssumptions, ...patch };
+    if (merged.tariffCategory && merged.tariffCategory !== 'custom_flat') {
+      const nextBill = computeBescomMonthlyBill({
+        monthlyKwh: totalElectricityKwh || 140000,
+        assumptions: merged,
+      });
+      merged.electricityTariffInr = nextBill.effectiveRateInrPerKwh;
+    }
+    updateAuditAssumptions(merged);
+    updateSettings({
+      electricityTariffInr: merged.electricityTariffInr,
+      waterTariffInr: merged.waterTariffInr,
+      gridEmissionFactorKgPerKwh: merged.gridEmissionFactorKgPerKwh,
+    });
+  };
 
   const normResult = useMemo(
     () => computeNormalizedBuildingMetrics(buildings, logs, selectedMonth, basis),
@@ -1068,126 +1107,310 @@ export function ResourceAuditWorkflow() {
             </div>
 
             {assumptionsOpen && (
-              <div className="p-4 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc] grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                <div>
-                  <label htmlFor="assump-elec" className="block font-semibold text-[#52635b] mb-1">
-                    Electricity Tariff (₹/kWh){' '}
-                    <a
-                      href={GOV_REFERENCE_MAP.kerc.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline text-[#1b4d3a] font-normal"
+              <div className="p-4 rounded-lg bg-[#f6f8f5] border border-[#d9e2dc] space-y-4 text-xs">
+                {/* BESCOM HT/LT Tariff & CEA Grid Presets */}
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="sm:col-span-2">
+                    <label htmlFor="assump-bescom-cat" className="block font-semibold text-[#52635b] mb-1">
+                      BESCOM Tariff Category{' '}
+                      <a
+                        href={GOV_REFERENCE_MAP.kerc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline text-[#1b4d3a] font-normal"
+                      >
+                        KERC Tariff
+                      </a>
+                    </label>
+                    <select
+                      id="assump-bescom-cat"
+                      value={auditAssumptions.tariffCategory || 'ht2b_institutional'}
+                      onChange={(e) =>
+                        applyTariffAndEmissionPatch({
+                          tariffCategory: e.target.value as BescomTariffCategory,
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded text-[#10201a]"
                     >
-                      KERC
-                    </a>
-                  </label>
-                  <input
-                    id="assump-elec"
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    value={auditAssumptions.electricityTariffInr}
-                    onChange={(e) =>
-                      updateAuditAssumptions({ electricityTariffInr: Number(e.target.value) || 0 })
-                    }
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="assump-water" className="block font-semibold text-[#52635b] mb-1">
-                    Water Tariff (₹/kL){' '}
-                    <a
-                      href={GOV_REFERENCE_MAP.cpheeo.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline text-[#1b4d3a] font-normal"
+                      {Object.values(BESCOM_TARIFF_CATALOG).map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label htmlFor="assump-cea-preset" className="block font-semibold text-[#52635b] mb-1">
+                      CEA India Grid Emission Preset{' '}
+                      <a
+                        href={GOV_REFERENCE_MAP.cea.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline text-[#1b4d3a] font-normal"
+                      >
+                        CEA v21.0
+                      </a>
+                    </label>
+                    <select
+                      id="assump-cea-preset"
+                      value={auditAssumptions.ceaPresetId || 'cea_v21_national'}
+                      onChange={(e) => {
+                        const presetId = e.target.value as CeaGridPresetId;
+                        const preset = CEA_GRID_PRESETS.find((p) => p.id === presetId);
+                        applyTariffAndEmissionPatch({
+                          ceaPresetId: presetId,
+                          ...(presetId !== 'custom' && preset
+                            ? { gridEmissionFactorKgPerKwh: preset.factorKgPerKwh }
+                            : {}),
+                        });
+                      }}
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded text-[#10201a]"
                     >
-                      CPHEEO
-                    </a>
-                  </label>
-                  <input
-                    id="assump-water"
-                    type="number"
-                    step="1"
-                    min="0"
-                    value={auditAssumptions.waterTariffInr}
-                    onChange={(e) =>
-                      updateAuditAssumptions({ waterTariffInr: Number(e.target.value) || 0 })
-                    }
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
-                  />
+                      {CEA_GRID_PRESETS.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="assump-demand" className="block font-semibold text-[#52635b] mb-1">
+                      Contract Demand (kVA)
+                    </label>
+                    <input
+                      id="assump-demand"
+                      type="number"
+                      min="10"
+                      max="5000"
+                      value={auditAssumptions.contractDemandKva ?? 420}
+                      onChange={(e) =>
+                        applyTariffAndEmissionPatch({
+                          contractDemandKva: Number(e.target.value) || 420,
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="assump-pf" className="block font-semibold text-[#52635b] mb-1">
+                      Power Factor (0.70–1.00)
+                    </label>
+                    <input
+                      id="assump-pf"
+                      type="number"
+                      step="0.01"
+                      min="0.7"
+                      max="1"
+                      value={auditAssumptions.powerFactor ?? 0.96}
+                      onChange={(e) =>
+                        applyTariffAndEmissionPatch({
+                          powerFactor: Number(e.target.value) || 0.96,
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="assump-peak" className="block font-semibold text-[#52635b] mb-1">
+                      Peak ToD Share (%)
+                    </label>
+                    <input
+                      id="assump-peak"
+                      type="number"
+                      min="0"
+                      max="80"
+                      value={auditAssumptions.peakSharePct ?? 24}
+                      onChange={(e) =>
+                        applyTariffAndEmissionPatch({
+                          peakSharePct: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="assump-offpeak" className="block font-semibold text-[#52635b] mb-1">
+                      Off-Peak ToD Share (%)
+                    </label>
+                    <input
+                      id="assump-offpeak"
+                      type="number"
+                      min="0"
+                      max="80"
+                      value={auditAssumptions.offPeakSharePct ?? 16}
+                      onChange={(e) =>
+                        applyTariffAndEmissionPatch({
+                          offPeakSharePct: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="assump-co2" className="block font-semibold text-[#52635b] mb-1">
-                    CO₂ Factor (kg/kWh){' '}
-                    <a
-                      href={GOV_REFERENCE_MAP.cea.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline text-[#1b4d3a] font-normal"
+
+                {/* Base numeric overrides */}
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-[#e2eae5]">
+                  <div>
+                    <label htmlFor="assump-elec" className="block font-semibold text-[#52635b] mb-1">
+                      Effective Tariff (₹/kWh)
+                    </label>
+                    <input
+                      id="assump-elec"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      value={auditAssumptions.electricityTariffInr}
+                      onChange={(e) =>
+                        updateAuditAssumptions({
+                          tariffCategory: 'custom_flat',
+                          electricityTariffInr: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="assump-water" className="block font-semibold text-[#52635b] mb-1">
+                      Water Tariff (₹/kL){' '}
+                      <a
+                        href={GOV_REFERENCE_MAP.cpheeo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline text-[#1b4d3a] font-normal"
+                      >
+                        CPHEEO
+                      </a>
+                    </label>
+                    <input
+                      id="assump-water"
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={auditAssumptions.waterTariffInr}
+                      onChange={(e) =>
+                        applyTariffAndEmissionPatch({ waterTariffInr: Number(e.target.value) || 0 })
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="assump-co2" className="block font-semibold text-[#52635b] mb-1">
+                      CO₂ Factor (kg/kWh)
+                    </label>
+                    <input
+                      id="assump-co2"
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      value={auditAssumptions.gridEmissionFactorKgPerKwh}
+                      onChange={(e) =>
+                        applyTariffAndEmissionPatch({
+                          ceaPresetId: 'custom',
+                          gridEmissionFactorKgPerKwh: Number(e.target.value) || 0,
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="assump-wet" className="block font-semibold text-[#52635b] mb-1">
+                      Wet Waste Share (%){' '}
+                      <a
+                        href={GOV_REFERENCE_MAP.sbm.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline text-[#1b4d3a] font-normal"
+                      >
+                        SBM-U
+                      </a>
+                    </label>
+                    <input
+                      id="assump-wet"
+                      type="number"
+                      min="5"
+                      max="95"
+                      value={auditAssumptions.wetWasteSharePct}
+                      onChange={(e) =>
+                        updateAuditAssumptions({ wetWasteSharePct: Number(e.target.value) || 60 })
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="assump-weather" className="block font-semibold text-[#52635b] mb-1">
+                      Weather / Season Note
+                    </label>
+                    <input
+                      id="assump-weather"
+                      type="text"
+                      value={auditAssumptions.weatherNote}
+                      onChange={(e) => updateAuditAssumptions({ weatherNote: e.target.value })}
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="assump-occ" className="block font-semibold text-[#52635b] mb-1">
+                      Occupancy Basis Note
+                    </label>
+                    <input
+                      id="assump-occ"
+                      type="text"
+                      value={auditAssumptions.occupancyBasisNote}
+                      onChange={(e) => updateAuditAssumptions({ occupancyBasisNote: e.target.value })}
+                      className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded"
+                    />
+                  </div>
+                </div>
+
+                {/* Live BESCOM Monthly Campus Bill Preview */}
+                <div className="p-3.5 rounded-lg bg-white border border-[#d9e2dc] grid sm:grid-cols-5 gap-3 items-center">
+                  <div>
+                    <div className="text-[11px] text-[#52635b]">Est. Monthly Bill ({selectedMonth})</div>
+                    <div className="font-mono-tabular text-sm font-bold text-[#10201a]">
+                      ₹{bescomBill.totalBillInr.toLocaleString()}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#52635b]">Blended Rate</div>
+                    <div className="font-mono-tabular text-sm font-bold text-[#1b4d3a]">
+                      ₹{bescomBill.effectiveRateInrPerKwh}/kWh
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#52635b]">Demand Charge</div>
+                    <div className="font-mono-tabular font-semibold text-[#10201a]">
+                      ₹{bescomBill.demandChargeInr.toLocaleString()}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#52635b]">ToD + FPPCA/Duty</div>
+                    <div className="font-mono-tabular font-semibold text-[#10201a]">
+                      ₹{(bescomBill.todAdjustmentInr + bescomBill.fppcaAndDutyInr).toLocaleString()}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[#52635b]">Power Factor</div>
+                    <div
+                      className={`font-mono-tabular font-semibold ${
+                        bescomBill.pfStatus === 'incentive'
+                          ? 'text-[#1b4d3a]'
+                          : bescomBill.pfStatus === 'penalty'
+                            ? 'text-[#a63d32]'
+                            : 'text-[#52635b]'
+                      }`}
                     >
-                      CEA v21.0
-                    </a>
-                  </label>
-                  <input
-                    id="assump-co2"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={auditAssumptions.gridEmissionFactorKgPerKwh}
-                    onChange={(e) =>
-                      updateAuditAssumptions({ gridEmissionFactorKgPerKwh: Number(e.target.value) || 0 })
-                    }
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="assump-wet" className="block font-semibold text-[#52635b] mb-1">
-                    Wet Waste Share (%){' '}
-                    <a
-                      href={GOV_REFERENCE_MAP.sbm.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline text-[#1b4d3a] font-normal"
-                    >
-                      SBM-U
-                    </a>
-                  </label>
-                  <input
-                    id="assump-wet"
-                    type="number"
-                    min="5"
-                    max="95"
-                    value={auditAssumptions.wetWasteSharePct}
-                    onChange={(e) =>
-                      updateAuditAssumptions({ wetWasteSharePct: Number(e.target.value) || 60 })
-                    }
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded font-mono-tabular"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="assump-weather" className="block font-semibold text-[#52635b] mb-1">
-                    Weather / Season Note
-                  </label>
-                  <input
-                    id="assump-weather"
-                    type="text"
-                    value={auditAssumptions.weatherNote}
-                    onChange={(e) => updateAuditAssumptions({ weatherNote: e.target.value })}
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="assump-occ" className="block font-semibold text-[#52635b] mb-1">
-                    Occupancy Basis Note
-                  </label>
-                  <input
-                    id="assump-occ"
-                    type="text"
-                    value={auditAssumptions.occupancyBasisNote}
-                    onChange={(e) => updateAuditAssumptions({ occupancyBasisNote: e.target.value })}
-                    className="w-full px-2.5 py-1.5 bg-white border border-[#d9e2dc] rounded"
-                  />
+                      {bescomBill.pfStatus === 'incentive'
+                        ? `Rebate ₹${Math.abs(bescomBill.powerFactorAdjustmentInr).toLocaleString()}`
+                        : bescomBill.pfStatus === 'penalty'
+                          ? `Penalty +₹${bescomBill.powerFactorAdjustmentInr.toLocaleString()}`
+                          : 'Neutral (0.90–0.95)'}
+                    </div>
+                  </div>
                 </div>
               </div>
             )}

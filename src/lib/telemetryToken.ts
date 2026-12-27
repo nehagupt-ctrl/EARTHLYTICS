@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 
 export interface TelemetryTokenPayload {
+  jti?: string;
   deviceId: string;
   buildingCode?: string;
   issuedByUid: string;
@@ -14,12 +15,13 @@ const TOKEN_PREFIX = 'etk_v1';
  * Generates an HMAC-SHA256 gateway token for Smart-Meter / BMS HTTP ingestion.
  */
 export function signTelemetryToken(
-  payload: Omit<TelemetryTokenPayload, 'iat' | 'exp'> & { ttlDays?: number },
+  payload: Omit<TelemetryTokenPayload, 'iat' | 'exp'> & { ttlDays?: number; jti?: string },
   secret: string
 ): string {
   const nowSec = Math.floor(Date.now() / 1000);
   const ttlSec = Math.max(3600, (payload.ttlDays ?? 90) * 86400);
   const body: TelemetryTokenPayload = {
+    jti: payload.jti?.trim() || crypto.randomBytes(8).toString('hex'),
     deviceId: payload.deviceId.trim().slice(0, 64),
     buildingCode: payload.buildingCode?.trim().toUpperCase().slice(0, 10) || undefined,
     issuedByUid: payload.issuedByUid.trim().slice(0, 128),

@@ -4,6 +4,7 @@ import { Check, CloudOff, Loader2, MapPin, Mic, MicOff, Printer, QrCode, X } fro
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { useVoiceCapture } from '../../hooks/useVoiceCapture';
 import { buildQrDeepLinkUrl } from '../../lib/campusUpgrades';
+import { verifyCampusGeofence } from '../../lib/campusGeo';
 import { parseVoiceMeterTranscript } from '../../lib/voiceParser';
 import {
   captureCurrentGeoTag,
@@ -56,6 +57,7 @@ export function QrFieldLoggerPanel() {
   const [submitting, setSubmitting] = useState(false);
 
   const unitForResource = resource === 'electricity' ? 'kWh' : resource === 'water' ? 'kL' : 'kg';
+  const geofenceCheck = useMemo(() => verifyCampusGeofence(buildingId, geoTag), [buildingId, geoTag]);
 
   const voice = useVoiceCapture({
     onTranscript: (transcript) => {
@@ -121,7 +123,8 @@ export function QrFieldLoggerPanel() {
       const captured = await captureCurrentGeoTag(5000);
       if (captured) {
         setGeoTag(captured);
-        setGeoStatusNote(`Tagged ${formatGeoTag(captured)}`);
+        const geoCheck = verifyCampusGeofence(buildingId, captured);
+        setGeoStatusNote(`${formatGeoTag(captured)} · ${geoCheck.message}`);
       } else {
         setGeoTag(null);
         setGeoStatusNote('Location unavailable or denied — you can still submit without GPS.');
@@ -436,18 +439,35 @@ export function QrFieldLoggerPanel() {
               )}
             </div>
 
-            <div className="pt-2 border-t border-[#e2eae5] flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                disabled={capturingGeo}
-                onClick={() => void handleCaptureGeo()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] text-[#10201a] cursor-pointer"
-              >
-                {capturingGeo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5 text-[#145b68]" />}
-                {geoTag ? 'Refresh GPS Tag' : 'Attach Campus GPS Tag'}
-              </button>
+            <div className="pt-2 border-t border-[#e2eae5] space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={capturingGeo}
+                  onClick={() => void handleCaptureGeo()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold bg-white border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] text-[#10201a] cursor-pointer"
+                >
+                  {capturingGeo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5 text-[#145b68]" />}
+                  {geoTag ? 'Refresh GPS Tag' : 'Tag GPS Location'}
+                </button>
+                <span
+                  className={`text-[11px] font-mono-tabular font-semibold ${
+                    geofenceCheck.status === 'verified_on_site'
+                      ? 'text-[#1b4d3a]'
+                      : geofenceCheck.status === 'off_site'
+                        ? 'text-[#a63d32]'
+                        : 'text-[#52635b]'
+                  }`}
+                >
+                  {geofenceCheck.status === 'verified_on_site'
+                    ? `On-Site Verified · ${geofenceCheck.distanceMeters} m`
+                    : geofenceCheck.status === 'off_site'
+                      ? `Outside Zone · ${geofenceCheck.distanceMeters} m (limit ${geofenceCheck.allowedRadiusMeters} m)`
+                      : `Geofence ready (${geofenceCheck.allowedRadiusMeters} m zone)`}
+                </span>
+              </div>
               {geoStatusNote && (
-                <span className="text-[11px] font-mono-tabular text-[#52635b]">{geoStatusNote}</span>
+                <div className="text-[11px] font-mono-tabular text-[#52635b]">{geoStatusNote}</div>
               )}
             </div>
           </div>
@@ -537,6 +557,16 @@ export function QrFieldLoggerPanel() {
                           {r.geoTag && (
                             <div className="text-[10px] font-mono-tabular text-[#145b68]">
                               {formatGeoTag(r.geoTag)}
+                            </div>
+                          )}
+                          {r.geofenceStatus && r.geofenceStatus !== 'unverified' && (
+                            <div
+                              className={`text-[10px] font-semibold ${
+                                r.geofenceStatus === 'verified_on_site' ? 'text-[#1b4d3a]' : 'text-[#a63d32]'
+                              }`}
+                            >
+                              {r.geofenceStatus === 'verified_on_site' ? 'On-site' : 'Off-site'}
+                              {typeof r.geofenceDistanceMeters === 'number' ? ` · ${r.geofenceDistanceMeters} m` : ''}
                             </div>
                           )}
                         </div>

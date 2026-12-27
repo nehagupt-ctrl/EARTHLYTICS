@@ -167,10 +167,19 @@ export type AppPage = 'home' | 'explore' | 'platform';
 
 export type NormalizationBasis = 'occupancy' | 'floor_area';
 
+export type BescomTariffCategory = 'ht2b_institutional' | 'lt3a_commercial' | 'custom_flat';
+export type CeaGridPresetId = 'cea_v21_national' | 'cea_v20_baseline' | 'bescom_green_oa' | 'custom';
+
 export interface AuditAssumptions {
   electricityTariffInr: number;
   waterTariffInr: number;
   gridEmissionFactorKgPerKwh: number;
+  tariffCategory?: BescomTariffCategory;
+  contractDemandKva?: number;
+  powerFactor?: number;
+  peakSharePct?: number;
+  offPeakSharePct?: number;
+  ceaPresetId?: CeaGridPresetId;
   compostDiversionTargetPct: number;
   wetWasteSharePct: number;
   landfillHaulEnergyKwhPerKg: number;
@@ -230,6 +239,8 @@ export interface FieldMeterReading {
   photoUrl?: string;
   storagePath?: string;
   geoTag?: GeoTag;
+  geofenceDistanceMeters?: number;
+  geofenceStatus?: 'verified_on_site' | 'off_site' | 'unverified';
   capturedAt?: string;
   reviewedBy?: string;
   reviewedNote?: string;
@@ -304,6 +315,7 @@ export interface AlertDispatchRecord {
 export interface TelemetryIngestRecord {
   id: string;
   deviceId: string;
+  tokenId?: string;
   buildingCode: string;
   resource: ResourceType;
   month: string;
@@ -312,6 +324,50 @@ export interface TelemetryIngestRecord {
   receivedAt: string;
   notes?: string;
   syncedToAudit?: boolean;
+  autoAlertTriggered?: boolean;
+  autoAlertStatus?: string;
+}
+
+export interface TelemetryDeviceRecord {
+  deviceId: string;
+  label: string;
+  buildingCode?: string;
+  status: 'active' | 'revoked';
+  tokenId: string;
+  issuedByUid: string;
+  issuedAt: string;
+  expiresAt: string;
+  revokedAt?: string;
+  lastSeenAt?: string;
+  lastReadingSummary?: string;
+}
+
+export interface UnattendedSpikeRule {
+  enabled: boolean;
+  thresholdPct: number;
+  channelType: AlertChannelType | 'email';
+  webhookUrl: string;
+  emailTo: string;
+  buildingBaselines?: Record<string, Partial<Record<ResourceType, number>>>;
+  updatedAt: string;
+}
+
+export type EcoCheckinActivity =
+  | 'bicycle_commute'
+  | 'ev_commute'
+  | 'ewaste_drop'
+  | 'qr_audit_walk'
+  | 'lights_off_pledge';
+
+export interface EcoCheckinRecord {
+  id: string;
+  departmentCode: DepartmentCode;
+  activityType: EcoCheckinActivity;
+  points: number;
+  note: string;
+  submittedByUid: string;
+  submittedByName: string;
+  createdAt: string;
 }
 
 export interface EcoMindExecutedAction {

@@ -58,6 +58,7 @@ import { Scope3YoYPanel } from './Scope3YoYPanel';
 import { FacultyReviewInbox } from './FacultyReviewInbox';
 import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
+import { CampusSiteMap } from './CampusSiteMap';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type { PlatformModule } from '../../types/earthlytics';
 
@@ -454,6 +455,8 @@ export function PlatformShell() {
                   </p>
                 </div>
               </div>
+
+              <CampusSiteMap />
             </div>
           )}
 
