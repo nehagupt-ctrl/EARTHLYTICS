@@ -385,16 +385,89 @@ export function ResourceAuditWorkflow() {
         </div>
       </div>
 
-      {/* Mandatory Demo Evidence Banner */}
-      <div className="bg-[#fef9e7] border border-[#e6ad3a]/70 rounded-xl px-4 py-3 text-xs text-[#4a3208] flex flex-wrap items-center justify-between gap-2">
-        <span>
-          <strong>Demo Evidence (Illustrative):</strong> Pre-loaded with ABBS campus baseline readings
-          ({selectedMonth}), corrective actions (Computer Labs 8 PM Sleep, Hostel Aerators, Hideout Café
-          Bio/Vermi-Compost), and an auditable before-and-after report.
-        </span>
-        <span className="font-mono-tabular font-semibold whitespace-nowrap">
-          {logs.length} standardized logs · {openTasksCount} open tasks · {changeRecords.length} change records
-        </span>
+      {/* Possible Challenge & Demo Evidence Walkthrough Strip */}
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="bg-white border border-[#d9e2dc] rounded-xl p-4 space-y-2">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#1b4d3a]">
+            Possible Challenge (Illustrative)
+          </div>
+          <p className="text-xs text-[#10201a] leading-relaxed">
+            Build a resource audit workflow that <strong>standardizes monthly records</strong>,{' '}
+            <strong>normalizes by occupancy or floor area</strong>,{' '}
+            <strong>assigns conservation tasks</strong>, and tracks{' '}
+            <strong>before-and-after changes with assumptions</strong>.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className="px-2.5 py-1 rounded-md bg-[#f6f8f5] border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer"
+            >
+              1. Standardize
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              className="px-2.5 py-1 rounded-md bg-[#f6f8f5] border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer"
+            >
+              2. Normalize
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep(3)}
+              className="px-2.5 py-1 rounded-md bg-[#f6f8f5] border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer"
+            >
+              3. Assign Tasks
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep(4)}
+              className="px-2.5 py-1 rounded-md bg-[#f6f8f5] border border-[#d9e2dc] text-[#10201a] hover:border-[#1b4d3a] cursor-pointer"
+            >
+              4. Before &amp; After
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-[#fef9e7] border border-[#e6ad3a]/70 rounded-xl p-4 space-y-2.5 text-[#4a3208]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider">
+              Demo Evidence (Illustrative)
+            </span>
+            <span className="font-mono-tabular text-[11px] font-semibold">
+              {logs.length} logs · {openTasksCount} open tasks · {changeRecords.length} change records
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed">
+            Demonstrate one campus baseline, a corrective action, and an auditable change report using sample data:
+          </p>
+          <div className="grid sm:grid-cols-3 gap-2 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              className="text-left p-2.5 rounded-lg bg-white/80 border border-[#e6ad3a]/50 hover:border-[#1b4d3a] cursor-pointer"
+            >
+              <div className="font-bold text-[#10201a]">Campus Baseline</div>
+              <div className="text-[#52635b] mt-0.5">{selectedMonth} normalized view</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep(3)}
+              className="text-left p-2.5 rounded-lg bg-white/80 border border-[#e6ad3a]/50 hover:border-[#1b4d3a] cursor-pointer"
+            >
+              <div className="font-bold text-[#10201a]">Corrective Action</div>
+              <div className="text-[#52635b] mt-0.5">Lab sleep, aerators &amp; compost</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep(4)}
+              className="text-left p-2.5 rounded-lg bg-white/80 border border-[#e6ad3a]/50 hover:border-[#1b4d3a] cursor-pointer"
+            >
+              <div className="font-bold text-[#10201a]">Auditable Report</div>
+              <div className="text-[#52635b] mt-0.5">Before/after + assumptions</div>
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* 4-Step Workflow Navigation Tabs */}

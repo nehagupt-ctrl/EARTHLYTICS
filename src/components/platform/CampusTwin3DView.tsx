@@ -12,6 +12,8 @@ import {
   Maximize2,
   Minimize2,
   Moon,
+  Pause,
+  Play,
   Recycle,
   RotateCcw,
   SlidersHorizontal,
@@ -92,6 +94,7 @@ export function CampusTwin3DView() {
   const [lens, setLens] = useState<TwinLens>('architecture');
   const [lighting, setLighting] = useState<TwinLighting>('day');
   const [showFlows, setShowFlows] = useState(true);
+  const [autoOrbit, setAutoOrbit] = useState(false);
   const [hudOpen, setHudOpen] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -104,23 +107,34 @@ export function CampusTwin3DView() {
   const lensRef = useRef<TwinLens>(lens);
   const lightingRef = useRef<TwinLighting>(lighting);
   const showFlowsRef = useRef(showFlows);
+  const autoOrbitRef = useRef(autoOrbit);
   const selectedIdRef = useRef<string | null>(selectedId);
   const metricsRef = useRef<Map<string, BuildingLiveMetrics>>(new Map());
   const cameraGoalRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
   const handlesRef = useRef<BuildingMeshHandle[]>([]);
 
-  const latestMonth = useMemo(() => {
+  const { latestMonth, prevMonth } = useMemo(() => {
     const months = [...new Set(logs.map((l) => l.month))].sort();
-    return months[months.length - 1] || '2026-12';
+    return {
+      latestMonth: months[months.length - 1] || '2026-12',
+      prevMonth: months.length > 1 ? months[months.length - 2] : months[0] || '2026-11',
+    };
   }, [logs]);
 
   const metricsMap = useMemo(() => {
     const map = new Map<string, BuildingLiveMetrics>();
     const monthLogs = logs.filter((l) => l.month === latestMonth);
+    const prevLogs = logs.filter((l) => l.month === prevMonth);
+    const pctDelta = (cur: number, prev: number) =>
+      prev > 0 ? Number((((cur - prev) / prev) * 100).toFixed(1)) : 0;
+
     for (const b of buildings) {
       const e = monthLogs.find((l) => l.buildingId === b.id && l.resource === 'electricity')?.value ?? b.baselineElectricityKwh;
       const w = monthLogs.find((l) => l.buildingId === b.id && l.resource === 'water')?.value ?? b.baselineWaterKl;
       const s = monthLogs.find((l) => l.buildingId === b.id && l.resource === 'waste')?.value ?? b.baselineWasteKg;
+      const pe = prevLogs.find((l) => l.buildingId === b.id && l.resource === 'electricity')?.value ?? b.baselineElectricityKwh;
+      const pw = prevLogs.find((l) => l.buildingId === b.id && l.resource === 'water')?.value ?? b.baselineWaterKl;
+      const ps = prevLogs.find((l) => l.buildingId === b.id && l.resource === 'waste')?.value ?? b.baselineWasteKg;
       const bAnom = anomalies.find((a) => a.buildingId === b.id && a.status !== 'resolved');
       const elecIntensity = e / Math.max(1, b.floorAreaSqm);
       const waterPerOcc = w / Math.max(1, b.occupancy);
@@ -140,13 +154,16 @@ export function CampusTwin3DView() {
         elecIntensity,
         waterPerOcc,
         wastePerOcc,
+        elecDeltaPct: pctDelta(e, pe),
+        waterDeltaPct: pctDelta(w, pw),
+        wasteDeltaPct: pctDelta(s, ps),
         hasAnomaly: Boolean(bAnom),
         anomalySeverity,
         healthStatus,
       });
     }
     return map;
-  }, [anomalies, buildings, latestMonth, logs]);
+  }, [anomalies, buildings, latestMonth, logs, prevMonth]);
 
   useEffect(() => {
     lensRef.current = lens;
@@ -157,6 +174,9 @@ export function CampusTwin3DView() {
   useEffect(() => {
     showFlowsRef.current = showFlows;
   }, [showFlows]);
+  useEffect(() => {
+    autoOrbitRef.current = autoOrbit;
+  }, [autoOrbit]);
   useEffect(() => {
     selectedIdRef.current = selectedId;
   }, [selectedId]);
@@ -500,6 +520,8 @@ export function CampusTwin3DView() {
         }
       }
 
+      controls.autoRotate = autoOrbitRef.current && !selectedIdRef.current;
+      controls.autoRotateSpeed = 0.65;
       controls.update();
       renderer.render(scene, camera);
 
@@ -586,6 +608,20 @@ export function CampusTwin3DView() {
             {hoveredName}
           </div>
         )}
+        {lens !== 'architecture' && (
+          <div className="mt-2 rounded-lg bg-[#0e1f19]/92 border border-white/15 px-3 py-1.5 text-[10px] text-[#e6ede9] flex items-center gap-2.5 w-fit">
+            <span className="font-semibold capitalize text-[#facc15]">{lens} lens:</span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-[#16a34a]" /> Low
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-[#f59e0b]" /> Watch
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-[#dc2626]" /> Hotspot
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Top-Right Quick Fullscreen & Reset */}
@@ -635,7 +671,12 @@ export function CampusTwin3DView() {
             <div className="flex justify-between">
               <span className="text-[#c7d6ce]">Electricity ({latestMonth})</span>
               <span className="font-mono-tabular font-semibold text-white">
-                {selectedMetrics.elec.toLocaleString()} kWh
+                {selectedMetrics.elec.toLocaleString()} kWh{' '}
+                {selectedMetrics.elecDeltaPct !== undefined && (
+                  <span className={selectedMetrics.elecDeltaPct > 2 ? 'text-[#fca5a5]' : selectedMetrics.elecDeltaPct < -2 ? 'text-[#86efac]' : 'text-[#9db0a5]'}>
+                    ({selectedMetrics.elecDeltaPct > 0 ? '+' : ''}{selectedMetrics.elecDeltaPct}%)
+                  </span>
+                )}
               </span>
             </div>
             <div className="flex justify-between">
@@ -647,13 +688,23 @@ export function CampusTwin3DView() {
             <div className="flex justify-between">
               <span className="text-[#c7d6ce]">Water</span>
               <span className="font-mono-tabular font-semibold text-white">
-                {selectedMetrics.water.toLocaleString()} kL ({selectedMetrics.waterPerOcc.toFixed(2)} kL/occ)
+                {selectedMetrics.water.toLocaleString()} kL{' '}
+                {selectedMetrics.waterDeltaPct !== undefined && (
+                  <span className={selectedMetrics.waterDeltaPct > 2 ? 'text-[#fca5a5]' : selectedMetrics.waterDeltaPct < -2 ? 'text-[#86efac]' : 'text-[#9db0a5]'}>
+                    ({selectedMetrics.waterDeltaPct > 0 ? '+' : ''}{selectedMetrics.waterDeltaPct}%)
+                  </span>
+                )}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-[#c7d6ce]">Waste</span>
               <span className="font-mono-tabular font-semibold text-white">
-                {selectedMetrics.waste.toLocaleString()} kg
+                {selectedMetrics.waste.toLocaleString()} kg{' '}
+                {selectedMetrics.wasteDeltaPct !== undefined && (
+                  <span className={selectedMetrics.wasteDeltaPct > 2 ? 'text-[#fca5a5]' : selectedMetrics.wasteDeltaPct < -2 ? 'text-[#86efac]' : 'text-[#9db0a5]'}>
+                    ({selectedMetrics.wasteDeltaPct > 0 ? '+' : ''}{selectedMetrics.wasteDeltaPct}%)
+                  </span>
+                )}
               </span>
             </div>
             <div className="flex justify-between pt-1.5 border-t border-white/10">
@@ -687,17 +738,31 @@ export function CampusTwin3DView() {
               <ExternalLink className="w-3 h-3" />
               Audit Block
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsFullscreen(false);
-                navigateToModule('impact_studio');
-              }}
-              className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-white/10 text-white text-[11px] font-semibold hover:bg-white/20 cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3 h-3" />
-              Simulate
-            </button>
+            {selectedMetrics.hasAnomaly ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFullscreen(false);
+                  navigateToModule('anomalies');
+                }}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-[#991b1b] text-white text-[11px] font-semibold hover:bg-[#7f1d1d] cursor-pointer"
+              >
+                <AlertTriangle className="w-3 h-3" />
+                Investigate
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsFullscreen(false);
+                  navigateToModule('impact_studio');
+                }}
+                className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-lg bg-white/10 text-white text-[11px] font-semibold hover:bg-white/20 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                Simulate
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -797,6 +862,20 @@ export function CampusTwin3DView() {
             >
               <Waves className="w-3.5 h-3.5" />
               Flows
+            </button>
+
+            {/* Auto-Orbit Toggle */}
+            <button
+              type="button"
+              onClick={() => setAutoOrbit((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                autoOrbit
+                  ? 'bg-[#e6ad3a] border-[#e6ad3a] text-[#10201a]'
+                  : 'bg-black/25 border-white/15 text-[#d9e2dc]'
+              }`}
+            >
+              {autoOrbit ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              Orbit
             </button>
           </div>
         )}

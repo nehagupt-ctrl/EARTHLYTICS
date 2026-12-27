@@ -25,9 +25,11 @@ import {
   History,
   Home,
   LayoutDashboard,
+  Leaf,
   Lock,
   Mail,
   Menu,
+  Monitor,
   QrCode,
   Recycle,
   Settings,
@@ -39,6 +41,7 @@ import {
   Trophy,
   Upload,
   Users,
+  Wallet,
   X,
   Zap,
 } from 'lucide-react';
@@ -62,9 +65,14 @@ import { CampusTwin3DView } from './CampusTwin3DView';
 import { CampusHeatmapView } from './CampusHeatmapView';
 import { AuditDigestView } from './AuditDigestView';
 import { EcoCampaignsView } from './EcoCampaignsView';
+import { CarbonLedgerView } from './CarbonLedgerView';
+import { TariffOptimizerView } from './TariffOptimizerView';
+import { LobbyKioskView } from './LobbyKioskView';
+import { CapexPlannerView } from './CapexPlannerView';
 import { EcoMindPanel } from './EcoMindPanel';
 import { OperationsViews } from './OperationsViews';
 import { PWAInstallButton } from '../PWAInstallButton';
+import { ThemeToggle } from '../ThemeToggle';
 import type { PlatformModule, RoleMode } from '../../types/earthlytics';
 
 const ROLE_THEMES: Record<
@@ -114,6 +122,7 @@ const NAV_GROUPS: Array<{
       { id: 'overview', label: 'Overview Dashboard', icon: LayoutDashboard },
       { id: 'campus_3d', label: '3D Campus Twin', icon: Box },
       { id: 'heatmap', label: 'Campus Heatmap', icon: Flame },
+      { id: 'kiosk', label: 'Lobby TV Kiosk', icon: Monitor },
       { id: 'impact_studio', label: 'Impact Studio', icon: Sparkles },
       { id: 'buildings', label: 'Building Management', icon: Building2 },
     ],
@@ -137,6 +146,9 @@ const NAV_GROUPS: Array<{
     items: [
       { id: 'analytics', label: 'Resource Analytics', icon: BarChart3 },
       { id: 'normalization', label: 'Normalization', icon: Gauge },
+      { id: 'carbon_ledger', label: 'Scope 1-2-3 Carbon', icon: Leaf },
+      { id: 'tariff_optimizer', label: 'Tariff Optimizer', icon: Zap },
+      { id: 'capex_planner', label: 'CapEx & Payback', icon: Wallet },
       { id: 'solar_rainwater', label: 'Solar & Rainwater', icon: Sun },
       { id: 'net_zero', label: 'Net-Zero Simulator', icon: SlidersHorizontal },
       { id: 'ecomind', label: 'EcoMind AI Assistant', icon: Bot },
@@ -253,6 +265,10 @@ export function PlatformShell() {
     }
     if (activeModule === 'campus_3d') return '3D Campus Twin';
     if (activeModule === 'heatmap') return 'Campus Heatmap';
+    if (activeModule === 'kiosk') return 'Lobby TV Kiosk';
+    if (activeModule === 'carbon_ledger') return 'Scope 1, 2 & 3 Carbon Ledger';
+    if (activeModule === 'tariff_optimizer') return 'Peak-Demand Tariff Optimizer';
+    if (activeModule === 'capex_planner') return 'CapEx & Payback Planner';
     if (activeModule === 'digest') return 'Monthly Digest & Alerts';
     if (activeModule === 'campaigns') return 'Eco Campaigns & Certificates';
     if (activeModule === 'impact_studio') return 'Impact Studio';
@@ -442,6 +458,8 @@ export function PlatformShell() {
               })}
             </div>
 
+            <ThemeToggle />
+
             <div className="hidden xl:inline-flex">
               <PWAInstallButton />
             </div>
@@ -523,6 +541,10 @@ export function PlatformShell() {
               {activeModule === 'impact_studio' && <ImpactStudioView />}
               {activeModule === 'campus_3d' && <CampusTwin3DView />}
               {activeModule === 'heatmap' && <CampusHeatmapView />}
+              {activeModule === 'kiosk' && <LobbyKioskView />}
+              {activeModule === 'carbon_ledger' && <CarbonLedgerView />}
+              {activeModule === 'tariff_optimizer' && <TariffOptimizerView />}
+              {activeModule === 'capex_planner' && <CapexPlannerView />}
               {activeModule === 'digest' && <AuditDigestView />}
               {activeModule === 'campaigns' && <EcoCampaignsView />}
               {activeModule === 'audit_workflow' && <ResourceAuditWorkflow />}
@@ -543,6 +565,10 @@ export function PlatformShell() {
                 activeModule !== 'impact_studio' &&
                 activeModule !== 'campus_3d' &&
                 activeModule !== 'heatmap' &&
+                activeModule !== 'kiosk' &&
+                activeModule !== 'carbon_ledger' &&
+                activeModule !== 'tariff_optimizer' &&
+                activeModule !== 'capex_planner' &&
                 activeModule !== 'digest' &&
                 activeModule !== 'campaigns' &&
                 activeModule !== 'audit_workflow' &&

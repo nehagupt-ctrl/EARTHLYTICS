@@ -1,5 +1,14 @@
-const CACHE_NAME = 'earthlytics-pwa-v1';
+const CACHE_NAME = 'earthlytics-pwa-v2';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/pwa-192x192.png', '/pwa-512x512.png'];
+
+function isViteDevPath(pathname) {
+  return (
+    pathname.startsWith('/@') ||
+    pathname.startsWith('/src/') ||
+    pathname.startsWith('/node_modules/') ||
+    pathname.startsWith('/api/')
+  );
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -20,16 +29,19 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
-  // Network-first for HTML navigations so fresh builds load immediately, falling back to cache offline
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || isViteDevPath(url.pathname)) return;
+
+  // Network-first for HTML navigations so fresh builds load immediately
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
           return res;
         })
         .catch(() => caches.match('/index.html'))
@@ -37,7 +49,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for static local assets
+  // Only cache built production assets and brand icons
+  const isCacheableStatic =
+    url.pathname.startsWith('/assets/') ||
+    /\.(png|svg|ico|webp|jpg|jpeg|webmanifest|woff2?)$/i.test(url.pathname);
+  if (!isCacheableStatic) return;
+
   event.respondWith(
     caches.match(request).then((cached) => {
       const fetchPromise = fetch(request)

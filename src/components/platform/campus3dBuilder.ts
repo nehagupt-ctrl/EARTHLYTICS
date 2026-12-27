@@ -12,6 +12,9 @@ export interface BuildingLiveMetrics {
   elecIntensity: number; // kWh/sqm
   waterPerOcc: number;   // kL/occ
   wastePerOcc: number;   // kg/occ
+  elecDeltaPct?: number;
+  waterDeltaPct?: number;
+  wasteDeltaPct?: number;
   hasAnomaly: boolean;
   anomalySeverity: 'none' | 'low' | 'medium' | 'high';
   healthStatus: 'nominal' | 'watch' | 'alert';

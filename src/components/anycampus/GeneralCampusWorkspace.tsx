@@ -39,6 +39,7 @@ import {
   loadCustomCampuses,
 } from '../platform/GeneralCampusView';
 import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from '../EarthPopupFrame';
+import { ThemeToggle } from '../ThemeToggle';
 import type { CustomCampus, CustomCampusArea } from '../../types/earthlytics';
 
 type AnyCampusTab = 'overview' | 'profile' | 'areas' | 'compare' | 'reports';
@@ -530,6 +531,7 @@ export function GeneralCampusWorkspace() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => setReportModalOpen(true)}
