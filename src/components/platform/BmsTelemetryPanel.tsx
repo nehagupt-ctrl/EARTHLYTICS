@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { auth } from '../../lib/firebase';
+import { GatewayToolkitCard } from './GatewayToolkitCard';
 import type {
   ResourceType,
   TelemetryDeviceRecord,
@@ -754,6 +755,8 @@ export function BmsTelemetryPanel() {
           </div>
         )}
       </section>
+
+      <GatewayToolkitCard devices={mergedDevices} />
     </div>
   );
 }

@@ -75,6 +75,12 @@ export const ALL_PLATFORM_MODULES: PlatformModule[] = [
   'guidebook',
   'notifications',
   'settings',
+  'forecasting',
+  'fault_tree',
+  'audit_verifier',
+  'naac_binder',
+  'monte_carlo',
+  'peer_benchmark',
 ];
 
 export const VIEWER_MODULES: PlatformModule[] = [
@@ -116,6 +122,12 @@ export const VIEWER_MODULES: PlatformModule[] = [
   'departments',
   'guidebook',
   'notifications',
+  'forecasting',
+  'fault_tree',
+  'audit_verifier',
+  'naac_binder',
+  'monte_carlo',
+  'peer_benchmark',
 ];
 
 export const STUDENT_MODULES: PlatformModule[] = [
@@ -141,6 +153,8 @@ export const STUDENT_MODULES: PlatformModule[] = [
   'solar_rainwater',
   'guidebook',
   'notifications',
+  'peer_benchmark',
+  'audit_verifier',
 ];
 
 export const ROLE_CONFIG: Record<RoleMode, RoleCapabilities> = {

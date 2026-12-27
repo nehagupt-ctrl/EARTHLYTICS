@@ -6,26 +6,26 @@ import { GoogleGenAI } from '@google/genai';
 import { initializeApp, getApps, getApp } from 'firebase-admin/app';
 import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 import { z } from 'zod';
-import { buildSecurityHeaders } from '../lib/securityHeaders';
+import { buildSecurityHeaders } from '../lib/securityHeaders.ts';
 import {
   formatSpikeAlertPayload,
   maskWebhookTarget,
   validateWebhookUrl,
-} from '../lib/webhookSecurity';
-import { signTelemetryToken, verifyTelemetryToken } from '../lib/telemetryToken';
-import { TelemetryPersistenceStore } from '../lib/telemetryStore';
+} from '../lib/webhookSecurity.ts';
+import { signTelemetryToken, verifyTelemetryToken } from '../lib/telemetryToken.ts';
+import { TelemetryPersistenceStore } from '../lib/telemetryStore.ts';
 import {
   buildSpikeDigestEmail,
   isEmailDeliveryConfigured,
   maskEmailRecipient,
   sendAlertEmail,
   type SendAlertEmailResult,
-} from '../lib/emailAlert';
+} from '../lib/emailAlert.ts';
 import type {
   EcoMindExecutedAction,
   TelemetryDeviceRecord,
   TelemetryIngestRecord,
-} from '../types/earthlytics';
+} from '../types/earthlytics.ts';
 
 export interface CreateEarthlyticsAppOptions {
   telemetryStorePath?: string;

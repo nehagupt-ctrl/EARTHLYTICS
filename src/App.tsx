@@ -9,6 +9,7 @@ import { AccessPortalModal } from './components/AccessPortalModal';
 import { QuickSpotModal } from './components/QuickSpotModal';
 import { KioskWallView } from './components/KioskWallView';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
+import { PWAUpdateBanner } from './components/pwa/PWAUpdateBanner';
 
 function EarthlyticsRouter() {
   const { activePage, toast } = useEarthlytics();
@@ -16,6 +17,7 @@ function EarthlyticsRouter() {
   return (
     <>
       <OfflineIndicator />
+      <PWAUpdateBanner />
       {activePage === 'home' && <HomeScreen />}
       {activePage === 'explore' && <CampusExplorer />}
       {activePage === 'platform' && <PlatformShell />}

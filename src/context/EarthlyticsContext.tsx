@@ -30,6 +30,7 @@ import {
 } from '../data/seedData';
 import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection } from '../lib/firebase';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useTheme, type ThemeMode } from '../hooks/useTheme';
 import {
   dataUrlToBlob,
   uploadEvidenceToStorage,
@@ -145,6 +146,8 @@ interface EarthlyticsContextValue {
   activeModule: PlatformModule;
   setActiveModule: (mod: PlatformModule) => void;
   navigateToModule: (mod: PlatformModule) => void;
+  themeMode: ThemeMode;
+  toggleTheme: () => void;
 
   // Auth & RBAC
   authReady: boolean;
@@ -410,6 +413,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const initialRoute = useMemo(() => getInitialRoute(), []);
   const [activePage, setActivePage] = useState<AppPage>(initialRoute.page);
   const [activeModule, setActiveModule] = useState<PlatformModule>(initialRoute.module);
+  const { theme: themeMode, toggleTheme } = useTheme();
 
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -2683,6 +2687,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       activeModule,
       setActiveModule,
       navigateToModule,
+      themeMode,
+      toggleTheme,
       authReady,
       user,
       userRole,
@@ -2796,6 +2802,8 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       activePage,
       activeModule,
       navigateToModule,
+      themeMode,
+      toggleTheme,
       authReady,
       user,
       userRole,

@@ -18,6 +18,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
 import { ROLE_CONFIG } from '../../lib/rolePermissions';
+import { ApprovalGovernancePanel } from './ApprovalGovernancePanel';
 
 type QueueTab = 'readings' | 'changes';
 type StatusFilter = 'pending' | 'approved' | 'rejected' | 'all';
@@ -539,6 +540,8 @@ export function ApprovalQueueView() {
           </div>
         </div>
       )}
+
+      <ApprovalGovernancePanel />
     </div>
   );
 }
