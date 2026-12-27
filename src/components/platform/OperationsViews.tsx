@@ -1057,7 +1057,7 @@ export function OperationsViews({ module }: { module: PlatformModule }) {
   }
 
   if (module === 'users') {
-    const canManageCloudRoles = isAdminVerified || roleMode === 'manage';
+    const canManageCloudRoles = isAdminVerified;
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">

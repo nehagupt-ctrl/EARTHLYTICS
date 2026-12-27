@@ -1,4 +1,4 @@
-import { Eye, Compass, ShieldCheck, LogOut, X } from 'lucide-react';
+import { Eye, Compass, ShieldCheck, LogOut, Lock } from 'lucide-react';
 import { useEarthlytics } from '../context/EarthlyticsContext';
 import { EarthPopupFrame } from './EarthPopupFrame';
 import type { RoleMode } from '../types/earthlytics';
@@ -118,24 +118,32 @@ export function AccessPortalModal() {
               {modes.map((m) => {
                 const Icon = m.icon;
                 const active = roleMode === m.id;
+                const locked = m.id === 'manage' && !isAdminVerified;
                 return (
                   <button
                     key={m.id}
                     type="button"
+                    disabled={locked}
                     onClick={() => setRoleMode(m.id)}
-                    className={`w-full text-left flex items-start gap-3 p-3.5 rounded-lg border transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#e8efe9] border-[#1b4d3a]'
-                        : 'bg-white border-[#d9e2dc] hover:border-[#1b4d3a]/60'
+                    className={`w-full text-left flex items-start gap-3 p-3.5 rounded-lg border transition-colors ${
+                      locked
+                        ? 'bg-[#f6f8f5] border-[#d9e2dc] opacity-65 cursor-not-allowed'
+                        : active
+                          ? 'bg-[#e8efe9] border-[#1b4d3a] cursor-pointer'
+                          : 'bg-white border-[#d9e2dc] hover:border-[#1b4d3a]/60 cursor-pointer'
                     }`}
                   >
-                    <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${m.accent}`} />
+                    <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${locked ? 'text-[#52635b]' : m.accent}`} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-bold text-[#10201a]">{m.title}</span>
-                        {active && (
+                        {locked ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#52635b]">
+                            <Lock className="w-3 h-3" /> Restricted
+                          </span>
+                        ) : active ? (
                           <span className="text-xs font-semibold text-[#1b4d3a]">Active</span>
-                        )}
+                        ) : null}
                       </div>
                       <p className="text-xs text-[#52635b] mt-0.5">{m.subtitle}</p>
                     </div>
@@ -143,9 +151,9 @@ export function AccessPortalModal() {
                 );
               })}
             </div>
-            {roleMode === 'manage' && !isAdminVerified && (
+            {!isAdminVerified && (
               <p className="text-[11px] text-[#52635b] mt-2.5">
-                Previewing Manage Mode in this browser session. Cloud Firestore writes require your user UID to be registered under <span className="font-mono-tabular">/admins</span>.
+                Admin Manage Mode is restricted strictly to authorized campus administrator Google accounts (<span className="font-mono-tabular">nehashellygupta790@gmail.com</span>, <span className="font-mono-tabular">abhinavnair.sv1@gmail.com</span>) or a UID registered under <span className="font-mono-tabular">/admins</span>.
               </p>
             )}
           </div>

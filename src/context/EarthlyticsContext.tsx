@@ -139,7 +139,10 @@ export interface SubmitFieldReadingInput {
   evidenceDataUrl?: string;
 }
 
-const BOOTSTRAP_OWNER_EMAIL = 'abhinavnair.sv1@gmail.com';
+const BOOTSTRAP_ADMIN_EMAILS = new Set([
+  'nehashellygupta790@gmail.com',
+  'abhinavnair.sv1@gmail.com',
+]);
 
 interface EarthlyticsContextValue {
   // Navigation
@@ -740,9 +743,9 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       }
 
       try {
+        const emailLower = (fbUser.email || '').toLowerCase();
         let verifiedAdmin =
-          Boolean(fbUser.emailVerified) &&
-          (fbUser.email || '').toLowerCase() === BOOTSTRAP_OWNER_EMAIL;
+          Boolean(fbUser.emailVerified) && BOOTSTRAP_ADMIN_EMAILS.has(emailLower);
         if (!verifiedAdmin) {
           try {
             const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid));
@@ -776,13 +779,13 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
           // Non-fatal if rules deny profile creation before email verification
         }
 
-        if (verifiedAdmin && (fbUser.email || '').toLowerCase() === BOOTSTRAP_OWNER_EMAIL) {
+        if (verifiedAdmin && BOOTSTRAP_ADMIN_EMAILS.has(emailLower)) {
           try {
             const ownerAdminSnap = await getDoc(doc(db, 'admins', fbUser.uid));
             if (!ownerAdminSnap.exists()) {
               await setDoc(doc(db, 'admins', fbUser.uid), {
                 uid: fbUser.uid,
-                email: fbUser.email || BOOTSTRAP_OWNER_EMAIL,
+                email: fbUser.email || emailLower,
                 displayName: (fbUser.displayName || 'Campus Administrator').slice(0, 120),
                 grantedBy: 'bootstrap',
                 grantedAt: serverTimestamp(),
@@ -1082,11 +1085,20 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
 
   const setRoleMode = useCallback(
     (mode: RoleMode) => {
+      if (mode === 'manage' && !isAdminVerified) {
+        showToast('Admin Manage Mode is restricted to the authorized campus administrator account.');
+        return;
+      }
       setRoleModeState(mode);
-      const label = mode === 'manage' ? 'Manage Mode (Admin Preview)' : mode === 'monitor' ? 'Monitor Mode (Read-Only)' : 'Explore Mode';
+      const label =
+        mode === 'manage'
+          ? 'Manage Mode (Verified Admin)'
+          : mode === 'monitor'
+            ? 'Monitor Mode (Read-Only)'
+            : 'Explore Mode';
       showToast(`Switched view to ${label}`);
     },
-    [showToast]
+    [isAdminVerified, showToast]
   );
 
   const signInWithGoogle = useCallback(async () => {
@@ -1463,7 +1475,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
   const addChangeRecord = useCallback(
     (record: Omit<BeforeAfterChangeRecord, 'id' | 'updatedAt'>) => {
       const approvalStatus: BeforeAfterChangeRecord['approvalStatus'] =
-        isAdminVerified || roleMode === 'manage' ? 'approved' : 'pending';
+        isAdminVerified ? 'approved' : 'pending';
       const next: BeforeAfterChangeRecord = {
         ...record,
         id: `chg-${Date.now()}`,
@@ -1607,7 +1619,7 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       reading: SubmitFieldReadingInput,
       options?: { skipOfflineQueue?: boolean; replaceOfflineId?: string }
     ): Promise<FieldMeterReading> => {
-      const autoApprove = isAdminVerified || roleMode === 'manage';
+      const autoApprove = isAdminVerified;
       const id = `fld-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const capturedAt = reading.capturedAt || new Date().toISOString();
 
@@ -2336,6 +2348,10 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
 
   const updateDirectoryUserRole = useCallback(
     async (uid: string, role: UserRole) => {
+      if (!isAdminVerified || !user) {
+        showToast('Only the verified campus administrator can change user roles.');
+        return;
+      }
       const target = directoryUsers.find((u) => u.uid === uid);
       setDirectoryUsers((prev) => prev.map((u) => (u.uid === uid ? { ...u, role } : u)));
       if (role === 'admin') {
@@ -2402,6 +2418,10 @@ export function EarthlyticsProvider({ children }: { children: React.ReactNode })
       departmentCode: DepartmentCode;
       role: UserRole;
     }) => {
+      if (!isAdminVerified || !user) {
+        showToast('Only the verified campus administrator can grant access.');
+        return;
+      }
       const cleanUid = entry.uid.trim().replace(/[^a-zA-Z0-9_-]/g, '');
       if (!cleanUid) {
         showToast('Enter a valid Firebase user UID');
