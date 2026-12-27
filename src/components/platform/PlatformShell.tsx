@@ -39,6 +39,7 @@ import {
   History,
   Home,
   Inbox,
+  Languages,
   LayoutDashboard,
   Leaf,
   Lock,
@@ -68,7 +69,9 @@ import {
   Zap,
   ZapOff,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
+import { setAppLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../i18n';
 import { exportAuditExcel, exportAuditPdf } from '../../lib/exports';
 import {
   ALL_PLATFORM_MODULES,
@@ -236,6 +239,9 @@ export function PlatformShell() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [workspaceFilter, setWorkspaceFilter] = useState<string>('all');
   const [showClassicOverview, setShowClassicOverview] = useState(false);
+  const { t, i18n } = useTranslation();
+  const currentLang: SupportedLanguage =
+    i18n.language === 'kn' || i18n.language === 'hi' ? i18n.language : 'en';
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -515,33 +521,52 @@ export function PlatformShell() {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-14 px-5 bg-white border-b border-[#d9e2dc] flex items-center justify-between gap-4 print:hidden">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 h-14 px-3 sm:px-5 bg-white border-b border-[#d9e2dc] flex items-center justify-between gap-2 sm:gap-4 print:hidden">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded hover:bg-[#f6f8f5]"
+              className="lg:hidden p-1.5 rounded hover:bg-[#f6f8f5] shrink-0"
               aria-label="Open navigation menu"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="text-xs text-[#52635b] truncate">
-              Acharya Bangalore B-School · <span className="text-[#10201a] font-semibold capitalize">{activeModule.replace('_', ' ')}</span>
+              <span className="hidden sm:inline">Acharya Bangalore B-School · </span>
+              <span className="text-[#10201a] font-semibold capitalize">{activeModule.replace('_', ' ')}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="inline-flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-[#52635b] bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] hover:text-[#10201a] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-[#52635b] bg-[#f6f8f5] border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] hover:text-[#10201a] cursor-pointer whitespace-nowrap"
               aria-label="Search modules and buildings"
             >
               <Search className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Jump...</span>
+              <span className="hidden md:inline">{t('platform.jump')}</span>
               <span className="hidden md:inline font-mono-tabular text-[10px] text-[#7c8f85]">⌘K</span>
             </button>
             <PWAInstallButton compact />
+            <label
+              className="inline-flex items-center gap-1 px-1.5 sm:px-2 h-8 border border-[#d9e2dc] rounded-lg bg-[#f6f8f5] hover:border-[#1b4d3a] text-[#10201a] cursor-pointer shrink-0"
+              aria-label={t('platform.languageLabel')}
+            >
+              <Languages className="w-3.5 h-3.5 text-[#1b4d3a] shrink-0" />
+              <select
+                value={currentLang}
+                onChange={(e) => setAppLanguage(e.target.value as SupportedLanguage)}
+                aria-label={t('platform.languageLabel')}
+                className="bg-transparent text-[#10201a] border-0 p-0 text-[11px] font-semibold focus:outline-none cursor-pointer"
+              >
+                {SUPPORTED_LANGUAGES.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.code.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
               onClick={toggleTheme}
@@ -567,9 +592,10 @@ export function PlatformShell() {
             <button
               type="button"
               onClick={() => setActivePage('field_mode')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold border border-[#1b4d3a]/40 bg-[#f1f7f3] text-[#1b4d3a] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-semibold border border-[#1b4d3a]/40 bg-[#f1f7f3] text-[#1b4d3a] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
             >
-              <Smartphone className="w-3.5 h-3.5" /> Field Mode
+              <Smartphone className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t('platform.fieldMode')}</span>
             </button>
             {roleConfig.canExportReports && (
               <button
@@ -587,15 +613,16 @@ export function PlatformShell() {
                 }
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-[#d9e2dc] rounded-lg hover:border-[#1b4d3a] cursor-pointer whitespace-nowrap"
               >
-                PDF Report
+                {t('platform.pdfReport')}
               </button>
             )}
             <button
               type="button"
               onClick={() => setActiveModule('ecomind')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#1b4d3a] text-[#facc15] rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold bg-[#1b4d3a] text-[#facc15] rounded-lg hover:bg-[#143b2c] cursor-pointer whitespace-nowrap"
             >
-              <Bot className="w-3.5 h-3.5" /> EcoMind AI
+              <Bot className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">EcoMind AI</span>
             </button>
           </div>
         </header>
@@ -604,14 +631,14 @@ export function PlatformShell() {
           <div className="bg-[#edf6f9] border-b border-[#cce0e8] px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#102a36] print:hidden">
             <span className="inline-flex items-center gap-2 font-medium">
               <Lock className="w-3.5 h-3.5 text-[#145b68] shrink-0" />
-              Viewer Oversight Mode: read-only access to verified campus metrics and exports. Editing, imports, and approvals are locked.
+              {t('platform.readOnlyBanner')}
             </span>
             <button
               type="button"
               onClick={() => setAccessModalOpen(true)}
               className="text-[#145b68] font-bold hover:underline cursor-pointer whitespace-nowrap"
             >
-              Switch Role
+              {t('platform.switchRole')}
             </button>
           </div>
         )}

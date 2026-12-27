@@ -24,6 +24,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEarthlytics } from '../../context/EarthlyticsContext';
+import { computeAllBuildingHealth, type BuildingHealthResult } from '../../lib/livingCampus';
 import {
   buildCampusBuildings,
   buildCampusTrees,
@@ -34,6 +35,7 @@ import {
   detectSoftwareWebGL,
   type BuildingLiveMetrics,
   type BuildingMeshHandle,
+  type CampusTreesHandle,
   type FlowHandle,
   type TwinLighting,
   type TwinLens,
@@ -86,6 +88,8 @@ export function CampusTwin3DView() {
     buildings,
     logs,
     anomalies,
+    interventions,
+    tasks,
     settings,
     setSelectedBuildingId,
     navigateToModule,
@@ -111,6 +115,8 @@ export function CampusTwin3DView() {
   const autoOrbitRef = useRef(autoOrbit);
   const selectedIdRef = useRef<string | null>(selectedId);
   const metricsRef = useRef<Map<string, BuildingLiveMetrics>>(new Map());
+  const healthMapRef = useRef<Record<string, BuildingHealthResult>>({});
+  const treesHandleRef = useRef<CampusTreesHandle | null>(null);
   const cameraGoalRef = useRef<{ pos: THREE.Vector3; target: THREE.Vector3 } | null>(null);
   const handlesRef = useRef<BuildingMeshHandle[]>([]);
 
@@ -181,9 +187,26 @@ export function CampusTwin3DView() {
   useEffect(() => {
     selectedIdRef.current = selectedId;
   }, [selectedId]);
+  const healthMap = useMemo(
+    () => computeAllBuildingHealth(buildings, logs, anomalies, interventions, tasks),
+    [buildings, logs, anomalies, interventions, tasks]
+  );
+
+  const treeSummary = useMemo(() => {
+    const vals = Object.values(healthMap);
+    return {
+      blooming: vals.filter((h) => h.state === 'blooming').length,
+      healthy: vals.filter((h) => h.state === 'healthy').length,
+      stressed: vals.filter((h) => h.state === 'stressed' || h.state === 'wilting').length,
+    };
+  }, [healthMap]);
+
   useEffect(() => {
     metricsRef.current = metricsMap;
   }, [metricsMap]);
+  useEffect(() => {
+    healthMapRef.current = healthMap;
+  }, [healthMap]);
 
   // Keyboard shortcut 'H' to hide/show bottom control dock
   useEffect(() => {
@@ -333,7 +356,7 @@ export function CampusTwin3DView() {
     handles.forEach((h) => scene.add(h.group));
     handlesRef.current = handles;
 
-    buildCampusTrees(scene, !isSoftwareGl);
+    treesHandleRef.current = buildCampusTrees(scene, !isSoftwareGl, buildings);
     const flows: FlowHandle[] = buildResourceFlows(scene, handles);
 
     if (!isSoftwareGl) {
@@ -493,6 +516,62 @@ export function CampusTwin3DView() {
         }
       }
 
+      // Sync 3D living trees (bloom / healthy / stressed / wilting) from nearest building score
+      const tHandle = treesHandleRef.current;
+      if (tHandle) {
+        const hMap = healthMapRef.current;
+        const m4 = new THREE.Matrix4();
+        const q = new THREE.Quaternion();
+        const p = new THREE.Vector3();
+        const sc = new THREE.Vector3();
+        tHandle.instances.forEach((inst, i) => {
+          const state = hMap[inst.nearestBuildingId]?.state ?? 'healthy';
+          q.setFromEuler(new THREE.Euler(0, i * 0.7, 0));
+          const s = inst.baseScale;
+          if (state === 'blooming') {
+            p.set(inst.x, 3.7 * s, inst.z);
+            sc.set(s * 1.18, s * 0.96, s * 1.12);
+            _tmpColor.setHex(inst.type === 1 ? 0x9b72f2 : 0x22c55e);
+            tHandle.canopies.setColorAt(i, _tmpColor);
+            p.set(inst.x + 0.55 * s, 5.0 * s, inst.z + 0.45 * s);
+            const bSc = s * (0.85 + Math.sin(elapsed * 2 + i) * 0.08);
+            m4.compose(p, q, sc.set(bSc, bSc, bSc));
+            tHandle.blossoms.setMatrixAt(i, m4);
+            p.set(inst.x, 3.7 * s, inst.z);
+            sc.set(s * 1.18, s * 0.96, s * 1.12);
+          } else if (state === 'healthy') {
+            p.set(inst.x, 3.6 * s, inst.z);
+            sc.set(s * 1.08, s * 0.88, s * 1.02);
+            _tmpColor.setHex(inst.type === 1 ? 0x7c6fd1 : inst.type === 2 ? 0x285f3b : 0x3f8448);
+            tHandle.canopies.setColorAt(i, _tmpColor);
+            m4.compose(p, q, sc.set(0.001, 0.001, 0.001));
+            tHandle.blossoms.setMatrixAt(i, m4);
+            sc.set(s * 1.08, s * 0.88, s * 1.02);
+          } else if (state === 'stressed') {
+            p.set(inst.x, 3.35 * s, inst.z);
+            sc.set(s * 0.96, s * 0.72, s * 0.94);
+            _tmpColor.setHex(0xca8a04);
+            tHandle.canopies.setColorAt(i, _tmpColor);
+            m4.compose(p, q, sc.set(0.001, 0.001, 0.001));
+            tHandle.blossoms.setMatrixAt(i, m4);
+            sc.set(s * 0.96, s * 0.72, s * 0.94);
+          } else {
+            p.set(inst.x, 3.05 * s, inst.z);
+            sc.set(s * 0.78, s * 0.56, s * 0.76);
+            _tmpColor.setHex(0x7c5329);
+            tHandle.canopies.setColorAt(i, _tmpColor);
+            m4.compose(p, q, sc.set(0.001, 0.001, 0.001));
+            tHandle.blossoms.setMatrixAt(i, m4);
+            sc.set(s * 0.78, s * 0.56, s * 0.76);
+          }
+          m4.compose(p, q, sc);
+          tHandle.canopies.setMatrixAt(i, m4);
+        });
+        tHandle.canopies.instanceMatrix.needsUpdate = true;
+        if (tHandle.canopies.instanceColor) tHandle.canopies.instanceColor.needsUpdate = true;
+        tHandle.blossoms.instanceMatrix.needsUpdate = true;
+      }
+
       // Animate resource flow tubes & light pulses
       const flowsVisible = showFlowsRef.current;
       for (const fl of flows) {
@@ -603,6 +682,16 @@ export function CampusTwin3DView() {
           <div className="text-[11px] text-[#c7d6ce] mt-0.5">
             {settings.campusName} · {latestMonth} · Drag to orbit, click a building
           </div>
+          <div className="mt-1.5 flex items-center gap-2.5 text-[10px] font-mono-tabular">
+            <span className="inline-flex items-center gap-1 text-[#86efac]">
+              <span className="w-2 h-2 rounded-full bg-[#22c55e]" />
+              {treeSummary.blooming} blooming
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#fde68a]">
+              <span className="w-2 h-2 rounded-full bg-[#ca8a04]" />
+              {treeSummary.stressed} stressed
+            </span>
+          </div>
         </div>
         {hoveredName && (
           <div className="mt-2 inline-block rounded-lg bg-[#10201a]/92 border border-[#facc15]/45 px-3 py-1 text-xs font-semibold text-[#facc15]">
@@ -657,6 +746,11 @@ export function CampusTwin3DView() {
               <h2 className="text-sm font-bold text-white leading-snug mt-0.5">
                 {selectedMetrics.building.name}
               </h2>
+              {healthMap[selectedMetrics.building.id] && (
+                <div className="text-[10px] font-mono-tabular text-[#86efac] mt-0.5 uppercase">
+                  Tree Health: {healthMap[selectedMetrics.building.id].score}% · {healthMap[selectedMetrics.building.id].state}
+                </div>
+              )}
             </div>
             <button
               type="button"

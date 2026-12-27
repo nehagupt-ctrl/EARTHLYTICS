@@ -5,6 +5,7 @@ import {
   Compass,
   Copy,
   Eye,
+  Languages,
   Lock,
   LogOut,
   Minus,
@@ -12,7 +13,9 @@ import {
   ShieldCheck,
   Sun,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useEarthlytics } from '../context/EarthlyticsContext';
+import { setAppLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n';
 import {
   ALL_PLATFORM_MODULES,
   PERMISSION_MATRIX_ROWS,
@@ -41,6 +44,9 @@ export function AccessPortalModal() {
   } = useEarthlytics();
 
   const [showMatrix, setShowMatrix] = useState(true);
+  const { t, i18n } = useTranslation();
+  const currentLang: SupportedLanguage =
+    i18n.language === 'kn' || i18n.language === 'hi' ? i18n.language : 'en';
 
   if (!accessModalOpen) return null;
 
@@ -76,32 +82,32 @@ export function AccessPortalModal() {
 
   const activeMeta = modes.find((m) => m.id === roleMode) || modes[2];
   const cloudBadgeLabel = !user
-    ? 'Local Sandbox'
+    ? t('portal.localSandbox')
     : isAdminVerified
-      ? 'Cloud Admin Verified'
+      ? t('portal.cloudAdmin')
       : userRole === 'viewer'
-        ? 'Cloud Viewer'
-        : 'Cloud Student';
+        ? t('portal.cloudViewer')
+        : t('portal.cloudStudent');
 
   const totalModules = ALL_PLATFORM_MODULES.length;
 
   return (
     <EarthPopupFrame
-      kicker="ROLE & ACCESS CONTROL"
-      title="Earthlytics Access Portal"
-      subtitle="Acharya Bangalore B-School (ABBS), Bengaluru"
+      kicker={t('portal.kicker')}
+      title={t('portal.title')}
+      subtitle={t('portal.subtitle')}
       icon={<ShieldCheck className="w-5 h-5" />}
       onClose={() => setAccessModalOpen(false)}
-      closeLabel="Close Access Portal"
+      closeLabel={t('portal.closeLabel')}
       maxWidthClass="max-w-2xl"
       bodyClassName="p-5 sm:p-6 space-y-5 max-h-[82vh] overflow-y-auto"
     >
       {/* Appearance (Light / Dark Mode) */}
       <div className="bg-[#f6f8f5] border border-[#d9e2dc] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-xs font-bold text-[#10201a]">Appearance Theme</div>
+          <div className="text-xs font-bold text-[#10201a]">{t('portal.appearanceTitle')}</div>
           <div className="text-[11px] text-[#52635b]">
-            Switch the entire workspace between crisp Light Mode and Dark Forest Mode.
+            {t('portal.appearanceSub')}
           </div>
         </div>
         <div className="inline-flex items-center p-1 rounded-lg bg-white border border-[#d9e2dc] gap-1 shrink-0">
@@ -114,7 +120,7 @@ export function AccessPortalModal() {
                 : 'text-[#52635b] hover:text-[#10201a]'
             }`}
           >
-            <Sun className="w-3.5 h-3.5" /> Light
+            <Sun className="w-3.5 h-3.5" /> {t('portal.light')}
           </button>
           <button
             type="button"
@@ -125,8 +131,35 @@ export function AccessPortalModal() {
                 : 'text-[#52635b] hover:text-[#10201a]'
             }`}
           >
-            <Moon className="w-3.5 h-3.5" /> Dark
+            <Moon className="w-3.5 h-3.5" /> {t('portal.dark')}
           </button>
+        </div>
+      </div>
+
+      {/* Language Selector */}
+      <div className="bg-[#f6f8f5] border border-[#d9e2dc] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <Languages className="w-4 h-4 text-[#1b4d3a] mt-0.5 shrink-0" />
+          <div>
+            <div className="text-xs font-bold text-[#10201a]">{t('portal.languageTitle')}</div>
+            <div className="text-[11px] text-[#52635b]">{t('portal.languageSub')}</div>
+          </div>
+        </div>
+        <div className="inline-flex items-center p-1 rounded-lg bg-white border border-[#d9e2dc] gap-1 shrink-0">
+          {SUPPORTED_LANGUAGES.map((lang) => (
+            <button
+              key={lang.code}
+              type="button"
+              onClick={() => setAppLanguage(lang.code)}
+              className={`px-2.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer transition-colors ${
+                currentLang === lang.code
+                  ? 'bg-[#1b4d3a] text-[#facc15]'
+                  : 'text-[#52635b] hover:text-[#10201a]'
+              }`}
+            >
+              {lang.nativeLabel}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -155,13 +188,13 @@ export function AccessPortalModal() {
                 type="button"
                 onClick={() => {
                   void navigator.clipboard?.writeText(user.uid);
-                  showToast('Copied your Firebase UID');
+                  showToast(t('portal.copiedUid'));
                 }}
                 className="inline-flex items-center gap-1 text-[11px] font-mono-tabular text-[#1b4d3a] hover:underline cursor-pointer"
                 title={user.uid}
               >
                 <Copy className="w-3 h-3" />
-                Copy UID: {user.uid.slice(0, 16)}...
+                {t('portal.copyUid')}: {user.uid.slice(0, 16)}...
               </button>
             </div>
             <button
@@ -170,16 +203,16 @@ export function AccessPortalModal() {
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#a63d32] bg-white border border-[#d9e2dc] rounded-lg hover:bg-[#fee2e2]/40 shrink-0 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Sign out
+              {t('portal.signOut')}
             </button>
           </div>
         ) : (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-[#10201a]">Sign in with Google</span>
+                <span className="text-sm font-bold text-[#10201a]">{t('portal.signInTitle')}</span>
                 <span className="text-[10px] font-bold uppercase tracking-wide text-[#52635b] bg-white border border-[#d9e2dc] px-2 py-0.5 rounded">
-                  Local Sandbox
+                  {t('portal.localSandbox')}
                 </span>
               </div>
               <div className="text-xs text-[#52635b] mt-0.5">

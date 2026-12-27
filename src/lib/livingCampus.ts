@@ -440,10 +440,23 @@ function fmtCompactInr(inr: number): string {
   return `₹${Math.round(inr)}`;
 }
 
+export type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
+
 export function buildGuideLiveSpeech(
   guideId: 'eco' | 'wattson' | 'aqua' | 'recy',
-  input: GuideDataInput
+  input: GuideDataInput,
+  t?: TranslateFn
 ): LiveGuideSpeech {
+  const tr = (key: string, fallback: string, vars?: Record<string, unknown>) => {
+    if (!t) {
+      return Object.entries(vars || {}).reduce(
+        (acc, [k, v]) => acc.replaceAll(`{{${k}}}`, String(v)),
+        fallback
+      );
+    }
+    return t(key, { defaultValue: fallback, ...(vars || {}) });
+  };
+
   const {
     buildings,
     logs,
@@ -491,50 +504,105 @@ export function buildGuideLiveSpeech(
       guideId: 'wattson',
       shortBubbles: [
         topAlert && alertB
-          ? `${alertB.code} +${topAlert.deviationPct}% kWh!`
-          : `${Math.round(totalElec / 1000)}k kWh (${latestMonth})`,
-        leaderB ? `${leaderB.code} leads load` : `₹${settings.electricityTariffInr}/kWh tariff`,
-        ledInt ? `${fmtCompactInr(ledInt.annualSavingInr)}/yr saved!` : 'Set AC to 24°C!',
+          ? tr('liveGuides.wattson.bubbleAlert', '{{code}} +{{pct}}% kWh!', {
+              code: alertB.code,
+              pct: topAlert.deviationPct,
+            })
+          : tr('liveGuides.wattson.bubbleTotal', '{{val}}k kWh ({{month}})', {
+              val: Math.round(totalElec / 1000),
+              month: latestMonth,
+            }),
+        leaderB
+          ? tr('liveGuides.wattson.bubbleLead', '{{code}} leads load', { code: leaderB.code })
+          : tr('liveGuides.wattson.bubbleTariff', '₹{{tariff}}/kWh tariff', {
+              tariff: settings.electricityTariffInr,
+            }),
+        ledInt
+          ? tr('liveGuides.wattson.bubbleSaved', '{{amt}}/yr saved!', {
+              amt: fmtCompactInr(ledInt.annualSavingInr),
+            })
+          : tr('liveGuides.wattson.bubbleAc', 'Set AC to 24°C!'),
       ],
       chips: [
         {
-          label: `${latestMonth} Power`,
+          label: tr('liveGuides.wattson.chipPower', '{{month}} Power', { month: latestMonth }),
           value: `${totalElec.toLocaleString()} kWh`,
           tone: topAlert ? 'alert' : 'info',
         },
         {
-          label: 'Est. Bill',
+          label: tr('liveGuides.wattson.chipBill', 'Est. Bill'),
           value: fmtCompactInr(totalElec * settings.electricityTariffInr),
           tone: 'warn',
         },
         {
-          label: 'Power Tasks',
-          value: `${openElecTasks} active`,
+          label: tr('liveGuides.wattson.chipTasks', 'Power Tasks'),
+          value: tr('liveGuides.wattson.activeCount', '{{count}} active', { count: openElecTasks }),
           tone: openElecTasks > 0 ? 'warn' : 'good',
         },
       ],
       tips: [
         {
-          headline: topAlert && alertB
-            ? `Heads up! ${alertB.name} (${alertB.code}) jumped +${topAlert.deviationPct}% above baseline.`
-            : `Campus power sits at ${totalElec.toLocaleString()} kWh in ${latestMonth}.`,
-          tip: topAlert && alertB
-            ? `Shut down idle lab monitors and raise AC setpoints to 24°C in ${alertB.code}. Even a 12% trim saves ~${fmtCompactInr(
-                (monthLogs.find((l) => l.buildingId === alertB.id && l.resource === 'electricity')?.value ?? 1000) *
-                  0.12 *
-                  settings.electricityTariffInr
-              )}/month.`
-            : `Keep checking ${leaderB?.name || 'academic blocks'} after 6 PM to prevent phantom standby load.`,
+          headline:
+            topAlert && alertB
+              ? tr(
+                  'liveGuides.wattson.alertHeadline',
+                  'Heads up! {{name}} ({{code}}) jumped +{{pct}}% above baseline.',
+                  { name: alertB.name, code: alertB.code, pct: topAlert.deviationPct }
+                )
+              : tr(
+                  'liveGuides.wattson.totalHeadline',
+                  'Campus power sits at {{val}} kWh in {{month}}.',
+                  { val: totalElec.toLocaleString(), month: latestMonth }
+                ),
+          tip:
+            topAlert && alertB
+              ? tr(
+                  'liveGuides.wattson.alertTip',
+                  'Shut down idle lab monitors and raise AC setpoints to 24°C in {{code}}. A 12% trim saves ~{{amt}}/month.',
+                  {
+                    code: alertB.code,
+                    amt: fmtCompactInr(
+                      (monthLogs.find(
+                        (l) => l.buildingId === alertB.id && l.resource === 'electricity'
+                      )?.value ?? 1000) *
+                        0.12 *
+                        settings.electricityTariffInr
+                    ),
+                  }
+                )
+              : tr(
+                  'liveGuides.wattson.totalTip',
+                  'Keep checking {{name}} after 6 PM to prevent phantom standby load.',
+                  { name: leaderB?.name || 'academic blocks' }
+                ),
           targetModule: topAlert ? 'anomalies' : 'electricity',
           ctaKey: topAlert ? 'inspectAlert' : 'openPower',
         },
         {
           headline: ledInt
-            ? `${ledInt.title} saves ${fmtCompactInr(ledInt.annualSavingInr)}/yr!`
-            : `India CEA factor is ${settings.gridEmissionFactorKgPerKwh} kg CO₂/kWh.`,
+            ? tr('liveGuides.wattson.savedHeadline', '{{title}} saves {{amt}}/yr!', {
+                title: ledInt.title,
+                amt: fmtCompactInr(ledInt.annualSavingInr),
+              })
+            : tr(
+                'liveGuides.wattson.ceaHeadline',
+                'India CEA factor is {{factor}} kg CO₂/kWh.',
+                { factor: settings.gridEmissionFactorKgPerKwh }
+              ),
           tip: ledInt
-            ? `That retrofit moved usage from ${ledInt.beforeMetric} down to ${ledInt.afterMetric} — cutting ${ledInt.co2SavedKg.toLocaleString()} kg CO₂ each year.`
-            : `Replicating LED and smart dimming across high-load wings cuts peak BESCOM tariff charges.`,
+            ? tr(
+                'liveGuides.wattson.savedTip',
+                'That retrofit moved usage from {{before}} to {{after}} — cutting {{co2}} kg CO₂ each year.',
+                {
+                  before: ledInt.beforeMetric,
+                  after: ledInt.afterMetric,
+                  co2: ledInt.co2SavedKg.toLocaleString(),
+                }
+              )
+            : tr(
+                'liveGuides.wattson.ceaTip',
+                'Replicating LED and smart dimming across high-load wings cuts peak BESCOM tariff charges.'
+              ),
           targetModule: 'tariff_optimizer',
           ctaKey: 'openTariff',
         },
@@ -558,46 +626,92 @@ export function buildGuideLiveSpeech(
       guideId: 'aqua',
       shortBubbles: [
         topAlert && alertB
-          ? `${alertB.code} water +${topAlert.deviationPct}%!`
-          : `${totalWater.toLocaleString()} kL used`,
-        leaderB ? `Top: ${leaderB.code} (${topWaterLog?.value} kL)` : 'Refill bottles!',
-        dripInt ? `Drip saves ${fmtCompactInr(dripInt.annualSavingInr)}` : 'Check float valves!',
+          ? tr('liveGuides.aqua.bubbleAlert', '{{code}} water +{{pct}}%!', {
+              code: alertB.code,
+              pct: topAlert.deviationPct,
+            })
+          : tr('liveGuides.aqua.bubbleTotal', '{{val}} kL used', {
+              val: totalWater.toLocaleString(),
+            }),
+        leaderB
+          ? tr('liveGuides.aqua.bubbleLead', 'Top: {{code}} ({{val}} kL)', {
+              code: leaderB.code,
+              val: topWaterLog?.value ?? 0,
+            })
+          : tr('liveGuides.aqua.bubbleRefill', 'Refill bottles!'),
+        dripInt
+          ? tr('liveGuides.aqua.bubbleSaved', 'Drip saves {{amt}}', {
+              amt: fmtCompactInr(dripInt.annualSavingInr),
+            })
+          : tr('liveGuides.aqua.bubbleValve', 'Check float valves!'),
       ],
       chips: [
         {
-          label: `${latestMonth} Water`,
+          label: tr('liveGuides.aqua.chipWater', '{{month}} Water', { month: latestMonth }),
           value: `${totalWater.toLocaleString()} kL`,
           tone: topAlert ? 'alert' : 'info',
         },
         {
-          label: 'Est. Cost',
+          label: tr('liveGuides.aqua.chipCost', 'Est. Cost'),
           value: fmtCompactInr(totalWater * settings.waterTariffInr),
           tone: 'info',
         },
         {
-          label: 'Water Alerts',
-          value: `${waterAlerts.length} open`,
+          label: tr('liveGuides.aqua.chipAlerts', 'Water Alerts'),
+          value: tr('liveGuides.aqua.openCount', '{{count}} open', { count: waterAlerts.length }),
           tone: waterAlerts.length > 0 ? 'alert' : 'good',
         },
       ],
       tips: [
         {
-          headline: topAlert && alertB
-            ? `${alertB.name} (${alertB.code}) is running +${topAlert.deviationPct}% higher on water!`
-            : `Campus water demand is ${totalWater.toLocaleString()} kL for ${latestMonth}.`,
-          tip: topAlert && alertB
-            ? `Inspect rooftop tank float valves and washroom taps in ${alertB.code}. Fitting low-flow aerators typically cuts potable demand by 25–35%.`
-            : `Top user right now is ${leaderB?.name || 'residential wing'} (${topWaterLog?.value ?? 0} kL). Monsoon rooftop recharge can offset dry-season tanker loads.`,
+          headline:
+            topAlert && alertB
+              ? tr(
+                  'liveGuides.aqua.alertHeadline',
+                  '{{name}} ({{code}}) is running +{{pct}}% higher on water!',
+                  { name: alertB.name, code: alertB.code, pct: topAlert.deviationPct }
+                )
+              : tr(
+                  'liveGuides.aqua.totalHeadline',
+                  'Campus water demand is {{val}} kL for {{month}}.',
+                  { val: totalWater.toLocaleString(), month: latestMonth }
+                ),
+          tip:
+            topAlert && alertB
+              ? tr(
+                  'liveGuides.aqua.alertTip',
+                  'Inspect rooftop tank float valves and washroom taps in {{code}}. Low-flow aerators typically cut demand by 25–35%.',
+                  { code: alertB.code }
+                )
+              : tr(
+                  'liveGuides.aqua.totalTip',
+                  'Top user right now is {{name}} ({{val}} kL). Monsoon rooftop recharge offsets dry-season tanker loads.',
+                  { name: leaderB?.name || 'residential wing', val: topWaterLog?.value ?? 0 }
+                ),
           targetModule: 'water',
           ctaKey: 'openWater',
         },
         {
           headline: dripInt
-            ? `${dripInt.title} is ${dripInt.status}.`
-            : 'Harvest every Bengaluru monsoon rooftop!',
+            ? tr('liveGuides.aqua.dripHeadline', '{{title}} is {{status}}.', {
+                title: dripInt.title,
+                status: dripInt.status,
+              })
+            : tr('liveGuides.aqua.rainHeadline', 'Harvest every Bengaluru monsoon rooftop!'),
           tip: dripInt
-            ? `Moving from ${dripInt.beforeMetric} to ${dripInt.afterMetric} saves ${fmtCompactInr(dripInt.annualSavingInr)}/yr and keeps the Ratnam lawn thriving.`
-            : 'Try the Water Source Simulator to compare BWSSB, borewell, tanker, and rainwater costs.',
+            ? tr(
+                'liveGuides.aqua.dripTip',
+                'Moving from {{before}} to {{after}} saves {{amt}}/yr and keeps the Ratnam lawn thriving.',
+                {
+                  before: dripInt.beforeMetric,
+                  after: dripInt.afterMetric,
+                  amt: fmtCompactInr(dripInt.annualSavingInr),
+                }
+              )
+            : tr(
+                'liveGuides.aqua.rainTip',
+                'Try the Water Source Simulator to compare BWSSB, borewell, tanker, and rainwater costs.'
+              ),
           targetModule: 'water_simulator',
           ctaKey: 'openWaterSim',
         },
@@ -618,46 +732,90 @@ export function buildGuideLiveSpeech(
       guideId: 'recy',
       shortBubbles: [
         topAlert && alertB
-          ? `${alertB.code} waste +${topAlert.deviationPct}%!`
-          : `${totalWaste.toLocaleString()} kg (${latestMonth})`,
-        ewasteKg > 0 ? `${ewasteKg} kg e-waste logged` : 'Sort wet & dry!',
-        `Target: ${settings.wasteRecyclingTargetPct}% recycled`,
+          ? tr('liveGuides.recy.bubbleAlert', '{{code}} waste +{{pct}}%!', {
+              code: alertB.code,
+              pct: topAlert.deviationPct,
+            })
+          : tr('liveGuides.recy.bubbleTotal', '{{val}} kg ({{month}})', {
+              val: totalWaste.toLocaleString(),
+              month: latestMonth,
+            }),
+        ewasteKg > 0
+          ? tr('liveGuides.recy.bubbleEwaste', '{{val}} kg e-waste logged', { val: ewasteKg })
+          : tr('liveGuides.recy.bubbleSort', 'Sort wet & dry!'),
+        tr('liveGuides.recy.bubbleGoal', 'Target: {{pct}}% recycled', {
+          pct: settings.wasteRecyclingTargetPct,
+        }),
       ],
       chips: [
         {
-          label: `${latestMonth} Waste`,
+          label: tr('liveGuides.recy.chipWaste', '{{month}} Waste', { month: latestMonth }),
           value: `${totalWaste.toLocaleString()} kg`,
           tone: topAlert ? 'warn' : 'info',
         },
         {
-          label: 'E-Waste Logged',
+          label: tr('liveGuides.recy.chipEwaste', 'E-Waste Logged'),
           value: `${ewasteKg.toLocaleString()} kg`,
           tone: 'good',
         },
         {
-          label: 'Recycle Goal',
+          label: tr('liveGuides.recy.chipGoal', 'Recycle Goal'),
           value: `${settings.wasteRecyclingTargetPct}%`,
           tone: 'good',
         },
       ],
       tips: [
         {
-          headline: topAlert && alertB
-            ? `${alertB.name} (${alertB.code}) waste spiked +${topAlert.deviationPct}% above normal.`
-            : `We tracked ${totalWaste.toLocaleString()} kg of campus waste in ${latestMonth}.`,
-          tip: topAlert && alertB
-            ? `Check wet-to-dry sorting bins near ${alertB.code}. Diverting clean organics to compost turns landfill waste into campus garden soil.`
-            : `We have ${ewasteKg.toLocaleString()} kg of e-waste tracked across ${ewasteManifests.length} Form-6 manifest(s). Keep batteries out of general bins!`,
+          headline:
+            topAlert && alertB
+              ? tr(
+                  'liveGuides.recy.alertHeadline',
+                  '{{name}} ({{code}}) waste spiked +{{pct}}% above normal.',
+                  { name: alertB.name, code: alertB.code, pct: topAlert.deviationPct }
+                )
+              : tr(
+                  'liveGuides.recy.totalHeadline',
+                  'We tracked {{val}} kg of campus waste in {{month}}.',
+                  { val: totalWaste.toLocaleString(), month: latestMonth }
+                ),
+          tip:
+            topAlert && alertB
+              ? tr(
+                  'liveGuides.recy.alertTip',
+                  'Check wet-to-dry sorting bins near {{code}}. Diverting clean organics to compost turns waste into garden soil.',
+                  { code: alertB.code }
+                )
+              : tr(
+                  'liveGuides.recy.totalTip',
+                  'We have {{val}} kg of e-waste tracked across {{count}} Form-6 manifest(s). Keep batteries out of general bins!',
+                  { val: ewasteKg.toLocaleString(), count: ewasteManifests.length }
+                ),
           targetModule: 'canteen_waste',
           ctaKey: 'openWaste',
         },
         {
           headline: cupInt
-            ? `${cupInt.title} cut waste from ${cupInt.beforeMetric} to ${cupInt.afterMetric}.`
-            : `Our campus recycling target is ${settings.wasteRecyclingTargetPct}%.`,
+            ? tr(
+                'liveGuides.recy.cupHeadline',
+                '{{title}} cut waste from {{before}} to {{after}}.',
+                { title: cupInt.title, before: cupInt.beforeMetric, after: cupInt.afterMetric }
+              )
+            : tr('liveGuides.recy.goalHeadline', 'Our campus recycling target is {{pct}}%.', {
+                pct: settings.wasteRecyclingTargetPct,
+              }),
           tip: cupInt
-            ? `That active scheme saves ${fmtCompactInr(cupInt.annualSavingInr)}/yr and avoids ${cupInt.co2SavedKg.toLocaleString()} kg CO₂ annually.`
-            : 'Separating wet food scraps from dry paper keeps paper recyclable and slashes methane emissions.',
+            ? tr(
+                'liveGuides.recy.cupTip',
+                'That active scheme saves {{amt}}/yr and avoids {{co2}} kg CO₂ annually.',
+                {
+                  amt: fmtCompactInr(cupInt.annualSavingInr),
+                  co2: cupInt.co2SavedKg.toLocaleString(),
+                }
+              )
+            : tr(
+                'liveGuides.recy.goalTip',
+                'Separating wet food scraps from dry paper keeps paper recyclable and slashes methane emissions.'
+              ),
           targetModule: 'waste',
           ctaKey: 'openWasteHub',
         },
@@ -667,7 +825,9 @@ export function buildGuideLiveSpeech(
 
   // ECO (overall campus guide)
   const bloomingCount = healthList.filter((h) => h.state === 'blooming').length;
-  const stressedCount = healthList.filter((h) => h.state === 'stressed' || h.state === 'wilting').length;
+  const stressedCount = healthList.filter(
+    (h) => h.state === 'stressed' || h.state === 'wilting'
+  ).length;
   const avgScore =
     healthList.length > 0
       ? Math.round(healthList.reduce((s, h) => s + h.score, 0) / healthList.length)
@@ -681,43 +841,90 @@ export function buildGuideLiveSpeech(
   return {
     guideId: 'eco',
     shortBubbles: [
-      `${avgScore}% health · ${bloomingCount} blooming!`,
-      topDept ? `${topDept.code} leads (${topDept.pts} pts)` : `${openAlerts.length} alerts open`,
-      annualSavingsInr > 0 ? `${fmtCompactInr(annualSavingsInr)}/yr saved!` : 'Check Semester Recap!',
+      tr('liveGuides.eco.bubbleHealth', '{{score}}% health · {{blooming}} blooming!', {
+        score: avgScore,
+        blooming: bloomingCount,
+      }),
+      topDept
+        ? tr('liveGuides.eco.bubbleLeader', '{{code}} leads ({{pts}} pts)', {
+            code: topDept.code,
+            pts: topDept.pts,
+          })
+        : tr('liveGuides.eco.bubbleAlerts', '{{count}} alerts open', { count: openAlerts.length }),
+      annualSavingsInr > 0
+        ? tr('liveGuides.eco.bubbleSaved', '{{amt}}/yr saved!', {
+            amt: fmtCompactInr(annualSavingsInr),
+          })
+        : tr('liveGuides.eco.bubbleRecap', 'Check Semester Recap!'),
     ],
     chips: [
       {
-        label: 'Blooming Trees',
+        label: tr('liveGuides.eco.chipBlooming', 'Blooming Trees'),
         value: `${bloomingCount}/${healthList.length}`,
         tone: bloomingCount >= stressedCount ? 'good' : 'warn',
       },
       {
-        label: 'Open Alerts',
+        label: tr('liveGuides.eco.chipAlerts', 'Open Alerts'),
         value: `${openAlerts.length}`,
         tone: openAlerts.length > 0 ? 'alert' : 'good',
       },
       {
-        label: 'Top Dept',
+        label: tr('liveGuides.eco.chipTopDept', 'Top Dept'),
         value: topDept ? `#1 ${topDept.code}` : 'ENV',
         tone: 'info',
       },
     ],
     tips: [
       {
-        headline: `Campus trees show ${bloomingCount} blooming and ${stressedCount} stressed/wilting zone(s).`,
+        headline: tr(
+          'liveGuides.eco.treesHeadline',
+          'Campus trees show {{blooming}} blooming and {{stressed}} stressed/wilting zone(s).',
+          { blooming: bloomingCount, stressed: stressedCount }
+        ),
         tip: lowestBuilding
-          ? `${lowestBuilding.buildingName} (${lowestBuilding.buildingCode}) currently needs the most care at ${lowestBuilding.score}% — ${lowestBuilding.reason}`
-          : `Active upgrades are saving ${fmtCompactInr(annualSavingsInr)} every year across ABBS Bengaluru.`,
+          ? tr(
+              'liveGuides.eco.treesTip',
+              '{{name}} ({{code}}) needs the most care at {{score}}% — {{reason}}',
+              {
+                name: lowestBuilding.buildingName,
+                code: lowestBuilding.buildingCode,
+                score: lowestBuilding.score,
+                reason: lowestBuilding.reason,
+              }
+            )
+          : tr(
+              'liveGuides.eco.treesFallbackTip',
+              'Active upgrades are saving {{amt}} every year across ABBS Bengaluru.',
+              { amt: fmtCompactInr(annualSavingsInr) }
+            ),
         targetModule: 'overview',
         ctaKey: 'openOverview',
       },
       {
         headline: topDept
-          ? `${topDept.name} (${topDept.code}) tops the board with ${topDept.pts.toLocaleString()} pts!`
-          : `Annual active savings stand at ${fmtCompactInr(annualSavingsInr)}.`,
-        tip: pendingReadings > 0
-          ? `${pendingReadings} student meter reading(s) are waiting in the Approvals Queue. Verify them to refresh campus tree scores!`
-          : `Open your department's Semester Recap to download and share what your team saved this term.`,
+          ? tr(
+              'liveGuides.eco.leaderHeadline',
+              '{{name}} ({{code}}) tops the board with {{pts}} pts!',
+              {
+                name: topDept.name,
+                code: topDept.code,
+                pts: topDept.pts.toLocaleString(),
+              }
+            )
+          : tr('liveGuides.eco.savingsHeadline', 'Annual active savings stand at {{amt}}.', {
+              amt: fmtCompactInr(annualSavingsInr),
+            }),
+        tip:
+          pendingReadings > 0
+            ? tr(
+                'liveGuides.eco.pendingTip',
+                '{{count}} student meter reading(s) await review. Verify them to refresh campus tree scores!',
+                { count: pendingReadings }
+              )
+            : tr(
+                'liveGuides.eco.recapTip',
+                "Open your department's Semester Recap to download and share what your team saved this term."
+              ),
         targetModule: pendingReadings > 0 ? 'approvals' : 'campaigns',
         ctaKey: pendingReadings > 0 ? 'openApprovals' : 'openRecap',
       },

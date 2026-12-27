@@ -209,6 +209,8 @@ export function HomeScreen() {
     setAccessModalOpen,
     ecoProgress,
     collectOrb,
+    addTask,
+    addDepartmentPoints,
     showToast,
     themeMode,
     toggleTheme,
@@ -237,6 +239,53 @@ export function HomeScreen() {
   const [rainbowVisible, setRainbowVisible] = useState(false);
   const [tourIndex, setTourIndex] = useState<number | null>(null);
   const [helloTick, setHelloTick] = useState(0);
+  const [claimedQuests, setClaimedQuests] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('earthlytics_claimed_quests_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const claimFixItQuest = (opts: {
+    questId: string;
+    buildingId: string;
+    buildingCode: string;
+    resource: 'electricity' | 'water' | 'waste';
+    title?: string;
+    estimatedSavings?: string;
+  }) => {
+    if (claimedQuests.includes(opts.questId)) return;
+    const deptCode = BUILDING_PRIMARY_DEPT[opts.buildingId] || 'ENV';
+    const due = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    void addTask({
+      title:
+        opts.title ||
+        t('quest.defaultTitle', {
+          resource: t(`resources.${opts.resource}`),
+          code: opts.buildingCode,
+        }),
+      buildingId: opts.buildingId,
+      departmentCode: deptCode,
+      priority: 'high',
+      status: 'planned',
+      ownerName: 'Eco Club Volunteer',
+      estimatedSavings: opts.estimatedSavings || 'Est. 10–15% trim',
+      dueDate: due,
+    });
+    addDepartmentPoints(deptCode, 40);
+    const next = [...claimedQuests, opts.questId];
+    setClaimedQuests(next);
+    try {
+      localStorage.setItem('earthlytics_claimed_quests_v1', JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+    soundEngine.playOrb();
+    showToast(t('quest.claimedToast'));
+  };
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -286,11 +335,13 @@ export function HomeScreen() {
       ewasteManifests,
       settings,
     };
+    const tr = (key: string, options?: Record<string, unknown>) =>
+      String(t(key, (options || {}) as Record<string, string | number>));
     return {
-      eco: buildGuideLiveSpeech('eco', data),
-      wattson: buildGuideLiveSpeech('wattson', data),
-      aqua: buildGuideLiveSpeech('aqua', data),
-      recy: buildGuideLiveSpeech('recy', data),
+      eco: buildGuideLiveSpeech('eco', data, tr),
+      wattson: buildGuideLiveSpeech('wattson', data, tr),
+      aqua: buildGuideLiveSpeech('aqua', data, tr),
+      recy: buildGuideLiveSpeech('recy', data, tr),
     };
   }, [
     buildings,
@@ -302,6 +353,8 @@ export function HomeScreen() {
     fieldReadings,
     ewasteManifests,
     settings,
+    t,
+    i18n.language,
   ]);
 
   const metrics = useMemo(() => {
@@ -1231,7 +1284,7 @@ export function HomeScreen() {
                 ? `${b.name}: ${health.score}% (${t(`treeStates.${treeState}`)}) — ${health.reason}`
                 : b.name
             }
-            className={`fixed z-20 flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[#162922]/94 border text-left transition-colors hover:border-[#facc15] cursor-pointer animate-ambient ${
+            className={`fixed z-20 flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl bg-[#162922]/94 border text-left transition-colors hover:border-[#facc15] cursor-pointer animate-ambient max-w-[calc(100vw-20px)] ${
               alert
                 ? isHigh
                   ? 'border-[#ef4444] shadow-[0_0_18px_rgba(239,68,68,0.55)]'
@@ -1627,6 +1680,43 @@ export function HomeScreen() {
                       {t('popups.guide.nextTip')}
                     </button>
                     <div className="flex items-center gap-2 flex-wrap">
+                      {(() => {
+                        const domainMap: Record<string, 'electricity' | 'water' | 'waste' | null> = {
+                          wattson: 'electricity',
+                          aqua: 'water',
+                          recy: 'waste',
+                          eco: null,
+                        };
+                        const dom = domainMap[activeGuide.id] ?? null;
+                        const matchingAlert = dom
+                          ? openAnomalies.find((a) => a.resource === dom)
+                          : openAnomalies[0];
+                        if (!matchingAlert) return null;
+                        const bObj = buildings.find((item) => item.id === matchingAlert.buildingId);
+                        const qId = `guide-${activeGuide.id}-${matchingAlert.id}`;
+                        const claimed = claimedQuests.includes(qId);
+                        return (
+                          <button
+                            type="button"
+                            disabled={claimed}
+                            onClick={() =>
+                              claimFixItQuest({
+                                questId: qId,
+                                buildingId: matchingAlert.buildingId,
+                                buildingCode: bObj?.code || matchingAlert.buildingId.toUpperCase(),
+                                resource: matchingAlert.resource,
+                              })
+                            }
+                            className={`inline-flex items-center gap-1 font-pixel-ui text-[10px] px-3 py-2 rounded-lg border font-bold cursor-pointer ${
+                              claimed
+                                ? 'bg-emerald-100 border-emerald-400 text-emerald-900 cursor-default'
+                                : 'bg-[#fef08a] hover:bg-[#fde047] border-[#a16207] text-[#10201a]'
+                            }`}
+                          >
+                            {claimed ? t('quest.claimedLabel') : t('quest.claimCta')}
+                          </button>
+                        );
+                      })()}
                       {activeGuide.id === 'eco' && (
                         <button
                           type="button"
@@ -1726,6 +1816,38 @@ export function HomeScreen() {
                 <span className="text-xs text-[#4b5f54]">{t('popups.building.exploreHint')}</span>
               )}
               <div className="flex items-center gap-2 flex-wrap">
+                {(() => {
+                  const health = buildingHealthMap[infoBuilding.id];
+                  const alert = anomalyByBuilding.get(infoBuilding.id);
+                  const needsQuest =
+                    Boolean(alert) ||
+                    health?.state === 'stressed' ||
+                    health?.state === 'wilting';
+                  if (!needsQuest) return null;
+                  const qId = `bld-${infoBuilding.id}-${alert?.id || health?.state || 'fix'}`;
+                  const claimed = claimedQuests.includes(qId);
+                  return (
+                    <button
+                      type="button"
+                      disabled={claimed}
+                      onClick={() =>
+                        claimFixItQuest({
+                          questId: qId,
+                          buildingId: infoBuilding.id,
+                          buildingCode: infoBuilding.code,
+                          resource: alert?.resource || 'electricity',
+                        })
+                      }
+                      className={`font-pixel-ui text-[10px] px-3 py-2 rounded-lg border font-bold cursor-pointer ${
+                        claimed
+                          ? 'bg-emerald-100 border-emerald-400 text-emerald-900 cursor-default'
+                          : 'bg-[#fef08a] hover:bg-[#fde047] border-[#a16207] text-[#10201a]'
+                      }`}
+                    >
+                      {claimed ? t('quest.claimedLabel') : t('quest.claimCta')}
+                    </button>
+                  );
+                })()}
                 {anomalyByBuilding.has(infoBuilding.id) && (
                   <button
                     type="button"

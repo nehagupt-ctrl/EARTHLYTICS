@@ -615,7 +615,25 @@ export function buildCampusBuildings(
   return handles;
 }
 
-export function buildCampusTrees(scene: THREE.Scene, shadowEnabled: boolean) {
+export interface CampusTreeInstance {
+  x: number;
+  z: number;
+  baseScale: number;
+  type: number;
+  nearestBuildingId: string;
+}
+
+export interface CampusTreesHandle {
+  canopies: THREE.InstancedMesh;
+  blossoms: THREE.InstancedMesh;
+  instances: CampusTreeInstance[];
+}
+
+export function buildCampusTrees(
+  scene: THREE.Scene,
+  shadowEnabled: boolean,
+  buildings: CampusBuilding[] = []
+): CampusTreesHandle {
   const treeSpots: Array<[number, number, number, number]> = [
     // [x, z, scale, tintType (0=neem green, 1=jacaranda purple, 2=deep emerald)]
     [-46, -24, 1.15, 0],
@@ -648,6 +666,21 @@ export function buildCampusTrees(scene: THREE.Scene, shadowEnabled: boolean) {
     [-42, 30, 1.1, 2],
   ];
 
+  const findNearestBuildingId = (tx: number, tz: number): string => {
+    if (buildings.length === 0) return 'rat';
+    let bestId = buildings[0].id;
+    let bestDist = Infinity;
+    for (const b of buildings) {
+      const [bx, bz] = mapToWorld(b.mapX, b.mapY);
+      const d = (tx - bx) ** 2 + (tz - bz) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        bestId = b.id;
+      }
+    }
+    return bestId;
+  };
+
   const count = treeSpots.length;
   const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 2.8, 7);
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5d442f, roughness: 0.92 });
@@ -659,13 +692,28 @@ export function buildCampusTrees(scene: THREE.Scene, shadowEnabled: boolean) {
   const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, count);
   canopies.castShadow = shadowEnabled;
 
+  // Blossom crown spheres shown only on blooming trees
+  const blossomGeo = new THREE.IcosahedronGeometry(0.55, 0);
+  const blossomMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.65,
+    metalness: 0.05,
+    emissive: 0x2b0a20,
+    emissiveIntensity: 0.12,
+  });
+  const blossoms = new THREE.InstancedMesh(blossomGeo, blossomMat, count);
+
   const mat4 = new THREE.Matrix4();
   const quat = new THREE.Quaternion();
   const pos = new THREE.Vector3();
   const scale = new THREE.Vector3();
   const color = new THREE.Color();
+  const instances: CampusTreeInstance[] = [];
 
   treeSpots.forEach(([x, z, s, type], i) => {
+    const nearestBuildingId = findNearestBuildingId(x, z);
+    instances.push({ x, z, baseScale: s, type, nearestBuildingId });
+
     pos.set(x, 1.4 * s, z);
     quat.setFromEuler(new THREE.Euler(0, i * 0.7, 0));
     scale.set(s, s, s);
@@ -677,19 +725,29 @@ export function buildCampusTrees(scene: THREE.Scene, shadowEnabled: boolean) {
     mat4.compose(pos, quat, scale);
     canopies.setMatrixAt(i, mat4);
 
+    pos.set(x + 0.55 * s, 4.9 * s, z + 0.45 * s);
+    scale.setScalar(s * 0.9);
+    mat4.compose(pos, quat, scale);
+    blossoms.setMatrixAt(i, mat4);
+
     if (type === 1) color.setHex(0x8b6fd1); // Bengaluru purple jacaranda
     else if (type === 2) color.setHex(0x285f3b);
     else color.setHex(0x3f8448);
     canopies.setColorAt(i, color);
+    blossoms.setColorAt(i, new THREE.Color(type === 1 ? 0xd8b4fe : 0xf472b6));
   });
 
   trunks.instanceMatrix.needsUpdate = true;
   canopies.instanceMatrix.needsUpdate = true;
+  blossoms.instanceMatrix.needsUpdate = true;
   if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
+  if (blossoms.instanceColor) blossoms.instanceColor.needsUpdate = true;
   trunks.computeBoundingSphere();
   canopies.computeBoundingSphere();
+  blossoms.computeBoundingSphere();
 
-  scene.add(trunks, canopies);
+  scene.add(trunks, canopies, blossoms);
+  return { canopies, blossoms, instances };
 }
 
 export function buildResourceFlows(scene: THREE.Scene, handles: BuildingMeshHandle[]): FlowHandle[] {

@@ -18,6 +18,7 @@ import {
 import { CAMPUS_ASSETS } from '../data/assets';
 import { useEarthlytics } from '../context/EarthlyticsContext';
 import { computeLevel } from '../lib/ecoState';
+import { computeAllBuildingHealth, type BuildingHealthResult, type TreeBloomState } from '../lib/livingCampus';
 import { soundEngine } from '../lib/sound';
 import { EcoMascotSVG } from './PixelArt';
 import { EarthPopupCheckGrid, EarthPopupFocusBox, EarthPopupFrame } from './EarthPopupFrame';
@@ -39,6 +40,9 @@ export function CampusExplorer() {
   const {
     buildings,
     guides,
+    logs,
+    interventions,
+    tasks,
     anomalies,
     roleMode,
     ecoProgress,
@@ -84,11 +88,14 @@ export function CampusExplorer() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  const healthMap = computeAllBuildingHealth(buildings, logs, anomalies, interventions, tasks);
+
   // Latest refs for Phaser scene access without tearing down engine
   const stateRef = useRef({
     buildings,
     guides,
     anomalies,
+    healthMap: {} as Record<string, BuildingHealthResult>,
     roleMode,
     outfitColor: ecoProgress.avatar.outfitColor,
     skinTone: ecoProgress.avatar.skinTone,
@@ -97,6 +104,7 @@ export function CampusExplorer() {
     buildings,
     guides,
     anomalies,
+    healthMap,
     roleMode,
     outfitColor: ecoProgress.avatar.outfitColor,
     skinTone: ecoProgress.avatar.skinTone,
@@ -153,7 +161,17 @@ export function CampusExplorer() {
       private students: Array<{ sprite: Phaser.GameObjects.Container; y: number; minX: number; maxX: number; speed: number; dir: number }> = [];
       private butterflies: Array<{ gfx: Phaser.GameObjects.Rectangle; bx: number; by: number; phase: number }> = [];
       private clouds: Phaser.GameObjects.Ellipse[] = [];
-      private badgeTexts: Array<{ bId: string; txt: Phaser.GameObjects.Text; alertDot: Phaser.GameObjects.Container }> = [];
+      private badgeTexts: Array<{
+        bId: string;
+        shortName: string;
+        nameTxt: Phaser.GameObjects.Text;
+        txt: Phaser.GameObjects.Text;
+        alertDot: Phaser.GameObjects.Container;
+        treeCrown: Phaser.GameObjects.Rectangle;
+        treeHighlight: Phaser.GameObjects.Rectangle;
+        treeBlossoms: Phaser.GameObjects.Rectangle[];
+        lastTreeState: TreeBloomState | null;
+      }> = [];
       private lastCoordPush = 0;
 
       constructor() {
@@ -222,7 +240,7 @@ export function CampusExplorer() {
           );
 
           // Building name plaque
-          this.add
+          const nameTxt = this.add
             .text(b.mapX, b.mapY - b.mapHeight / 2 + 10, b.shortName, {
               fontFamily: 'Silkscreen, monospace',
               fontSize: '10px',
@@ -231,6 +249,16 @@ export function CampusExplorer() {
               padding: { x: 4, y: 2 },
             })
             .setOrigin(0.5);
+
+          // Living pixel tree marker beside building plaque (blooms or wilts with live score)
+          const tx = b.mapX - b.mapWidth / 2 + 16;
+          const ty = b.mapY - b.mapHeight / 2 + 14;
+          this.add.rectangle(tx, ty + 7, 4, 10, 0x5d3a1f).setStrokeStyle(1, 0x10201a);
+          const treeCrown = this.add.rectangle(tx, ty - 1, 16, 12, 0x2ea043).setStrokeStyle(1, 0x10201a);
+          const treeHighlight = this.add.rectangle(tx - 3, ty - 4, 6, 4, 0x86efac);
+          const b1 = this.add.rectangle(tx - 4, ty - 2, 3, 3, 0xf472b6);
+          const b2 = this.add.rectangle(tx + 4, ty - 4, 3, 3, 0xfef08a);
+          const b3 = this.add.rectangle(tx + 2, ty + 2, 3, 3, 0xf472b6);
 
           // Role-aware badge
           const roleBadge = this.add
@@ -253,7 +281,17 @@ export function CampusExplorer() {
           this.tweens.add({ targets: alertCont, y: alertCont.y - 6, duration: 550, yoyo: true, repeat: -1 });
           alertCont.setVisible(stateRef.current.anomalies.some((a) => a.buildingId === b.id && a.status !== 'resolved'));
 
-          this.badgeTexts.push({ bId: b.id, txt: roleBadge, alertDot: alertCont });
+          this.badgeTexts.push({
+            bId: b.id,
+            shortName: b.shortName,
+            nameTxt,
+            txt: roleBadge,
+            alertDot: alertCont,
+            treeCrown,
+            treeHighlight,
+            treeBlossoms: [b1, b2, b3],
+            lastTreeState: null,
+          });
         });
 
         // 4 Animated Guide NPCs strolling walkways
@@ -507,12 +545,37 @@ export function CampusExplorer() {
           if (cl.x > WORLD_W + 200) cl.x = -200;
         });
 
-        // Sync role-aware badges & pulsing anomaly visibility
+        // Sync role-aware badges, pulsing anomaly visibility & Living Campus tree state
         this.badgeTexts.forEach((item, idx) => {
           const b = stateRef.current.buildings.find((x) => x.id === item.bId);
           if (!b) return;
           const wanted = this.getBadgeLabel(b);
           if (item.txt.text !== wanted) item.txt.setText(wanted);
+          const h = stateRef.current.healthMap[b.id];
+          if (h) {
+            const label = `${item.shortName} · ${h.score}%`;
+            if (item.nameTxt.text !== label) item.nameTxt.setText(label);
+            if (item.lastTreeState !== h.state) {
+              item.lastTreeState = h.state;
+              if (h.state === 'blooming') {
+                item.treeCrown.setFillStyle(0x22c55e).setScale(1.08, 1.05);
+                item.treeHighlight.setFillStyle(0x86efac);
+                item.treeBlossoms.forEach((dot) => dot.setVisible(true));
+              } else if (h.state === 'healthy') {
+                item.treeCrown.setFillStyle(0x2ea043).setScale(1, 1);
+                item.treeHighlight.setFillStyle(0x86efac);
+                item.treeBlossoms.forEach((dot) => dot.setVisible(false));
+              } else if (h.state === 'stressed') {
+                item.treeCrown.setFillStyle(0xca8a04).setScale(0.95, 0.88);
+                item.treeHighlight.setFillStyle(0xfacc15);
+                item.treeBlossoms.forEach((dot) => dot.setVisible(false));
+              } else {
+                item.treeCrown.setFillStyle(0x7c5329).setScale(0.84, 0.72);
+                item.treeHighlight.setFillStyle(0xa17342);
+                item.treeBlossoms.forEach((dot) => dot.setVisible(false));
+              }
+            }
+          }
           const hasAnomaly = stateRef.current.anomalies.some((a) => a.buildingId === b.id && a.status !== 'resolved');
           item.alertDot.setVisible(hasAnomaly);
           if (hasAnomaly) {
