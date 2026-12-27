@@ -3,16 +3,16 @@ import { Download } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export function PWAInstallButton() {
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { canInstall, isInstalled, isIOS, promptInstall } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
   if (isInstalled) return null;
 
-  if (isInstallable) {
+  if (canInstall) {
     return (
       <button
         type="button"
-        onClick={() => void install()}
+        onClick={() => void promptInstall()}
         className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#d9e2dc] bg-white hover:border-[#1b4d3a] text-[#10201a] text-xs font-semibold cursor-pointer whitespace-nowrap"
       >
         <Download className="w-3.5 h-3.5 text-[#1b4d3a]" />
